@@ -261,6 +261,13 @@ a.ap-row:hover,button.ap-row:hover{background:var(--color-bg-panel)}
 .ap-tl .now .aic{color:var(--color-text-accent)}
 .ap-tl .bad .aic{color:var(--color-text-danger)}
 .ap-tl .todo .aic,.ap-tl .todo b{color:var(--color-text-tertiary)}
+/* M12 timeline dots (Figma 204:528): 24px tinted circle, 13px icon */
+.ap-tl .dot{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:12px;background:var(--color-bg-muted)}
+.ap-tl .dot .aic{stroke-width:2}
+.ap-tl .done .dot{background:var(--color-bg-success-subtle)}
+.ap-tl .now .dot{background:var(--color-bg-accent-subtle)}
+.ap-tl .bad .dot{background:var(--color-bg-danger-subtle)}
+.ap-tl .todo b{color:var(--color-text-secondary)}
 .ap-foot{display:flex;flex-direction:column;gap:8px}
 /* AI mode and thread */
 .ap-ai{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:28px;text-align:center}
