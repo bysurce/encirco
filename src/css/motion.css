@@ -33,13 +33,11 @@
 .w-pt h3,.w-pt .lab,.w-pt .bd{transition:color .35s,background-color .35s,border-color .35s}
 @media (min-width:961px){
   /* The product screen stays in view while the points scroll past it */
-  [data-scrolly]:not([data-compact]) .w-split-v{position:sticky;top:72px;align-self:flex-start;height:calc(100vh - 72px);min-height:560px;justify-content:center;padding-top:40px;padding-bottom:40px}
-  [data-scrolly]:not([data-compact]) .w-split-v .card{width:min(100%,calc((100vh - 72px - 130px) * 624 / 560));align-self:center;flex:none}
-  [data-scrolly]:not([data-compact]) .w-split-v .cap{width:min(100%,calc((100vh - 72px - 130px) * 624 / 560));align-self:center}
-  [data-scrolly]:not([data-compact]) .w-pt{min-height:max(320px,58vh);justify-content:center}
-  [data-scrolly]:not([data-compact]) .w-pt:not(.on) p,[data-scrolly]:not([data-compact]) .w-pt:not(.on) .lab{opacity:.7}
-  /* "What you can do": compact rows beside the screen, as in Figma; a point opens when clicked */
-  [data-compact] .w-pt.on .bar{transform:none}
+  [data-scrolly] .w-split-v{position:sticky;top:72px;align-self:flex-start;height:calc(100vh - 72px);min-height:560px;justify-content:center;padding-top:40px;padding-bottom:40px}
+  [data-scrolly] .w-split-v .card{width:min(100%,calc((100vh - 72px - 130px) * 624 / 560));align-self:center;flex:none}
+  [data-scrolly] .w-split-v .cap{width:min(100%,calc((100vh - 72px - 130px) * 624 / 560));align-self:center}
+  [data-scrolly] .w-pt{min-height:max(320px,58vh);justify-content:center}
+  [data-scrolly] .w-pt:not(.on) p,[data-scrolly] .w-pt:not(.on) .lab{opacity:.7}
 }
 /* Entrance and scroll reveals (only when JS runs and motion is allowed) */
 .anim .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease var(--d,0ms),transform .8s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}

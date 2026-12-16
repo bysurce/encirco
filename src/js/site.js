@@ -123,19 +123,31 @@
         set(best);
       });
     };
-    // "What you can do" keeps compact rows (Figma): a point opens on click, not on scroll.
-    const compact = root.hasAttribute('data-compact');
-    if (!compact) {
-      addEventListener('scroll', onScroll, { passive: true });
-      addEventListener('resize', onScroll);
-      onScroll();
-    }
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    onScroll();
     items.forEach((it, i) => it.querySelector('h3 button')?.addEventListener('click', () => {
-      if (desktop.matches && !compact) {
+      if (desktop.matches) {
         const r = it.getBoundingClientRect();
         scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: reduce ? 'auto' : 'smooth' });
       }
       set(i);
+    }));
+  });
+
+  // ---------- Home: "What you can do" (static Figma layout; a point opens on click, no scroll effects) ----------
+  document.querySelectorAll('[data-wcd]').forEach((root) => {
+    const items = [...root.querySelectorAll('.w-split-p > .w-pt')];
+    const img = root.querySelector('[data-state-img]');
+    const cap = root.querySelector('[data-state-cap]');
+    items.forEach((it) => { if (it.dataset.img) { const p = new Image(); p.src = it.dataset.img; } });
+    items.forEach((it, i) => it.querySelector('h3 button')?.addEventListener('click', () => {
+      items.forEach((x, j) => {
+        x.classList.toggle('on', j === i);
+        x.querySelector('h3 button')?.setAttribute('aria-pressed', String(j === i));
+      });
+      if (img && it.dataset.img) { img.src = it.dataset.img; img.alt = it.dataset.alt || ''; }
+      if (cap && it.dataset.cap) cap.textContent = it.dataset.cap;
     }));
   });
 
@@ -150,7 +162,7 @@
   if (!reduce && 'IntersectionObserver' in window && document.body.classList.contains('w')) {
     const groups = [
       ['.w-hero-t > *', 0, 90], ['.w-hero-v', 'rv-r', 0], ['.w-logos > p', 0, 0], ['.w-logos-row > *', 0, 70],
-      ['.w-center > *', 0, 80], ['.w-intro > *', 0, 80], ['.w-split-v', 'rv-s', 0],
+      ['.w-center > *', 0, 80], ['.w-intro > *', 0, 80], ['.w-split:not([data-wcd]) .w-split-v', 'rv-s', 0],
       ['.w-faq-l > *', 0, 80], ['.w-faq-r details', 0, 50],
       ['.w-nl > :not(.globe)', 0, 80],
       ['.w-phero > *', 0, 80], ['.w-plan', 0, 100], ['.w-ent', 0, 0], ['.w-fp .head > *', 0, 80], ['.w-table-wrap', 0, 0], ['.w-fp .note', 0, 0],
