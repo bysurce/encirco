@@ -259,9 +259,8 @@ function after(st) {
     [f.status === 'query' ? 'bad' : f.status === 'in_review' ? 'now' : 'todo', f.status === 'query' ? 'CAC raised a query' : 'CAC review', f.status === 'query' ? 'Needs your answer below' : 'Usually 1–3 days'],
     ['todo', 'Certificate issued', 'Saved to your Vault'],
   ];
-  const ic = { done: 'checkc', now: 'spinner', todo: 'checkc', bad: 'alert' };
   const needs = f.status === 'query' || ns === 'queried';
-  const pill = needs ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('clock', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = needs ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('checkc', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const retry = ns === 'queried' ? `<form class="dk-card" data-bnretry style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(nc.reason || 'CAC won’t accept this name.')}</b>
     ${nc.suggestions?.length ? `<div class="nc-chips">${nc.suggestions.map((s) => `<button class="nc-chip ai" type="button" data-bn="sug" data-n="${esc(s)}">${di('spark', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
     <div class="dk-in"><input name="n1" maxlength="120" required placeholder="Another business name" aria-label="Another business name"></div>
@@ -269,7 +268,7 @@ function after(st) {
   const query = f.status === 'query' ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'CAC asked for a change')}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer or the corrected wording"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Resubmit to CAC</button></div></form>` : '';
   return `${crumbs}${ph(name, C().BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'CAC has a question' : ns === 'queried' ? 'Pick another name' : atCAC ? `${esc(name)} is with CAC` : 'Your business name is with Encirco'}</h1>
     <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually registered in 1–3 days</p>
-    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${s === 'now' ? spin(18) : di(ic[s], 18)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${kit.tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${retry}${query}
     <div class="dk-co green">${di('message', 16)}<span class="t"><b>We’ll update this page the moment CAC approves</b><p>${C().D.profile.phone ? esc(C().D.profile.phone) + ' · ' : ''}You can close this page.</p></span></div></div>`;
 }

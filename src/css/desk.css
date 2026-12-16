@@ -187,6 +187,9 @@ body.app{
 .wz-order .wal{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--m)}
 .wz-order .wal .dk-i{color:var(--ic)}
 .wz-order .paid{color:var(--gr)!important}
+.wz-order .b:disabled{opacity:.6}
+.wz-order .b-quiet{color:var(--m)}
+.b-paid{background:var(--grbg2);border-color:var(--ln);color:var(--gr)}
 .wz-note{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--mu2);font-size:13px;line-height:18px;color:var(--m)}
 .wz-note .dk-i{color:var(--k2);margin-top:1px}
 
@@ -371,6 +374,10 @@ body.app{
 .tl-r b{font-size:15px;line-height:22px;font-weight:500;color:var(--k)}
 .tl-r small{font-size:14px;line-height:20px;color:var(--m)}
 .tl-r .dk-i{margin-top:2px}
+.tl-dot{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-top:2px;border:1px solid var(--ln);border-radius:50%;background:var(--mu);color:#fff}
+.tl-dot.done{border-color:var(--bl);background:var(--bl)}
+.tl-dot .dk-i{margin:0;color:#fff!important}
+.sig-row .tl-dot{margin:0}
 .tl-r.done .dk-i{color:var(--gr)}.tl-r.now .dk-i{color:var(--bl)}.tl-r.todo .dk-i{color:var(--ln3)}.tl-r.todo b{color:var(--f)}.tl-r.bad .dk-i{color:var(--am)}
 .cert-wrap{display:flex;gap:32px;align-items:flex-start;width:892px;max-width:100%;margin:0 auto;padding:40px 0 64px}
 .cert-l{display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:420px;flex:none}
