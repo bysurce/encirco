@@ -1,29 +1,18 @@
 /* Encirco product on desktop (Figma "Web App — Encirco 2027") and the filing flows (Figma Flow 02–06).
    Light values come straight from the frames; dark values from "16 Dashboard — dark". */
 body.app{
-  --k:#1a1a1a;--m:#737373;--f:#a0a0a0;--ic:#8a8a8a;--k2:#3d3d3d;
-  --ln:#e5e5e5;--ln2:#efefef;--ln3:#d6d6d6;
-  --pg:#fcfcfc;--sd:#f7f7f7;--cd:#fff;--mu:#f0f0f0;--hv:#ebebeb;--mu2:#f7f7f7;
-  --bl:#0061fe;--bl2:#0052d9;--blbg:#f5f8ff;--blln:#adc9ff;--blpl:#ebf2ff;
-  --gr:#16a34a;--grbg:#e9f8ee;--grbg2:#ecfdf3;--grln:#22c55e;
-  --am:#b45309;--ambg:#fff8e6;--amb:#f59e0b;
-  --rd:#e5484d;--rd2:#dc2626;--rdbg:#fef2f2;--rdln:#f87171;
-  --pu:#8b5cf6;--pubg:#f3eeff;
-  --dark:#262626;--onDark:#fff;
-  --sh:0 1px 2px #0000000d;
-}
-@media (prefers-color-scheme:dark){
-  body.app{
-    --k:#ededed;--m:#a1a1a1;--f:#6e6e6e;--ic:#8a8a8a;--k2:#c9c9c9;
-    --ln:#2a2a2a;--ln2:#1f1f1f;--ln3:#3a3a3a;
-    --pg:#0e0e0e;--sd:#141414;--cd:#181818;--mu:#202020;--hv:#232323;--mu2:#141414;
-    --bl:#4d8fff;--bl2:#4d8fff;--blbg:#0b1833;--blln:#163a7a;--blpl:#0f2147;
-    --gr:#4ade80;--grbg:#12291a;--grbg2:#12291a;--grln:#1f7a3f;
-    --am:#fbbf24;--ambg:#2b2210;
-    --rd:#f87171;--rd2:#f87171;--rdbg:#2d1414;--rdln:#7f2a2a;
-    --pu:#a78bfa;--pubg:#241b3a;
-    --dark:#ededed;--onDark:#0a0a0a;--sh:none;
-  }
+  /* Short names kept for the flows' inline styles; every one points at the shared tokens in styles.css,
+     and appm.css switches those tokens for dark mode. */
+  --k:var(--color-text-primary);--m:var(--color-text-secondary);--f:var(--color-text-tertiary);--ic:var(--color-icon-secondary);--k2:var(--color-icon-primary);
+  --ln:var(--color-border-default);--ln2:var(--color-border-subtle);--ln3:var(--color-border-strong);
+  --pg:var(--color-bg-canvas);--sd:var(--color-bg-panel);--cd:var(--color-bg-surface);--mu:var(--color-bg-muted);--hv:var(--color-bg-selected);--mu2:var(--color-bg-panel);
+  --bl:var(--color-text-accent);--bl2:var(--color-bg-accent-hover);--blbg:var(--color-bg-accent-faint);--blln:var(--color-border-accent-subtle);--blpl:var(--color-bg-accent-subtle);
+  --gr:var(--color-text-success);--grbg:var(--color-tag-green-bg);--grbg2:var(--color-bg-success-subtle);--grln:var(--color-border-success);
+  --am:var(--color-text-warning);--ambg:var(--color-bg-warning-subtle);--amb:var(--color-icon-warning);
+  --rd:var(--color-text-danger);--rd2:var(--color-text-danger-strong);--rdbg:var(--color-bg-danger-subtle);--rdln:var(--color-border-danger);
+  --pu:var(--color-tag-purple-fg);--pubg:var(--color-tag-purple-bg);
+  --dark:var(--color-bg-inverse);--onDark:var(--color-text-inverse);
+  --sh:var(--shadow-xs);
 }
 
 /* ---------- Shared pieces ---------- */
@@ -83,7 +72,7 @@ body.app{
 .dk-radio{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0;border:1.5px solid var(--ln3);border-radius:50%;background:var(--cd);display:grid;place-items:center;cursor:pointer}
 .dk-radio:checked{border-color:var(--bl)}
 .dk-radio:checked::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--bl)}
-.dk-toggle{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:#e3e3e3;cursor:pointer;transition:background .15s}
+.dk-toggle{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:var(--color-bg-control-off);cursor:pointer;transition:background .15s}
 .dk-toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .15s}
 .dk-toggle:checked{background:var(--bl)}.dk-toggle:checked::after{transform:translateX(14px)}
 @media (prefers-color-scheme:dark){body.app .dk-toggle{background:#3a3a3a}body.app .dk-toggle:checked{background:var(--bl)}}
@@ -112,7 +101,7 @@ body.app{
   .dk-side-top{display:flex;flex-direction:column;gap:2px;padding:8px 9px 0;min-height:0;overflow:auto;flex:1}
   .dk-ws{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 10px;margin-bottom:12px}
   .dk-ws-btn{display:flex;align-items:center;gap:8px;min-width:0;flex:1;height:32px;padding:0;border:0;background:none;font:inherit;cursor:pointer;color:var(--k);text-align:left}
-  .dk-ws-av{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:4px;background:#ececec;color:#5c5c5c;font-size:12px;overflow:hidden}
+  .dk-ws-av{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:4px;background:var(--color-bg-avatar);color:var(--color-text-avatar);font-size:12px;overflow:hidden}
   .dk-ws-av img{width:100%;height:100%;object-fit:cover}
   .dk-ws-n{font-size:15px;line-height:22px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dk-ws .dk-i,.dk-icb{color:var(--ic)}
@@ -582,7 +571,7 @@ body.app{
 .th-docs small{font-size:14px}.th-docs .g{color:var(--gr)}.th-docs .a{color:var(--am)}.th-docs .m{color:var(--m)}
 .th-live{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-top:1px solid var(--ln)}
 .th-dot{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--ln);border-radius:14px;font-size:14px;color:var(--rd)}
-.th-dot i{width:8px;height:8px;border-radius:50%;background:#ef4444}
+.th-dot i{width:8px;height:8px;border-radius:50%;background:var(--color-bg-danger)}
 .th-bar{flex:1;height:4px;border-radius:2px;background:var(--mu);overflow:hidden}
 .th-bar i{display:block;height:100%;background:var(--bl)}
 .tk{width:min(980px,calc(100% - 64px));margin:32px auto 64px}
