@@ -120,12 +120,13 @@ body.app{
   .dk-label span{flex:1}
   .dk-label .dk-icb{width:15px;height:15px;border-radius:3px}
   .dk-recent{display:flex;flex-direction:column;gap:2px}
-  .dk-recent a{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;padding:6px 26px 6px 10px;border-radius:6px;text-decoration:none}
+  .dk-recent a{position:relative;display:flex;align-items:center;gap:8px;text-align:left;padding:6px 12px 6px 10px;border-radius:6px;text-decoration:none}
+  .dk-recent .t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
   .dk-recent a:hover,.dk-recent a[aria-current=page]{background:var(--hv)}
-  .dk-recent b{max-width:100%;font-weight:400;font-size:15px;line-height:22px;color:var(--k);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dk-recent small{display:flex;align-items:center;gap:4px;font-size:13px;line-height:18px;color:var(--m)}
+  .dk-recent b{max-width:100%;font-weight:400;font-size:15px;line-height:22px;letter-spacing:-.003em;color:var(--k);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dk-recent small{display:flex;align-items:center;gap:4px;font-size:13px;line-height:18px;letter-spacing:-.001em;color:var(--m)}
   .dk-recent small.g{color:var(--gr)}.dk-recent small.a{color:var(--am)}.dk-recent small.b{color:var(--bl)}
-  .dk-recent .dot{position:absolute;right:12px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--bl)}
+  .dk-recent .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--bl)}
   .dk-recent-empty{padding:6px 10px;font-size:13px;line-height:18px;color:var(--f)}
   .dk-side-foot{display:flex;align-items:center;gap:18px;height:48px;padding:0 16px;flex:none}
   .dk-side-foot .up{white-space:nowrap;display:flex;align-items:center;gap:8px;flex:1;font-size:15px;line-height:22px;color:var(--bl);text-decoration:none;background:none;border:0;padding:0;font-family:inherit;cursor:pointer}

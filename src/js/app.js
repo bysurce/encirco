@@ -71,7 +71,7 @@ function ago(d) {
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const initials = (s) => (s || '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'E';
 const STATUS = {
-  submitted: ['Filed', 'blue', 1], in_review: ['In review', 'blue', 3], query: ['Needs you', 'need', 2],
+  submitted: ['With Encirco', 'blue', 1], in_review: ['Filed', 'blue', 3], query: ['Needs you', 'need', 2],
   approved: ['Approved', 'green', 4], rejected: ['Rejected', 'red', 4],
 };
 const pill = (s) => { const [t, c] = STATUS[s] || (s === 'draft' ? ['Draft', 'grey'] : [s, 'grey']); return `<span class="ap-pill ${c}">${esc(t)}</span>`; };
@@ -580,6 +580,9 @@ document.addEventListener('submit', async (e) => {
   if (f.matches('[data-start]')) {
     e.preventDefault();
     if (FLOWS[f.elements.slug.value]) { closeSheet(); return go(`${BASE}new/${f.elements.slug.value}/`); }
+    // One open request per service and business: a second tap opens the first instead of adding a copy.
+    const twin = D.filings.find((x) => x.filing_slug === f.elements.slug.value && (x.business_id || null) === (f.elements.biz?.value || null) && !['approved', 'rejected'].includes(x.status));
+    if (twin) { closeSheet(); go(`${BASE}filings/${twin.id}/`); return toast('You already have this filing open, so we opened it.'); }
     const btn = $('button[type=submit]', f); btn.disabled = true; btn.textContent = 'Starting…';
     const { data, error } = await sb.from('enc_filings').insert({ filing_slug: f.elements.slug.value, business_id: f.elements.biz?.value || null, notes: f.elements.notes.value.trim() || null })
       .select('id, business_id, filing_slug, status, notes, created_at, updated_at, filing_prices:enc_filing_prices(service,total_ngn,gov_fee_ngn,encirco_fee_ngn,vat_ngn,typical_time), businesses:enc_businesses(name)').single();

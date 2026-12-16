@@ -96,9 +96,22 @@ export function recentLine(f) {
   if (f.status === 'query') return ['Waiting for you', 'a', true];
   if (f.status === 'approved') return ['Certificate ready', 'g'];
   if (f.status === 'rejected') return ['Not accepted', 'a'];
+  // Sent to Encirco: say what is really happening until the filing is paid and with the agent.
+  if (f.status === 'submitted' && f.payment_status === 'awaiting') return ['Payment pending', ''];
+  if (f.status === 'submitted' && (!f.payment_status || f.payment_status === 'unpaid')) return ['Request received', ''];
   return ['Working', ''];
 }
-export const fTitle = (f) => f.title || `${f.filing_prices?.service || f.filing_slug}${f.businesses?.name ? ' for ' + f.businesses.name : ''}`;
+// Full name of a filing, e.g. "Company incorporation (up to ₦1M shares) for Pushbase".
+export const fFull = (f) => f.title || `${f.filing_prices?.service || f.filing_slug}${f.businesses?.name ? ' for ' + f.businesses.name : ''}`;
+// Short name for lists, the way Figma writes them: "Register Pushbase Ltd", "SCUML for Ada Foods".
+export const fTitle = (f) => {
+  if (f.title) return f.title;
+  const biz = f.businesses?.name ? String(f.businesses.name).trim() : '';
+  if (f.filing_slug === 'company') return biz ? `Register ${biz.replace(/\s+(ltd\.?|limited)$/i, '')} Ltd` : 'Company incorporation';
+  if (f.filing_slug === 'business-name') return biz ? `Register ${biz}` : 'Business name';
+  const svc = String(f.filing_prices?.service || f.filing_slug).replace(/\s*\([^)]*\)\s*$/, '');
+  return biz ? `${svc} for ${biz}` : svc;
+};
 export const fHref = (f) => `${C.BASE}${f.mode === 'ai' ? 't' : 'f'}/${f.id}/`;
 
 function drawSide(active) {
@@ -112,7 +125,7 @@ function drawSide(active) {
   const recent = D.filings.slice(0, 6).map((f) => {
     const [t, c, dot] = recentLine(f);
     const href = fHref(f);
-    return `<a href="${href}" data-link${here.startsWith(href) ? ' aria-current="page"' : ''}><b>${esc(fTitle(f))}</b><small class="${c}">${esc(t)}</small>${dot ? '<i class="dot" aria-label="Needs you"></i>' : ''}</a>`;
+    return `<a href="${href}" data-link title="${esc(fFull(f))} · ${esc(t)}"${here.startsWith(href) ? ' aria-current="page"' : ''}><span class="t"><b>${esc(fTitle(f))}</b><small class="${c}">${esc(t)}</small></span>${dot ? '<i class="dot" aria-label="Needs you"></i>' : ''}</a>`;
   }).join('');
   const pl = C.plan();
   el.innerHTML = `<div class="dk-side-top">
