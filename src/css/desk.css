@@ -114,7 +114,7 @@ body.app{
   .dk-nav{display:flex;flex-direction:column;gap:2px}
   .dk-nav a{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:6px;font-size:15px;line-height:22px;color:var(--k);text-decoration:none}
   .dk-nav a .dk-i{color:var(--k2)}
-  .dk-nav a:hover{background:var(--hv)}
+  .dk-nav a:hover{background:var(--mu)}
   .dk-nav a[aria-current=page]{background:var(--hv)}
   .dk-label{display:flex;align-items:center;gap:12px;height:28px;padding:0 10px;margin-top:18px;font-size:13px;line-height:18px;color:var(--m)}
   .dk-label span{flex:1}
@@ -136,7 +136,7 @@ body.app{
   .ap-toast{margin-left:143px;padding:11px 16px;font-size:15px;line-height:22px;box-shadow:0 4px 12px -2px #1c1c1c0f,0 16px 40px -8px #1c1c1c29}
   .ap-composer{left:calc(286px + 32px)}
   .ap-main>.ap-head,.ap-main>.ap-mode{display:none}
-  .dk-top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 24px;border-bottom:1px solid var(--ln);background:var(--pg)}
+  .dk-top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:12px;height:52px;padding:0 16px 0 24px;border-bottom:1px solid var(--ln);background:var(--pg)}
   .dk-crumb{display:flex;align-items:center;gap:10px;min-width:0;font-size:15px;line-height:22px;color:var(--k)}
   .dk-crumb a{color:var(--k);font-weight:500;text-decoration:none}
   .dk-crumb a:hover{text-decoration:underline}
