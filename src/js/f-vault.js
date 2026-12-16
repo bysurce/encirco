@@ -209,7 +209,7 @@ function paintHome() {
     <div class="vx-folders">${folders.map(([n, i, s]) => { const k = docsIn(n).length; return `<a class="vx-folder" href="${B()}vault/f/${slug(n)}/" data-link><span class="r"><span class="vx-ic">${di(i, 16)}</span><small>${k} file${k === 1 ? '' : 's'}</small></span><span class="tx"><b>${esc(n)}</b><span class="s">${esc(s)}</span><small class="n">${k} file${k === 1 ? '' : 's'}</small></span></a>`; }).join('')}</div>
     <h2 class="vx-h2">${q ? `Results for “${esc(W.vq0.trim())}”` : 'Recent'}</h2>
     ${table(rows.slice(0, q ? 50 : 8), [['Name'], ['Business', 'hm'], ['Source', 'hm'], ['Added', 'hm'], ['Status', 'rt']], (d) => [nameCell(d, folderOf(d)), esc(bizName(bizIdOf(d))), d.inv ? 'Encirco' : esc(sourceOf(d)), short(d.created_at), d.inv ? `<span class="pl b">${di('refresh', 14)}Synced</span>` : pill(d)],
-      q ? 'Nothing matches. Try a document name, folder or business.' : `Nothing here yet. Certificates from your Encirco filings land here automatically — or <a href="${B()}vault/upload/" data-link>upload a document</a>.`)}
+      q ? 'Nothing matches. Try a document name, folder or business.' : `Nothing here yet. Certificates from your Encirco filings land here automatically, or <a href="${B()}vault/upload/" data-link>upload a document</a>.`)}
   </div>${askBar()}`;
 }
 function table(rows, cols, cells, empty) {
@@ -421,18 +421,18 @@ function answer(q) {
   if (!b) return { html: 'Add a business first and I’ll answer from its records.', chips: [], more: [] };
   if (!f) return null;
   const docs = V.docs.filter(inBiz);
-  if (/expir|renew|lapse|due/i.test(q)) { const a = attention(); return { html: a.length ? `<ul>${a.map((d) => `<li>${esc(d.name)} — ${expState(d) === 'expired' ? 'expired' : 'expires'} ${short(d.expires_on)}</li>`).join('')}</ul>` : 'Nothing in your Vault expires in the next 30 days.', chips: a.slice(0, 3).map((d) => [d.name, `${B()}vault/d/${d.id}/`]), more: [['See all renewals', `${B()}vault/expiring/`]], from: `From ${a.length} document${a.length === 1 ? '' : 's'}` }; }
+  if (/expir|renew|lapse|due/i.test(q)) { const a = attention(); return { html: a.length ? `<ul>${a.map((d) => `<li>${esc(d.name)}, ${expState(d) === 'expired' ? 'expired' : 'expires'} ${short(d.expires_on)}</li>`).join('')}</ul>` : 'Nothing in your Vault expires in the next 30 days.', chips: a.slice(0, 3).map((d) => [d.name, `${B()}vault/d/${d.id}/`]), more: [['See all renewals', `${B()}vault/expiring/`]], from: `From ${a.length} document${a.length === 1 ? '' : 's'}` }; }
   if (/share.?capital|shares|sharehold|own(s|er)|register of members|share register|who signed|subscriber/i.test(q)) {
     const sh = f.shareholders || [];
     const list = sh.length ? sh.map((s) => `${esc(s.name)} (${n(s.shares)} shares)`).join(sh.length === 2 ? ' and ' : ', ') : '';
-    if (/register|list/i.test(q) && sh.length) return res(`<ul>${sh.map((s) => `<li>${esc(s.name)} — ${n(s.shares)} shares${f.shares ? ` (${Math.round((s.shares / f.shares) * 1000) / 10}%)` : ''}</li>`).join('')}</ul>`, [['Change share capital', `${B()}new/share-capital/`]]);
+    if (/register|list/i.test(q) && sh.length) return res(`<ul>${sh.map((s) => `<li>${esc(s.name)}, ${n(s.shares)} shares${f.shares ? ` (${Math.round((s.shares / f.shares) * 1000) / 10}%)` : ''}</li>`).join('')}</ul>`, [['Change share capital', `${B()}new/share-capital/`]]);
     return res(`${esc(nm)} has issued share capital of ₦${n(f.capital || f.shares)}${f.shares ? ` (${n(f.shares)} ordinary shares)` : ''}.${list ? ` ${/signed|subscriber/i.test(q) ? 'The MEMART subscribers are' : 'The shareholders are'} ${list}.` : ' No shareholders are recorded on Encirco yet.'}`, [['Show the share register', 'q:Show the share register'], ['Has anything changed since?', 'q:Has anything changed since incorporation?'], ['Change share capital', `${B()}new/share-capital/`]]);
   }
   if (/director|secretary|who runs|board/i.test(q)) { const ds = f.directors || []; return res(ds.length ? `${esc(nm)} has ${ds.length} director${ds.length === 1 ? '' : 's'}: ${ds.map((x) => `${esc(x.name)}${x.since ? ` (since ${short(x.since)})` : ''}`).join(', ')}.` : 'No directors are recorded on Encirco yet.', [['Change directors', `${B()}new/change-of-directors/`]]); }
   if (/address|office|located|where.*(we|company)/i.test(q)) return res(f.address ? `The registered office of ${esc(nm)} is ${esc(f.address)}.` : 'There’s no registered address on Encirco yet.', [['Change address', `${B()}new/change-of-address/`]]);
   if (/\brc\b|registration number|rc number|bn number/i.test(q)) return res(f.rc ? `${esc(nm)}’s registration number is ${esc(rcTxt(f.rc))}.` : `${esc(nm)} doesn’t have a registration number on Encirco yet.`);
   if (/incorporat|registered on|when.*(start|register)/i.test(q)) return res(f.incorporated ? `${esc(nm)} was registered on ${short(f.incorporated)}.` : `${esc(nm)}’s registration isn’t complete on Encirco yet.`);
-  if (/changed|change since|history/i.test(q)) { const ch = (D.filings || []).filter((x) => x.business_id === bid && x.status === 'approved' && /^change|share-capital|annual/.test(x.filing_slug)); return res(ch.length ? `<ul>${ch.map((x) => `<li>${esc(x.title || x.filing_slug)} — approved ${short(x.updated_at)}</li>`).join('')}</ul>` : `No changes have been filed for ${esc(nm)} since it was registered.`); }
+  if (/changed|change since|history/i.test(q)) { const ch = (D.filings || []).filter((x) => x.business_id === bid && x.status === 'approved' && /^change|share-capital|annual/.test(x.filing_slug)); return res(ch.length ? `<ul>${ch.map((x) => `<li>${esc(x.title || x.filing_slug)}, approved ${short(x.updated_at)}</li>`).join('')}</ul>` : `No changes have been filed for ${esc(nm)} since it was registered.`); }
   const words = q.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !/^(the|our|where|what|find|show|is|my|for|and|me|copy|document|documents|file|files)$/.test(w));
   const hits = words.length ? docs.filter((d) => words.some((w) => `${d.name} ${kindTxt(d.kind)} ${folderOf(d)}`.toLowerCase().includes(w))) : [];
   if (hits.length) return { html: `I found ${hits.length} matching document${hits.length === 1 ? '' : 's'}.`, chips: hits.slice(0, 6).map((d) => [d.name, `${B()}vault/d/${d.id}/`]), more: [], from: `From ${hits.length} document${hits.length === 1 ? '' : 's'}` };
@@ -499,7 +499,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'pick') return $('[data-vxfile]')?.click();
   if (a === 'share') return openShare({ doc: b.dataset.doc, folder: b.dataset.folder });
   if (a === 'ask') { W.vq = b.dataset.q; return location.pathname.includes('/vault/ask') ? paintAsk() : C().go(`${B()}vault/ask/`); }
-  if (a === 'ctc') return C().toast('CTC requests open soon — we’ll let you know.');
+  if (a === 'ctc') return C().toast('CTC requests open soon, we’ll let you know.');
   if (a === 'edit') { W.vedit = W.vedit === id ? null : id; W.vdel = null; return paintDoc(id); }
   if (a === 'change') { const u = W.vup[Number(b.dataset.i)]; u.open = !u.open; return paintUpload(); }
   if ((a === 'dl' || a === 'open') && d?.path) {

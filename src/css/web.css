@@ -180,7 +180,7 @@ button.w-chip[aria-pressed="true"]{background:var(--color-bg-inverse);border-col
 .w-pt .w-link{display:none;color:var(--color-text-accent)}
 .w-pt[aria-selected="true"],.w-pt.on{background:var(--color-bg-surface)}
 .w-pt[aria-selected="true"] .lab,.w-pt.on .lab{color:var(--color-text-accent)}
-.w-pt[aria-selected="true"] .bd,.w-pt.on .bd{background:var(--color-bg-accent);border-color:var(--color-bg-accent);color:#fff}
+.w-pt[aria-selected="true"] .bd,.w-pt.on .bd{background:var(--color-bg-accent-faint);border-color:transparent;color:var(--color-text-accent)}
 .w-pt[aria-selected="true"] h3,.w-pt.on h3{color:var(--color-text-primary)}
 .w-pt[aria-selected="true"] .w-link,.w-pt.on .w-link{display:inline-flex}
 button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)}

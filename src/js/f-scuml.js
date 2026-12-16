@@ -113,7 +113,7 @@ function infoCollect(st, fd) {
 function docRow(st, k, label) {
   const doc = docOf(st, k);
   const head = `<b style="font-size:13px;line-height:18px;font-weight:500">${label}</b>`;
-  if (doc) return `${head}<div class="up-row"${doc.rejected ? ' style="border-color:var(--rdln)"' : ''}><span class="dk-tile"${doc.rejected ? ' style="background:var(--rdbg)"' : ''}>${di('file', 18)}</span><span class="t"><b>${esc(doc.name)}</b><small${doc.rejected ? ' class="dk-red"' : ''}>${doc.rejected ? 'File is unreadable — try a clearer scan' : `${doc.size_bytes ? `${Math.max(1, Math.round(doc.size_bytes / 1024))} KB · ` : ''}${doc.verified ? 'Verified by Encirco' : 'Uploaded · Encirco checks it'}`}</small></span>${doc.verified ? di('checkc', 18, 'dk-green') : ''}<button class="dk-icb" type="button" data-sc="deldoc" data-doc="${doc.id}" aria-label="Remove ${esc(doc.name)}">${di('trash', 18)}</button></div>`;
+  if (doc) return `${head}<div class="up-row"${doc.rejected ? ' style="border-color:var(--rdln)"' : ''}><span class="dk-tile"${doc.rejected ? ' style="background:var(--rdbg)"' : ''}>${di('file', 18)}</span><span class="t"><b>${esc(doc.name)}</b><small${doc.rejected ? ' class="dk-red"' : ''}>${doc.rejected ? 'File is unreadable, try a clearer scan' : `${doc.size_bytes ? `${Math.max(1, Math.round(doc.size_bytes / 1024))} KB · ` : ''}${doc.verified ? 'Verified by Encirco' : 'Uploaded · Encirco checks it'}`}</small></span>${doc.verified ? di('checkc', 18, 'dk-green') : ''}<button class="dk-icb" type="button" data-sc="deldoc" data-doc="${doc.id}" aria-label="Remove ${esc(doc.name)}">${di('trash', 18)}</button></div>`;
   return `${head}<label class="up-row drop"><span class="dk-tile">${di('upload', 18)}</span><span class="t"><b>Upload ${label.split(' (')[0].replace(/^(\w)/, (m) => m.toLowerCase()).replace(/^cAC/, 'CAC').replace(/^mEMART/, 'MEMART').replace(/^tIN/, 'TIN')}</b><small>PDF, JPG or PNG · up to 10 MB</small></span><span class="b b-line b-sm">Browse</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" data-scup="${k}" aria-label="Upload ${esc(label)}"></label>`;
 }
 function docsView(st) {
@@ -158,7 +158,7 @@ function ownersCollect(st) {
     if (!o.name) return msg('Enter each person’s full name.');
     if (!okId(o.bvn)) return msg(`${o.name}’s BVN has 11 digits.`);
     if (!okId(o.nin)) return msg(`${o.name}’s NIN has 11 digits.`);
-    if (o.role !== 'Director' && o.pct < 5) return msg(`${o.name} owns under 5% — remove them or fix the percentage.`);
+    if (o.role !== 'Director' && o.pct < 5) return msg(`${o.name} owns under 5%, remove them or fix the percentage.`);
   }
   const sum = os.reduce((s, o) => s + (o.pct || 0), 0);
   if (sum > 100) return msg(`Ownership adds up to ${sum}%. It can’t be more than 100%.`);
@@ -227,7 +227,7 @@ function after(st) {
     ...(paid ? [] : [['now', 'Payment requested', `Waiting for your ${f.payment_method || ''} payment to land`]]),
     [atEFCC ? 'done' : paid ? 'now' : 'todo', 'Submitted to SCUML portal', ev('filed')?.created_at ? `${dmy(ev('filed').created_at)}, ${clock(ev('filed').created_at)}` : atEFCC ? 'Filed by Encirco' : 'Within 1 working day of payment'],
     [allV ? 'done' : atEFCC ? 'now' : 'todo', 'Documents verified', allV ? 'Encirco compliance desk' : 'Encirco checks each document first'],
-    [f.status === 'query' ? 'bad' : atEFCC ? 'now' : 'todo', f.status === 'query' ? 'EFCC asked a question' : 'Verification visit', f.status === 'query' ? 'Needs your answer below' : 'An officer may visit your office — we’ll warn you 24 hrs before'],
+    [f.status === 'query' ? 'bad' : atEFCC ? 'now' : 'todo', f.status === 'query' ? 'EFCC asked a question' : 'Verification visit', f.status === 'query' ? 'Needs your answer below' : 'An officer may visit your office, we’ll warn you 24 hrs before'],
     ['todo', 'Certificate issued', 'Usually within 10 working days'],
     ['todo', 'Annual AML returns', 'We’ll remind you every quarter'],
   ];
@@ -441,7 +441,7 @@ function aiFeed(st, plan) {
   // AI-S6 · Certificate issued
   const no = f.rc_number;
   out.push(trace('check', `SCUML certificate issued${no ? ` · ${esc(no)}` : ''}`));
-  out.push(say(`${esc(shortBiz(st))} is SCUML-registered. If your bank restricted the account, send them the certificate — their compliance team lifts the restriction.`, when(f.updated_at)));
+  out.push(say(`${esc(shortBiz(st))} is SCUML-registered. If your bank restricted the account, send them the certificate, their compliance team lifts the restriction.`, when(f.updated_at)));
   const certs = st.docs.filter((x) => x.folder === 'Certificates');
   out.push(certs.length ? certs.map((x) => ai.fileCard(x.name, `${no ? no + ' · ' : ''}saved to Vault`, x.path)).join('') : `<div class="th-file"><span class="dk-tile">${di('file', 18)}</span><span class="t"><b>SCUML certificate.pdf</b><small>${no ? no + ' · ' : ''}arriving in your Vault</small></span></div>`);
   out.push(card('Your SCUML duties', 'What the EFCC expects every year.', `<ol class="th-steps">
@@ -458,7 +458,7 @@ ai.PANELS[SLUG] = (st, plan, tab) => {
   const docs = `<div class="th-docs">${DOCS.map(([k, t]) => { const x = docOf(st, k); return `<div>${di('file', 16)}<span>${esc(t.split(' (')[0])}</span><small class="${x?.rejected ? 'a' : x ? 'g' : 'a'}">${x?.rejected ? 'Unreadable' : x?.verified ? 'Verified' : x ? 'Uploaded' : 'Missing'}</small></div>`; }).join('')}${st.docs.filter((x) => x.folder === 'Certificates').map((x) => `<div>${di('file', 16)}<span>${esc(x.name)}</span><small class="g">In Vault</small></div>`).join('')}</div>`;
   if (tab === 'docs') return `<h2>Steps</h2>${steps}<h3>Documents</h3>${docs}`;
   if (tab === 'filing' || (tab === 'plan' && f.status !== 'draft' && f.status !== 'approved')) return `<h2>${f.status === 'approved' ? 'SCUML registered' : f.status === 'query' ? 'EFCC query' : f.status === 'draft' ? 'Draft' : 'With EFCC'}</h2><p class="th-mut">${f.registry_ref ? `Reference ${esc(f.registry_ref)} · ` : ''}${f.status === 'draft' ? 'Not submitted yet' : '5–10 working days'}</p>${steps}`;
-  if (tab === 'preview') { const i = st.d.info || {}; return `<h2>Application preview</h2><div class="doc-card"><div class="pv" style="max-height:none">${['SCUML REGISTRATION — DESIGNATED NON-FINANCIAL BUSINESS', `Name: ${i.name || '—'}`, `RC: ${i.rc || '—'} · TIN: ${i.tin || '—'}`, `Sector: ${sec(i.sector || st.d.sectors?.[0])?.[1] || '—'}`, `Incorporated: ${i.incorporated ? dlong(i.incorporated) : '—'}`, `Annual turnover: ${i.turnover ? money(i.turnover) : '—'}`, `Address: ${i.address || '—'}`, `Directors and beneficial owners: ${(st.d.owners || []).map((o) => `${o.name} (${o.role}, ${o.pct || 0}%)`).join('; ') || '—'}`, `Declaration: ${st.d.signed ? `signed by ${st.d.signed.name} on ${dmy(st.d.signed.at)}` : 'not signed yet'}`].map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>`; }
+  if (tab === 'preview') { const i = st.d.info || {}; return `<h2>Application preview</h2><div class="doc-card"><div class="pv" style="max-height:none">${['SCUML REGISTRATION, DESIGNATED NON-FINANCIAL BUSINESS', `Name: ${i.name || '—'}`, `RC: ${i.rc || '—'} · TIN: ${i.tin || '—'}`, `Sector: ${sec(i.sector || st.d.sectors?.[0])?.[1] || '—'}`, `Incorporated: ${i.incorporated ? dlong(i.incorporated) : '—'}`, `Annual turnover: ${i.turnover ? money(i.turnover) : '—'}`, `Address: ${i.address || '—'}`, `Directors and beneficial owners: ${(st.d.owners || []).map((o) => `${o.name} (${o.role}, ${o.pct || 0}%)`).join('; ') || '—'}`, `Declaration: ${st.d.signed ? `signed by ${st.d.signed.name} on ${dmy(st.d.signed.at)}` : 'not signed yet'}`].map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>`; }
   if (f.status === 'approved') return `<h2>Your SCUML duties</h2><p class="th-mut">What the EFCC expects every year.</p>${steps}<h3>Documents</h3>${docs}`;
   return `<h2>Steps</h2>${steps}${!docsDone(st) && st.d.ai_plan_ok ? `<h3>Documents</h3>${docs}` : ''}`;
 };
@@ -473,7 +473,7 @@ document.addEventListener('submit', async (e) => {
   const btn = $(`[form="${f.id}"][type=submit]`);
   if (f.matches('[data-scinfo]')) {
     const r = infoCollect(st, fd);
-    if (!r) return C().toast('Check the company details — RC, TIN, date, turnover and address are all needed.');
+    if (!r) return C().toast('Check the company details, RC, TIN, date, turnover and address are all needed.');
   } else {
     looseOwners(st, f);
     const bad = (st.d.owners || []).find((o) => !okId(o.bvn) || !okId(o.nin));

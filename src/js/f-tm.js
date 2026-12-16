@@ -26,7 +26,7 @@ function priceOf(st) {
   const per = st.d.mark_type === 'combined' ? 40000 : 20000;
   const sub = per * n + 7500 + 25000;
   return {
-    lines: [[`Trademark filing — ${n} class${n === 1 ? '' : 'es'}`, per * n], ['Availability search', 7500], ['Agent fee', 25000], ['VAT (7.5%)', vat(sub)]],
+    lines: [[`Trademark filing, ${n} class${n === 1 ? '' : 'es'}`, per * n], ['Availability search', 7500], ['Agent fee', 25000], ['VAT (7.5%)', vat(sub)]],
     total: sub + vat(sub),
   };
 }
@@ -64,9 +64,9 @@ function prescreen(st) {
   const rows = [];
   rows.push([words.length && words.length <= 6 && m.length <= 60 ? 'ok' : 'bad', 'Length and characters', words.length > 6 ? 'Short marks are stronger and cheaper to defend' : 'Fine for the register']);
   const gen = words.length && words.every((w) => GENERIC.includes(w));
-  rows.push([gen ? 'bad' : words.some((w) => GENERIC.includes(w)) ? 'warn' : 'ok', 'Distinctiveness', gen ? 'Only common words — the examiner will likely refuse it' : words.some((w) => GENERIC.includes(w)) ? `“${words.find((w) => GENERIC.includes(w))}” is descriptive; the rest of the mark must carry it` : 'No purely descriptive words found']);
+  rows.push([gen ? 'bad' : words.some((w) => GENERIC.includes(w)) ? 'warn' : 'ok', 'Distinctiveness', gen ? 'Only common words, the examiner will likely refuse it' : words.some((w) => GENERIC.includes(w)) ? `“${words.find((w) => GENERIC.includes(w))}” is descriptive; the rest of the mark must carry it` : 'No purely descriptive words found']);
   const geo = words.find((w) => GEO.includes(w));
-  rows.push([geo ? 'warn' : 'ok', 'Place names', geo ? `“${title(geo)}” is a place name — the Registry may ask you to disclaim it` : 'None found']);
+  rows.push([geo ? 'warn' : 'ok', 'Place names', geo ? `“${title(geo)}” is a place name, the Registry may ask you to disclaim it` : 'None found']);
   return rows;
 }
 const RISK = { low: ['Low risk', 'var(--grbg)', 'var(--gr)', 1], medium: ['Medium risk', 'var(--ambg)', 'var(--am)', 3], high: ['High risk', 'var(--rdbg)', 'var(--rd)', 5] };
@@ -83,7 +83,7 @@ function markView(st) {
   <div class="dk-card">
     ${field(t === 'logo' ? 'Name on the logo (for our records)' : 'Mark', inp('mark', d.mark, `required maxlength="60" autocomplete="off" placeholder="e.g. Bakehouse"${st.isNew ? ' autofocus' : ''} data-tm="markin"`), '<p class="dk-hint">Exactly as you want it registered. Avoid generic words like “bread”.</p>')}
     ${field(`Upload logo${t === 'word' ? ' (optional)' : ''}`, logo ? `<div class="up-row"><span class="dk-tile">${di('file', 18)}</span><span class="t"><b>${esc(logo.name)}</b><small>${Math.max(1, Math.round((logo.size_bytes || 0) / 1024))} KB · ${logo.verified ? 'Checked by Encirco' : 'Uploaded'}</small></span><button class="dk-icb" type="button" data-tm="dellogo" data-doc="${logo.id}" aria-label="Remove logo">${di('trash', 18)}</button></div>`
-      : `<label class="dk-in" style="cursor:pointer;color:var(--f)">${di('upload', 16)}<span style="flex:1">SVG, PNG or JPG — black on white works best</span><input type="file" accept="image/svg+xml,image/png,image/jpeg" data-tmup="logo" aria-label="Upload logo" style="position:absolute;opacity:0;width:1px;height:1px"${st.isNew ? ' disabled' : ''}></label>${st.isNew ? '<p class="dk-hint">You can add the logo once you continue.</p>' : ''}`)}
+      : `<label class="dk-in" style="cursor:pointer;color:var(--f)">${di('upload', 16)}<span style="flex:1">SVG, PNG or JPG, black on white works best</span><input type="file" accept="image/svg+xml,image/png,image/jpeg" data-tmup="logo" aria-label="Upload logo" style="position:absolute;opacity:0;width:1px;height:1px"${st.isNew ? ' disabled' : ''}></label>${st.isNew ? '<p class="dk-hint">You can add the logo once you continue.</p>' : ''}`)}
     <div style="display:flex;align-items:center;gap:16px;padding:16px;border-radius:10px;background:var(--mu2);flex-wrap:wrap" data-tmpv>${markTile(st)}<span style="flex:1;min-width:160px;font-size:14px;line-height:20px;color:var(--m)">This is how your mark appears in the Trademarks Journal.</span></div>
   </div>
   <div class="wz-foot"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Continue</button></div>` };
@@ -102,7 +102,7 @@ function markCollect(st, fd) {
 function classCard(st, n, chosen) {
   const [, name, ex] = cls(n);
   const on = chosen.includes(n);
-  return `<div class="tm-cls" data-tmc="${n}" data-q="${esc(`${n} ${name} ${ex} ${cls(n)[3]}`.toLowerCase())}" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:10px;border:1px solid ${on ? 'var(--bl)' : 'var(--ln)'};background:${on ? 'var(--blbg)' : 'var(--cd)'};cursor:pointer" role="button" tabindex="0" data-tm="detail" data-n="${n}" aria-label="Class ${n}, ${esc(name)} — details">
+  return `<div class="tm-cls" data-tmc="${n}" data-q="${esc(`${n} ${name} ${ex} ${cls(n)[3]}`.toLowerCase())}" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:10px;border:1px solid ${on ? 'var(--bl)' : 'var(--ln)'};background:${on ? 'var(--blbg)' : 'var(--cd)'};cursor:pointer" role="button" tabindex="0" data-tm="detail" data-n="${n}" aria-label="Class ${n}, ${esc(name)}, details">
     <span style="display:flex;align-items:flex-start;gap:8px"><span class="tag" style="flex:none;height:22px;padding:0 6px;border-radius:4px;background:var(--mu);font:12px/22px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--m)">Class ${n}</span><b style="flex:1;font-size:15px;line-height:22px;font-weight:500">${esc(name)}</b><input type="checkbox" data-tm="pick" data-n="${n}"${on ? ' checked' : ''} aria-label="Protect in Class ${n}" style="width:16px;height:16px;margin:3px 0 0;accent-color:var(--bl)"></span>
     <small style="font-size:14px;line-height:20px;color:var(--m)">${esc(ex)}</small></div>`;
 }
@@ -118,7 +118,7 @@ function classesView(st) {
   const tabBtn = (k, t) => `<button type="button" role="tab" aria-selected="${tab === k}" data-tm="tab" data-t="${k}" style="height:30px;padding:0 12px;border:0;border-radius:6px;font:inherit;font-size:14px;cursor:pointer;background:${tab === k ? 'var(--mu)' : 'none'};color:${tab === k ? 'var(--k)' : 'var(--m)'}">${t}</button>`;
   return { html: `<div class="wz-head"><h1>Choose classes</h1><p>You’re protected only in the classes you pick. Encirco suggests classes from your business activity.</p></div>
   ${sg ? `<div class="dk-co">${di('spark', 16)}<span class="t"><b>Suggested for ${esc(sg.what)}</b><p>${esc(sg.why)}</p></span></div>` : ''}
-  <div class="dk-in">${di('search', 16)}<input type="search" data-tmq placeholder="Search 45 classes — e.g. “cakes”, “delivery”" aria-label="Search classes" autocomplete="off"></div>
+  <div class="dk-in">${di('search', 16)}<input type="search" data-tmq placeholder="Search 45 classes, e.g. “cakes”, “delivery”" aria-label="Search classes" autocomplete="off"></div>
   <div role="tablist" style="display:flex;gap:4px">${tabBtn('goods', 'Goods (1–34)')}${tabBtn('services', 'Services (35–45)')}</div>
   <div data-tmgrid style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">${shown.map((n) => classCard(st, n, chosen)).join('')}</div>
   <div data-tmhits hidden style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px"></div>
@@ -136,7 +136,7 @@ function classSheet(st, n) {
     <p style="margin:0;font-size:15px;line-height:22px;color:var(--m)">${esc(heading)}</p>
     <b style="font-size:15px;line-height:22px;font-weight:500">Covers${markOf(st) ? ` for ${esc(markOf(st))}` : ''}</b>
     ${items.map((t) => `<span style="display:flex;gap:8px;font-size:15px;line-height:22px">${di('check', 16, 'dk-green')}${esc(t)}</span>`).join('')}
-    ${others.length ? `<b style="font-size:15px;line-height:22px;font-weight:500">Not covered</b>${others.map((x) => `<span style="display:flex;gap:8px;font-size:15px;line-height:22px;color:var(--m)">${di('close', 16)}${esc(cls(x)[2].split(',')[0])} — that’s Class ${x}</span>`).join('')}` : ''}
+    ${others.length ? `<b style="font-size:15px;line-height:22px;font-weight:500">Not covered</b>${others.map((x) => `<span style="display:flex;gap:8px;font-size:15px;line-height:22px;color:var(--m)">${di('close', 16)}${esc(cls(x)[2].split(',')[0])}, that’s Class ${x}</span>`).join('')}` : ''}
     <span style="flex:1"></span>
     <div class="ft"><button class="b ${on ? 'b-line' : 'b-dark'}" type="button" data-tm="sheetpick" data-n="${n}" style="flex:1;justify-content:center">${on ? `Remove Class ${n}` : `Add Class ${n}`}</button></div>
   </form>`;
@@ -241,7 +241,7 @@ function after(st) {
     [s.form ? 'done' : s.filed ? 'now' : 'todo', 'Formalities check', s.form ? `${s.form.detail || 'Registry confirmed the application is complete'} · ${dmy(s.form.created_at)}` : 'Registry checks the application is complete'],
     [q ? 'bad' : s.exam ? 'done' : s.form ? 'now' : 'todo', q ? 'Examiner objection' : 'Examination', q ? 'Needs your answer below' : s.exam ? `${s.exam.detail || 'Accepted without objection'} · ${dmy(s.exam.created_at)}` : 'An examiner reviews the mark'],
     [s.pub ? 'done' : s.exam ? 'now' : 'todo', 'Published in Trademarks Journal', s.pub ? `${s.pub.detail ? s.pub.detail + ' · ' : ''}${short(s.pub.created_at)}` : 'Anyone can then object for 2 months'],
-    [s.pub ? (left > 0 ? 'now' : 'done') : 'todo', 'Opposition period', s.pub ? (left > 0 ? `Anyone can object until ${short(s.oppEnd)} — ${left} day${left === 1 ? '' : 's'} left` : `Ended ${short(s.oppEnd)}`) : '2 months after publication'],
+    [s.pub ? (left > 0 ? 'now' : 'done') : 'todo', 'Opposition period', s.pub ? (left > 0 ? `Anyone can object until ${short(s.oppEnd)}, ${left} day${left === 1 ? '' : 's'} left` : `Ended ${short(s.oppEnd)}`) : '2 months after publication'],
     ['todo', 'Registration certificate', 'Issued after the opposition period'],
   ];
   const pill = q ? `<span class="pl a">${di('alert', 14)}Examiner objection</span>` : s.pub ? `<span class="pl p">${di('file', 14)}Published in journal</span>` : s.filed ? `<span class="pl b">${di('checkc', 14)}With the Registry</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
@@ -251,7 +251,7 @@ function after(st) {
   <div style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;flex:1 1 520px;min-width:0">${pill}
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${markTile(st, 24)}<span style="display:flex;flex-direction:column;gap:4px;min-width:0"><h1 style="margin:0;font-size:28px;line-height:36px;font-weight:500">${esc(markOf(st))}</h1><span style="font-size:15px;line-height:22px;color:var(--m)">${f.registry_ref ? `Application ${esc(f.registry_ref)}` : `Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · Class${classesOf(st).length === 1 ? '' : 'es'} ${classesOf(st).join(', ')}</span></span></div>
     <div class="dk-card" style="gap:0;padding:8px 20px;align-self:stretch">${rows.map(([k, t, sub]) => `<div class="tl-r ${k}">${kit.tlIcon(k)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
-    ${q ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px;align-self:stretch"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'The examiner raised an objection')}</b><p class="dk-hint" style="margin:0">Tell us how you’ve used the mark (since when, where) — Encirco’s agent drafts the reply to the Registry.</p><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Send to Encirco</button></div></form>` : ''}
+    ${q ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px;align-self:stretch"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'The examiner raised an objection')}</b><p class="dk-hint" style="margin:0">Tell us how you’ve used the mark (since when, where), Encirco’s agent drafts the reply to the Registry.</p><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Send to Encirco</button></div></form>` : ''}
   </div>
   <div style="display:flex;flex-direction:column;gap:14px;flex:0 1 340px;min-width:0;width:100%">
     <div class="dk-card" style="gap:10px"><b style="font-size:15px;line-height:22px;font-weight:500">Opposition watch</b><p style="margin:0;font-size:14px;line-height:20px;color:var(--m)">Encirco checks every new journal issue for marks that could conflict with yours.</p>
@@ -442,7 +442,7 @@ function aiFeed(st, plan) {
   const sg = suggestion(st);
   const chosen = classesOf(st);
   if (!d.ai_classes_ok) {
-    out.push(say(`${flags.length ? `One thing to know: ${esc(flags[0][2].replace(/^./, (c) => c.toLowerCase()))}. ` : '“' + esc(markOf(st)) + '” passes Encirco’s pre-screen. '}The full register search runs first after you approve — I’ll stop before filing if it finds a conflict.${sg ? ` Because you run ${esc(sg.what)}, I’d protect ${sg.classes.length > 1 ? 'both what you sell and the service' : 'this class'}.` : ''}`));
+    out.push(say(`${flags.length ? `One thing to know: ${esc(flags[0][2].replace(/^./, (c) => c.toLowerCase()))}. ` : '“' + esc(markOf(st)) + '” passes Encirco’s pre-screen. '}The full register search runs first after you approve, I’ll stop before filing if it finds a conflict.${sg ? ` Because you run ${esc(sg.what)}, I’d protect ${sg.classes.length > 1 ? 'both what you sell and the service' : 'this class'}.` : ''}`));
     const opts = [...new Set([...chosen, ...(sg?.classes || []), ...(sg?.extra ? [sg.extra] : []), ...(sg ? [] : [35, 9, 25, 43])])].slice(0, 6);
     out.push(card('Pick classes', sg ? 'Suggested from your business activity.' : 'Tap the classes that match what you sell.', `<div class="th-chips">${opts.map((n) => { const on_ = chosen.includes(n); return `<button class="b b-sm ${on_ ? 'b-blue' : 'b-line'}" type="button" data-tm="pick" data-n="${n}" aria-pressed="${on_}" style="border-radius:16px">${on_ ? di('check', 14) : ''}Class ${n} · ${esc(cls(n)[1].toLowerCase())}</button>`; }).join('')}</div>`,
       `<a class="b b-ghost b-sm" href="${C().BASE}f/${f.id}/classes/" data-link>All 45 classes</a><span class="sp"></span><button class="b b-dark b-sm" type="button" data-tmai="classes"${chosen.length ? '' : ' disabled'}>Use ${chosen.length} class${chosen.length === 1 ? '' : 'es'}</button>`, 'ai'));
@@ -456,7 +456,7 @@ function aiFeed(st, plan) {
     const logo = docOf(st, 'logo');
     out.push(say(`Do you want to protect just the word, or your logo too? A word mark covers “${esc(markOf(st))}” in any font, which is usually stronger.`));
     out.push(card('Mark and owner', '', `<form class="th-form" id="tm-own" data-tmai="owner">
-      <label class="th-person" style="cursor:pointer;border:1px solid ${t === 'word' ? 'var(--bl)' : 'var(--ln)'};border-radius:10px;padding:12px;background:var(--cd)">${markTile(st, 20)}<span class="t"><b>Word mark — recommended</b><small>Owner: ${esc(title(biz?.name || D.profile.full_name || ''))} · Agent: Encirco</small></span><input type="radio" name="mark_type" value="word"${t === 'word' ? ' checked' : ''} data-tm="type" class="dk-radio"></label>
+      <label class="th-person" style="cursor:pointer;border:1px solid ${t === 'word' ? 'var(--bl)' : 'var(--ln)'};border-radius:10px;padding:12px;background:var(--cd)">${markTile(st, 20)}<span class="t"><b>Word mark, recommended</b><small>Owner: ${esc(title(biz?.name || D.profile.full_name || ''))} · Agent: Encirco</small></span><input type="radio" name="mark_type" value="word"${t === 'word' ? ' checked' : ''} data-tm="type" class="dk-radio"></label>
       <label class="th-person" style="cursor:pointer;border:1px solid ${t === 'combined' ? 'var(--bl)' : 'var(--ln)'};border-radius:10px;padding:12px;background:var(--cd)"><span class="dk-tile">${di('upload', 18)}</span><span class="t"><b>Word + logo</b><small>${logo ? esc(logo.name) : 'Upload your logo'} · +₦20,000 per class</small></span><input type="radio" name="mark_type" value="combined"${t === 'combined' ? ' checked' : ''} data-tm="type" class="dk-radio"></label>
       ${t === 'combined' && !logo ? `<label class="up-row drop"><span class="dk-tile">${di('upload', 18)}</span><span class="t"><b>Upload logo</b><small>SVG, PNG or JPG</small></span><span class="b b-line b-sm">Browse</span><input type="file" accept="image/svg+xml,image/png,image/jpeg" data-tmup="logo" aria-label="Upload logo"></label>` : ''}
       <label class="dk-field"><span class="lb">Owner address for service</span><div class="dk-in"><input name="address" value="${esc(d.owner?.address || biz?.address || '')}" required maxlength="200" placeholder="Street, city, state"></div></label></form>`,
@@ -476,7 +476,7 @@ function aiFeed(st, plan) {
   // AI-T4 · Examiner objection
   if (f.status === 'query') {
     const ev = st.docs.filter((x) => x.kind === 'evidence');
-    out.push(say(`The examiner raised an objection: “${esc(f.query_text || 'more information needed')}”. This is often beatable — evidence that customers already know the name from your use of it helps most.`));
+    out.push(say(`The examiner raised an objection: “${esc(f.query_text || 'more information needed')}”. This is often beatable, evidence that customers already know the name from your use of it helps most.`));
     out.push(card('Evidence for the reply', 'Tell us how you’ve used the mark, and add anything that shows it: signage, packaging, invoices, press.', `${ev.map((x) => `<div class="th-person">${di('checkc', 18, 'dk-green')}<span class="t"><b>${esc(x.name)}</b><small>Uploaded</small></span></div>`).join('')}<form id="tm-q" data-aiquery><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="e.g. We’ve traded as ${esc(markOf(st))} since 2021 from our shop in Lekki…"></textarea></div></form>`,
       `<label class="b b-line b-sm" style="cursor:pointer">Upload evidence<input type="file" accept="application/pdf,image/png,image/jpeg" data-tmup="evidence" style="position:absolute;opacity:0;width:1px;height:1px"></label><span class="sp"></span><button class="b b-dark b-sm" type="submit" form="tm-q">Send reply</button>`, 'ai'));
     return out.join('');

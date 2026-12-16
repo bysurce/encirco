@@ -14,7 +14,7 @@ export function setMsg(el, text, kind = 'err') {
 export function friendly(error) {
   const m = (error?.message || '').toLowerCase();
   if (m.includes('invalid login')) return 'That email and password don’t match. Try again or reset your password.';
-  if (m.includes('email not confirmed')) return 'Confirm your email first — we sent you a link when you signed up.';
+  if (m.includes('email not confirmed')) return 'Confirm your email first, we sent you a link when you signed up.';
   if (m.includes('already registered')) return 'There’s already an account with that email. Log in instead.';
   if (m.includes('password should be')) return 'Use a password of at least 8 characters.';
   if (m.includes('rate limit') || m.includes('security purposes')) return 'Too many attempts. Wait a minute and try again.';

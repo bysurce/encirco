@@ -207,7 +207,7 @@ async function caseView(id) {
   const dirs = d.directors || d.proprietors || [];
   const people = dirs.map((x) => ({ id: x.id, name: `${x.first || ''} ${x.last || ''}`.trim() || x.name || 'Person' }));
   const checks = [
-    [f.payment_status === 'paid', 'Payment received', f.payment_status === 'paid' ? `${money(f.amount_ngn || 0)} · ${f.payment_method || 'paid'}` : f.payment_status === 'awaiting' ? `Customer says paid by ${f.payment_method || 'transfer'} — confirm` : 'Not paid'],
+    [f.payment_status === 'paid', 'Payment received', f.payment_status === 'paid' ? `${money(f.amount_ngn || 0)} · ${f.payment_method || 'paid'}` : f.payment_status === 'awaiting' ? `Customer says paid by ${f.payment_method || 'transfer'}, confirm` : 'Not paid'],
     ...(['company', 'business-name'].includes(f.filing_slug) ? [[!!d.reserved_name, 'Name reserved', d.reserved_name || 'No reserved name yet']] : []),
     ...(people.length ? [[people.every((x) => ['nin', 'signature', 'photo'].every((k) => D_.some((doc) => doc.person === x.id && doc.kind === k))), 'Every person has NIN, signature and photo', `${people.filter((x) => ['nin', 'signature', 'photo'].every((k) => D_.some((doc) => doc.person === x.id && doc.kind === k))).length} of ${people.length} complete`],
       [D_.filter((x) => ['nin', 'signature', 'photo', 'id'].includes(x.kind)).every((x) => x.verified) && D_.length > 0, 'Identity documents verified', `${D_.filter((x) => x.verified).length} of ${D_.length} verified`]] : []),
@@ -231,7 +231,7 @@ async function caseView(id) {
       <h2 class="op-h2">Filing details</h2><div class="op-card">${[['Service', svc(f)], ['Name', d.reserved_name || d.names?.join(' / ') || d.name || cust(f)], ['People', people.map((x) => x.name).join(', ') || '—'], ['Address', d.address ? [d.address.street, d.address.city, d.address.state].filter(Boolean).join(', ') || (d.address.mode === 'virtual' ? 'Encirco virtual office' : '—') : '—'], ['Share capital', d.share_capital ? `₦${N(String(d.share_capital).replace(/\D/g, ''))}` : '—'], ['Mode', f.mode === 'ai' ? 'Started with Encirco AI' : 'Form']].map(([k, v]) => `<div class="op-kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}</div>
       <h2 class="op-h2">Timeline</h2><div class="op-card op-tl">${(ev.data || []).map((e) => `<div><small>${dt(e.created_at)}</small><span>${esc(e.title)}${e.detail ? `<em>${esc(e.detail)}</em>` : ''}${e.actor ? `<em>by ${esc(e.actor)}</em>` : ''}</span></div>`).join('') || '<p class="op-empty" style="padding:8px 0">No events yet.</p>'}</div>
     </div>
-    <aside class="op-side"><div class="op-card"><h2>Actions</h2>${acts.join('') || '<p style="margin:0;font-size:13px;color:var(--m)">Nothing to do — this case is closed.</p>'}
+    <aside class="op-side"><div class="op-card"><h2>Actions</h2>${acts.join('') || '<p style="margin:0;font-size:13px;color:var(--m)">Nothing to do, this case is closed.</p>'}
       <div class="op-in"><select data-op="assign" aria-label="Assign to">${['', ...O.staff.map((s) => s.user_id)].map((u) => `<option value="${u}"${u === (f.assignee || '') ? ' selected' : ''}>${u ? esc(staffName(u)) : 'Unassigned'}</option>`).join('')}</select>${di('down', 14)}</div></div>
       <div class="op-card">${[['Customer', cust(f)], ['Contact', [p.full_name, p.phone].filter(Boolean).join(' · ') || '—'], ['Plan', p.plan ? p.plan[0].toUpperCase() + p.plan.slice(1) : '—'], ['Paid', f.payment_status === 'paid' ? `${money(f.amount_ngn || 0)} · ${f.payment_method || ''}` : f.payment_status], ['Agent', staffName(f.assignee) || 'Unassigned'], ['SLA', open(f) ? `Day ${days(start(f)) + 1} of ${sla(f.filing_slug)}` : '—']].map(([k, v]) => `<div class="op-kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}<a class="b b-ghost b-sm" href="${B()}customer/${f.owner_id}/" data-link style="align-self:flex-start">Customer 360</a></div>
       <div class="op-card"><h2>Internal notes</h2>${(notes.data || []).map((n) => `<div class="op-note"><small>${esc(staffName(n.author) || 'Staff')} · ${age(n.created_at)}</small><p>${esc(n.body)}</p></div>`).join('')}<form class="op-form" data-opform="note"><div class="op-in"><textarea name="body" rows="2" maxlength="2000" placeholder="Add a note… only staff see these"></textarea></div><button class="b b-line b-sm" type="submit" style="align-self:flex-start">Add note</button></form></div>
@@ -366,10 +366,10 @@ async function names(id) {
     panel = `<div class="op-card"><div class="op-h"><div class="t"><h1 style="font-size:16px;font-weight:500">${esc(cur.names[0])} ${esc(cur.suffix)}</h1><p>${fOf(cur) ? `${ref(fOf(cur))} · ${esc(svc(fOf(cur)))}` : 'Name check'} · attempt ${cur.attempts}</p></div><span class="op-t${left(cur) < 60 ? ' u' : ''}" data-opt="${cur.id}">${mmss(left(cur))}</span></div>
       ${flags.some(([, w]) => w) ? `<div class="op-ban">${di('alert', 16)}<span>${flags.filter(([, w]) => w).map(([n, w]) => `“${esc(w)}” in ${esc(n)} may need consent or be restricted`).join('; ')}.</span></div>` : ''}
       <div class="op-bar"><a class="b b-line b-sm" href="https://search.cac.gov.ng/home" target="_blank" rel="noopener">${di('external', 14)}Search the CAC register</a><button class="b b-ghost b-sm" type="button" data-op="checking" data-id="${cur.id}"${cur.status === 'checking' ? ' disabled' : ''}>${cur.status === 'checking' ? `Checking · ${esc(cur.agent_name || '')}` : 'I’m checking this'}</button></div>
-      <form class="op-form" data-opform="reserve" data-id="${cur.id}"><label>Available — reserve</label><div class="op-opts">${cur.names.map((n, i) => `<label><input type="radio" name="name" value="${esc(n)} ${esc(cur.suffix)}"${i ? '' : ' checked'}>${esc(n)} ${esc(cur.suffix)}</label>`).join('')}</div><div class="op-in"><input name="no" maxlength="40" placeholder="CAC reservation number"></div><button class="b b-line" type="submit">Reserve name</button></form>
-      <form class="op-form" data-opform="nquery" data-id="${cur.id}"><label>Not available — reason</label><div class="op-in"><select name="why"><option>Too similar to an existing name</option><option>Contains a restricted word</option><option>Needs consent from a regulator</option><option>Offensive or misleading</option></select>${di('down', 14)}</div><div class="op-in"><input name="detail" maxlength="400" placeholder="Details, e.g. the existing name and RC"></div><label>Suggestions to send (up to 3)</label><div class="op-in"><input name="s1" maxlength="160"></div><div class="op-in"><input name="s2" maxlength="160"></div><div class="op-in"><input name="s3" maxlength="160"></div><button class="b b-dark" type="submit">Query and stop timer</button><small style="font-size:12px;color:var(--f)">The customer sees the reason and suggestions on their filing.</small></form></div>`;
+      <form class="op-form" data-opform="reserve" data-id="${cur.id}"><label>Available, reserve</label><div class="op-opts">${cur.names.map((n, i) => `<label><input type="radio" name="name" value="${esc(n)} ${esc(cur.suffix)}"${i ? '' : ' checked'}>${esc(n)} ${esc(cur.suffix)}</label>`).join('')}</div><div class="op-in"><input name="no" maxlength="40" placeholder="CAC reservation number"></div><button class="b b-line" type="submit">Reserve name</button></form>
+      <form class="op-form" data-opform="nquery" data-id="${cur.id}"><label>Not available, reason</label><div class="op-in"><select name="why"><option>Too similar to an existing name</option><option>Contains a restricted word</option><option>Needs consent from a regulator</option><option>Offensive or misleading</option></select>${di('down', 14)}</div><div class="op-in"><input name="detail" maxlength="400" placeholder="Details, e.g. the existing name and RC"></div><label>Suggestions to send (up to 3)</label><div class="op-in"><input name="s1" maxlength="160"></div><div class="op-in"><input name="s2" maxlength="160"></div><div class="op-in"><input name="s3" maxlength="160"></div><button class="b b-dark" type="submit">Query and stop timer</button><small style="font-size:12px;color:var(--f)">The customer sees the reason and suggestions on their filing.</small></form></div>`;
   }
-  shell('names', [['Name desk']], `${head('Name desk', 'Only paid requests land here — the 5-minute timer starts when payment clears. You confirm or query.')}
+  shell('names', [['Name desk']], `${head('Name desk', 'Only paid requests land here, the 5-minute timer starts when payment clears. You confirm or query.')}
     <div class="op-names"><div class="op-nq">${xs.map((c) => { const f = fOf(c); return `<a href="${B()}names/${c.id}/" data-link${c === cur ? ' aria-current="page"' : ''}><span class="op-t${left(c) < 60 ? ' u' : ''}" data-opt="${c.id}">${mmss(left(c))}</span><span class="n"><b>${esc(c.names.join('  ·  alt: '))}</b><small>${f ? esc(cust(f)) : 'Customer'} · ${c.status === 'checking' ? `checking · ${esc(c.agent_name || '')}` : 'queued'}</small></span>${pill('g', 'checkc', 'Paid')}</a>`; }).join('') || '<p class="op-empty">Queue empty.</p>'}</div>${panel}</div>`, 'case');
   O.nameRows = xs;
   clearInterval(W.opTick);
@@ -387,7 +387,7 @@ const since = (d) => Date.now() - 864e5 * d;
 const nps = (xs) => { const s = xs.filter((x) => x.score != null); if (!s.length) return null; return Math.round(((s.filter((x) => x.score >= 9).length - s.filter((x) => x.score <= 6).length) / s.length) * 100); };
 async function custList() { if (!O.cust) { const { data } = await sb.rpc('enc_admin_customers'); O.cust = data || []; } return O.cust; }
 async function settings() { const xs = await q(sb.from('enc_site_settings').select('key, value')); O.set = Object.fromEntries((xs || []).map((r) => [r.key, r.value])); return O.set; }
-const SAVE_ERR = 'Couldn’t save — switches need the database update that’s waiting for approval.';
+const SAVE_ERR = 'Couldn’t save, switches need the database update that’s waiting for approval.';
 async function setSettings(rows) {
   const at = new Date().toISOString();
   const { data, error } = await sb.from('enc_site_settings').upsert(rows.map(([key, value]) => ({ key, value, updated_at: at })), { onConflict: 'key' }).select('key');
@@ -398,9 +398,9 @@ async function setSettings(rows) {
 
 // ---------- AD12 · Command centre ----------
 const SWITCHES = [
-  ['site_live', 'Website live', () => 'encir.co — public pages', true],
+  ['site_live', 'Website live', () => 'encir.co, public pages', true],
   ['signups_open', 'New sign-ups', () => 'Accept new accounts', true],
-  ['announcement_on', 'Announcement bar', (s) => (s.announcement ? `“${s.announcement}”` : 'No message yet — use Broadcast'), false],
+  ['announcement_on', 'Announcement bar', (s) => (s.announcement ? `“${s.announcement}”` : 'No message yet, use Broadcast'), false],
   ['compass_ai', 'Compass AI', () => 'AI answers in the Encirco app', true],
   ['autopilot_filings', 'Autopilot filings', () => 'Auto-submit approved filings', true],
   ['maintenance_mode', 'Maintenance mode', () => 'Shows status page to customers', false],
@@ -426,7 +426,7 @@ async function command() {
   const fOf = (id) => O.f.find((f) => f.id === id);
   const EVI = { payment: ['card', ''], approved: ['checkc', 'g'], query: ['alert', 'a'], name: ['clock', 'b'], submitted: ['arrowne', 'b'], rejected: ['closec', 'r'], review: ['eye', 'b'] };
   const items = [
-    ...(ev || []).map((e) => { const f = fOf(e.filing_id); const [i, c] = EVI[e.kind] || ['file', '']; return { at: e.created_at, href: `${B()}case/${e.filing_id}/`, i, c, t: `${e.title}${f ? ` — ${cust(f)}` : ''}`, s: `Filing${f ? ` · ${ref(f)}` : ''}${e.actor ? ` · ${e.actor}` : ''}` }; }),
+    ...(ev || []).map((e) => { const f = fOf(e.filing_id); const [i, c] = EVI[e.kind] || ['file', '']; return { at: e.created_at, href: `${B()}case/${e.filing_id}/`, i, c, t: `${e.title}${f ? `, ${cust(f)}` : ''}`, s: `Filing${f ? ` · ${ref(f)}` : ''}${e.actor ? ` · ${e.actor}` : ''}` }; }),
     ...(au || []).map((a) => ({ at: a.at, href: a.filing_id ? `${B()}case/${a.filing_id}/` : '', i: a.actor_kind === 'system' ? 'gear' : a.actor_kind === 'customer' ? 'users' : 'shield', c: '', t: `${a.action}${a.ref ? ` · ${a.ref}` : ''}`, s: `Audit · ${a.actor_name || (a.actor_kind === 'system' ? 'System' : a.actor_kind === 'customer' ? 'Customer' : 'Staff')}` })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
   const feed = items.map((x) => { const inner = `${di(x.i, 16, `op-ic ${x.c}`)}<span class="c"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span><time datetime="${esc(x.at)}">${age(x.at)}</time>`; return x.href ? `<a href="${x.href}" data-link>${inner}</a>` : `<div>${inner}</div>`; }).join('');
@@ -442,7 +442,7 @@ function broadcastSheet() {
   const s = O.set || {};
   kit.openSheet(`<form class="dk-sheet" data-opform="broadcast" novalidate><div class="h"><h2>Broadcast</h2><button class="dk-icb" type="button" data-w="closesheet" aria-label="Close">${di('close', 20)}</button></div>
     <p class="op-sheet-note">Draft the announcement bar shown across encir.co. This saves the message only; it doesn’t send any email.</p>
-    <div class="op-form"><label for="op-bc">Message</label><div class="op-in"><textarea id="op-bc" name="msg" rows="3" maxlength="160" required placeholder="e.g. CAC portal maintenance this Saturday — filings resume Monday.">${esc(s.announcement || '')}</textarea></div><small style="font-size:12px;color:var(--f)">Up to 160 characters.</small></div>
+    <div class="op-form"><label for="op-bc">Message</label><div class="op-in"><textarea id="op-bc" name="msg" rows="3" maxlength="160" required placeholder="e.g. CAC portal maintenance this Saturday, filings resume Monday.">${esc(s.announcement || '')}</textarea></div><small style="font-size:12px;color:var(--f)">Up to 160 characters.</small></div>
     <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--k)"><input class="dk-toggle" type="checkbox" name="show"${swOn(s, 'announcement_on', false) ? ' checked' : ''}>Show the announcement bar</label>
     <p class="op-err" data-opbcerr role="alert" hidden></p>
     <div class="ft"><button class="b b-line" type="button" data-w="closesheet">Cancel</button><button class="b b-blue" type="submit">Save announcement</button></div></form>`);
@@ -485,7 +485,7 @@ async function emails() {
 // Encirco's built-in automations are database triggers (read from the live schema); they can't be switched off here.
 const AUTOS = [
   ['paid', 'Payment received', 'Filing marked paid · timeline · name desk', 'card', [['WHEN', 'card', 'A filing’s payment is marked paid', 'By finance or the customer’s checkout'], ['DO', 'clock', 'Stamp the payment time', 'Kept on the filing'], ['DO', 'clock', 'Start the 5-minute name desk timer', 'Only if a name check was waiting for payment'], ['THEN', 'list', 'Add “Payment received” to the customer’s timeline', 'With the method and amount']]],
-  ['femail', 'Filing emails', 'Filing started or status changes · Email', 'message', [['WHEN', 'filings', 'A filing is started or its status changes', 'Status changes only — edits don’t send'], ['DO', 'message', 'Email the customer', 'Filing received / Filing status update'], ['THEN', 'external', 'Hand off to the encirco-email function', 'Failures are logged, the filing still saves']]],
+  ['femail', 'Filing emails', 'Filing started or status changes · Email', 'message', [['WHEN', 'filings', 'A filing is started or its status changes', 'Status changes only, edits don’t send'], ['DO', 'message', 'Email the customer', 'Filing received / Filing status update'], ['THEN', 'external', 'Hand off to the encirco-email function', 'Failures are logged, the filing still saves']]],
   ['approved', 'Approval registers the business', 'Company or business name approved', 'checkc', [['WHEN', 'checkc', 'A filing is approved', 'Company or business-name filings'], ['IF', 'building', 'It’s linked to a business', 'Skipped otherwise'], ['DO', 'building', 'Mark the business registered', 'Saves the RC or BN number and the reserved name']]],
   ['name', 'Name decisions', 'Name desk reserves or queries a name', 'clock', [['WHEN', 'clock', 'The name desk reserves or queries a name', 'From Name desk'], ['DO', 'edit', 'Save the reserved name on the filing', 'Only when reserved'], ['THEN', 'list', 'Add the decision to the customer’s timeline', '“Name reserved” or “Name not available”']]],
   ['audit', 'Audit trail', 'Status or payment changes · Audit log', 'shield', [['WHEN', 'shield', 'A filing’s status or payment changes', 'By anyone'], ['DO', 'users', 'Work out who did it', 'Staff, customer or system'], ['THEN', 'list', 'Write it to the audit log', 'Shows in Audit log and here']]],
@@ -528,7 +528,7 @@ async function insights() {
   const latest = (fb || []).filter((x) => x.comment).slice(0, 3);
   const bzName = (x) => O.biz?.find((b) => b.id === x.business_id)?.name || O.cust?.find((u) => u.user_id === x.user_id)?.workspace_name || O.cust?.find((u) => u.user_id === x.user_id)?.full_name || 'Customer';
   if (latest.some((x) => x.business_id) && !O.biz) O.biz = (await q(sb.from('enc_businesses').select('id, owner_id, name, kind, status, rc_number'))) || [];
-  shell('insights', [['CX insights']], `${head('Customer experience', 'How customers feel, where they get stuck, and who needs a call — last 30 days', `<button class="b b-line b-sm" type="button" data-op="fbcsv"${fb && fb.length ? '' : ' disabled'}>Export</button><button class="b b-blue b-sm" type="button" disabled title="Surveys need email sending, which isn’t switched on yet">Send NPS survey</button>`)}
+  shell('insights', [['CX insights']], `${head('Customer experience', 'How customers feel, where they get stuck, and who needs a call, last 30 days', `<button class="b b-line b-sm" type="button" data-op="fbcsv"${fb && fb.length ? '' : ' disabled'}>Export</button><button class="b b-blue b-sm" type="button" disabled title="Surveys need email sending, which isn’t switched on yet">Send NPS survey</button>`)}
     <div class="op-kpis">${kp}</div>
     <div class="op-split"><div class="op-card" style="gap:10px"><h2 class="op-ct">Sign-up funnel · where people drop off</h2><small style="margin-top:-6px;font-size:12px;color:var(--f)">All accounts to date</small>${fun}</div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0"><div class="op-card" style="gap:8px"><h2 class="op-ct">What customers complain about</h2>${topics.length ? `<div class="op-iss">${topics.map(([t, c], i) => `<div><span>${esc(t)}</span>${opPl(i === 0 ? 'r' : i < 3 ? 'a' : '', `${c} mention${c === 1 ? '' : 's'}`)}</div>`).join('')}</div>` : none('alert', 'No complaints logged', fb ? 'Topics from low scores show here.' : 'Feedback collection needs the database update that’s waiting for approval.')}</div>
@@ -619,7 +619,7 @@ document.addEventListener('change', async (e) => {
     if (err) err.hidden = true;
     t.disabled = true;
     try { if (!isAdmin()) throw new Error('Only admins can flip switches.'); await setSettings([[k, v ? 'on' : 'off']]); await audit(`Switched ${t.dataset.l} ${v ? 'on' : 'off'}`); C().toast(`${t.dataset.l} ${v ? 'on' : 'off'}.`); }
-    catch (er) { t.checked = !v; if (err) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save — ${friendly(er)}`; err.hidden = false; } }
+    catch (er) { t.checked = !v; if (err) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save, ${friendly(er)}`; err.hidden = false; } }
     t.disabled = !isAdmin();
     return;
   }
@@ -651,7 +651,7 @@ document.addEventListener('submit', async (e) => {
     err.hidden = true;
     if (!m) { err.textContent = 'Write the message.'; err.hidden = false; btn.disabled = false; return; }
     try { if (!isAdmin()) throw new Error('Only admins can broadcast.'); await setSettings([['announcement', m], ['announcement_on', fd.get('show') ? 'on' : 'off']]); await audit('Saved the announcement bar'); kit.closeSheet(); C().toast('Announcement saved. No email was sent.'); rerender(); }
-    catch (er) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save — ${friendly(er)}`; err.hidden = false; btn.disabled = false; }
+    catch (er) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save, ${friendly(er)}`; err.hidden = false; btn.disabled = false; }
     return;
   }
   try {

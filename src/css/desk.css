@@ -36,6 +36,7 @@ body.app{
 .pl{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font-size:14px;line-height:20px;white-space:nowrap;background:var(--mu);color:var(--m)}
 .pl.g{background:var(--grbg);color:var(--gr)}.pl.b{background:var(--blpl);color:var(--bl)}.pl.a{background:var(--ambg);color:var(--am)}
 .pl.p{background:var(--pubg);color:var(--pu)}.pl.r{background:var(--rdbg);color:var(--rd)}
+.pl>.dk-i{display:none}.pl::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .dk-card{display:flex;flex-direction:column;gap:16px;padding:20px;border:1px solid var(--ln);border-radius:12px;background:var(--cd)}
 .dk-card.tight{gap:10px;padding:16px 20px}
 .dk-card.muted{background:var(--mu2)}

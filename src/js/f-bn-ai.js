@@ -65,7 +65,7 @@ function feed(st, plan) {
     return out.join('');
   }
   out.push(trace('check', `Checked “${esc(title(d.names?.[0] || ''))}” for restricted words and your other filings`));
-  out.push(say(`Good news — nothing in the name blocks it. A business name suits a ${d.bn_type === 'partnership' ? 'partnership' : 'solo owner'} and costs ${money(price(st))} all-in. I’ve started the BN 1 form from your profile; the Encirco name desk confirms the name on the CAC register after payment.`));
+  out.push(say(`Good news, nothing in the name blocks it. A business name suits a ${d.bn_type === 'partnership' ? 'partnership' : 'solo owner'} and costs ${money(price(st))} all-in. I’ve started the BN 1 form from your profile; the Encirco name desk confirms the name on the CAC register after payment.`));
   out.push(card(`Plan · ${plan.length} steps`, '', `<ol class="th-steps">${plan.map(([, t, s]) => `<li class="${s || 'todo'}">${stepIcon(s)}<span>${esc(t)}</span>${s === 'now' && !d.ai_plan_ok ? '<small>Now</small>' : ''}</li>`).join('')}</ol>`,
     d.ai_plan_ok ? '' : `<a class="b b-ghost b-sm" href="${C().BASE}f/${f.id}/" data-link>Edit plan</a><span class="sp"></span><button class="b b-dark b-sm" type="button" data-ai="planok">Looks good</button>`));
   if (!d.ai_plan_ok) return out.join('');
@@ -82,7 +82,7 @@ function feed(st, plan) {
       ${!d.description ? `<label class="dk-field"><span class="lb">What does the business do?</span><div class="dk-in"><input name="description" maxlength="600" required placeholder="Same-day parcel delivery for online stores in Lagos"></div></label>` : ''}
       ${!d.address?.street ? `<label class="dk-field"><span class="lb">Where does it operate?</span><div class="dk-in"><input name="street" maxlength="160" required placeholder="3 Creek Road, Apapa"></div></label><div class="dk-row2"><label class="dk-field"><span class="lb">LGA</span><div class="dk-in"><input name="lga" maxlength="60" required></div></label><label class="dk-field"><span class="lb">State</span>${kit.sel('state', 'Lagos', STATES)}</label></div>` : ''}
       ${!p.occupation ? `<label class="dk-field"><span class="lb">Your occupation</span><div class="dk-in"><input name="occupation" maxlength="80" required placeholder="e.g. Logistics manager"></div></label>` : ''}</form>`,
-    `<span class="th-wa">${di('home', 14)}We record your home address as the same — change it in the form</span><span class="sp"></span><button class="b b-dark b-sm" type="submit" form="aib-basics">Continue</button>`, 'ai'));
+    `<span class="th-wa">${di('home', 14)}We record your home address as the same, change it in the form</span><span class="sp"></span><button class="b b-dark b-sm" type="submit" form="aib-basics">Continue</button>`, 'ai'));
     return out.join('');
   }
   out.push(trace('check', 'BN 1 filled from your profile'));
@@ -106,7 +106,7 @@ function feed(st, plan) {
   // AI-B5 · approve and pay
   const lines = (f.filing_prices?.lines || []).map(([t, n]) => `<div class="dk-kv"><span>${esc(t)}</span><span>${money(n)}</span></div>`).join('');
   if (f.status === 'draft') {
-    out.push(say('Ready to file. Approve and I’ll submit to CAC — most business names are approved in 1–3 days.'));
+    out.push(say('Ready to file. Approve and I’ll submit to CAC, most business names are approved in 1–3 days.'));
     out.push(card('Approve and pay', 'Nothing is submitted until you approve.', `${lines}<div class="dk-kv"><span>Pay from</span><span></span></div>${payMethods(st)}<div class="dk-div"></div><div class="dk-kv tot"><span>Total</span><span>${money(price(st))}</span></div>`,
       `<span class="th-wa">${di('message', 14)}or reply YES here</span><span class="sp"></span><button class="b b-ghost b-sm" type="button" data-ai="later">Not now</button><button class="b b-blue b-sm" type="button" data-aib="approve">Approve & pay ${money(price(st))}</button>`, 'pay'));
     return out.join('');
@@ -168,7 +168,7 @@ function bn1(st) {
   return ['APPLICATION FOR REGISTRATION OF BUSINESS NAME (FORM BN 1)',
     `1. Business name: ${(d.reserved_name || d.names?.[0] || '—').toUpperCase()}`,
     `2. Type: ${d.bn_type === 'partnership' ? 'Partnership' : 'Sole proprietorship'}`,
-    `3. General nature of business: ${d.activity || '—'}${d.description ? ` — ${d.description}` : ''}`,
+    `3. General nature of business: ${d.activity || '—'}${d.description ? `, ${d.description}` : ''}`,
     `4. Principal place of business: ${[d.address?.street, d.address?.lga, d.address?.state].filter(Boolean).join(', ') || '—'}`,
     `5. Date of commencement: ${d.commencement ? dlong(d.commencement) : '—'}`,
     `6. Proprietor: ${p.name || '—'}${p.occupation ? `, ${p.occupation}` : ''}${p.dob ? `, born ${dlong(p.dob)}` : ''}${p.nin ? `, NIN ${p.nin.slice(0, 4)}•••••${p.nin.slice(-2)}` : ''}`,
@@ -184,7 +184,7 @@ ai.PANELS[SLUG] = (st, plan, tab) => {
   }
   if (tab === 'docs') {
     const id = docOf(st, p, 'id');
-    const rows = [['Form BN 1.pdf', filled(st) ? 'Ready' : 'Drafting', filled(st) ? 'g' : 'm'], [`${p.name || 'Proprietor'} — ID`, id ? (id.verified ? 'Verified' : 'Uploaded') : 'Missing', id ? 'g' : 'a'], ['Signature', st.d.signed ? 'Signed' : 'Not yet', st.d.signed ? 'g' : 'a'],
+    const rows = [['Form BN 1.pdf', filled(st) ? 'Ready' : 'Drafting', filled(st) ? 'g' : 'm'], [`${p.name || 'Proprietor'}, ID`, id ? (id.verified ? 'Verified' : 'Uploaded') : 'Missing', id ? 'g' : 'a'], ['Signature', st.d.signed ? 'Signed' : 'Not yet', st.d.signed ? 'g' : 'a'],
       ...st.docs.filter((x) => x.folder === 'Certificates').map((x) => [x.name, 'In Vault', 'g'])];
     return `<h2>Steps</h2>${steps}<h3>Documents</h3><div class="th-docs">${rows.map(([n, s, c]) => `<div>${di('file', 16)}<span>${esc(n)}</span><small class="${c}">${esc(s)}</small></div>`).join('')}</div>`;
   }

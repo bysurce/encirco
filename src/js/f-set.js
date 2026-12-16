@@ -176,7 +176,7 @@ function general() {
 // ---------- Preferences & connections ----------
 function preferences() {
   const D = C().D;
-  // Web App 12 · Settings — Preferences: Profile and Display sections.
+  // Web App 12 · Settings, Preferences: Profile and Display sections.
   shell('preferences', `<div class="st">${head('Preferences', 'Your own details. Other people in the workspace see your name.')}
     ${sec('Profile')}<div class="st-card">${row('Name', 'Set your display name', `<label class="st-in"><input data-stp="full_name" value="${esc(D.profile.full_name || '')}" maxlength="120" aria-label="Name"></label>`)}
       ${row('Email', 'Your account email', `<span class="v">${esc(D.user.email)}</span>`)}
@@ -332,7 +332,7 @@ const AP_DUE = ['ar', 'vat', 'scuml', 'permits'];
 const apDays = () => get('auto_start', '30');
 const FEATURED = () => [
   ['calendar', 'Annual returns on autopilot', 'Prepares and files your CAC annual returns before the deadline, then sends the receipt to your Vault.', ['ar']],
-  ['invoices', 'Monthly VAT filing', 'Pulls last month’s invoices, works out VAT and files with NRS by the 21st — you just approve.', ['vat']],
+  ['invoices', 'Monthly VAT filing', 'Pulls last month’s invoices, works out VAT and files with NRS by the 21st, you just approve.', ['vat']],
   ['shield', 'Licence renewal watch', `Tracks SCUML, permit and trademark expiry dates and starts renewals ${apDays()} days early.`, ['scuml', 'tm', 'permits']],
 ];
 const MORE_EX = () => [
@@ -358,7 +358,7 @@ function apListHtml() {
   if (!biz.length) return `<div class="apx-empty"><p>Add a business to choose what Autopilot handles.</p><a class="b b-line b-sm" href="${B()}new/" data-link>${di('plus', 14)}Add or register a business</a></div>`;
   const rows = apRows();
   if (!rows.length) return '<div class="apx-empty"><p>Nothing on Autopilot yet. Add one of the featured autopilots above.</p></div>';
-  return rows.map(({ b, k, on }) => `<div class="apx-row"><span class="t"><b>${esc(AP_NAME[k])} — ${esc(shortCo(b.name))}</b><small>${on ? `${esc(AP_WHEN[k])}${AP_DUE.includes(k) ? ` · starts ${esc(apDays())} days before` : ''}` : 'Paused'}</small></span>${tog(`auto.${b.id}.${k}`, on)}<a class="dk-icb" href="${B()}settings/compliance/" data-link aria-label="Autopilot settings">${di('more', 16)}</a></div>`).join('');
+  return rows.map(({ b, k, on }) => `<div class="apx-row"><span class="t"><b>${esc(AP_NAME[k])}, ${esc(shortCo(b.name))}</b><small>${on ? `${esc(AP_WHEN[k])}${AP_DUE.includes(k) ? ` · starts ${esc(apDays())} days before` : ''}` : 'Paused'}</small></span>${tog(`auto.${b.id}.${k}`, on)}<a class="dk-icb" href="${B()}settings/compliance/" data-link aria-label="Autopilot settings">${di('more', 16)}</a></div>`).join('');
 }
 const exRow = ([i, t, d, ks]) => `<div class="apx-ex">${di(i, 16)}<span class="t"><b>${esc(t)}</b><small>${esc(d)}</small></span><button class="dk-icb" type="button" data-apx="add" data-k="${ks.join(',')}" aria-label="Add ${esc(t)}">${di('plus', 18)}</button></div>`;
 function autopilot() {

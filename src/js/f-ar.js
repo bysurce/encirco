@@ -102,7 +102,7 @@ function reviewView(st) {
   if (!finDone(st)) missing.push(['fin', 'Financial summary']);
   return { html: `<div class="wz-head"><h1>Review and pay</h1><p>A director must confirm the statement of compliance before we file.</p></div>
   ${missing.length ? `<div class="dk-co amber">${di('alert', 16)}<span class="t"><b>A few things are missing</b><p>${missing.map(([k, n]) => `<a href="${stepHref(st, k)}" data-link>${n}</a>`).join(' · ')}</p></span></div>` : ''}
-  ${rvCard('Filing', stepHref(st, 'name'), [['Company', `${coName(st, f)}${f?.rc ? ` · ${rcTxt(f.rc)}` : ''}`], ['Years', yearsTxt(ys)], ['Exemption', ys.every((y) => st.d.fin?.[y]?.small ?? isSmall(st.d.fin?.[y])) ? 'Small company — no audit' : 'Audited accounts needed']])}
+  ${rvCard('Filing', stepHref(st, 'name'), [['Company', `${coName(st, f)}${f?.rc ? ` · ${rcTxt(f.rc)}` : ''}`], ['Years', yearsTxt(ys)], ['Exemption', ys.every((y) => st.d.fin?.[y]?.small ?? isSmall(st.d.fin?.[y])) ? 'Small company, no audit' : 'Audited accounts needed']])}
   ${ys.map((y) => rvCard(`${y} figures`, stepHref(st, 'fin'), [['Turnover', money(st.d.fin?.[y]?.turnover)], ['Net assets', money(st.d.fin?.[y]?.assets)]])).join('')}
   <div class="dk-card muted" style="gap:10px"><b style="font-size:15px;line-height:22px;font-weight:500">Statement of compliance</b><label class="dk-check"><input type="checkbox" name="declare"${st.d.signed ? ' checked' : ''}>Signed by ${esc(signer)}, Director</label></div>
   ${payCard(st, pr.total)}
@@ -247,7 +247,7 @@ function aiFeed(st) {
   if (ff.status !== 'approved') { out.push(trace('spin', ff.registry_ref ? 'CAC is processing the returns…' : 'Encirco is filing with CAC…')); return out.join(''); }
   // AI-A3 · Filed
   out.push(trace('check', `CAC accepted ${pick.join(' and ')}`));
-  out.push(say(`Done — ${esc(name)}’s annual returns are up to date on the CAC register. The next return is due ${short(dueOf(Math.max(...pick) + 1))}; I’ll remind you a month before.`, when(doneAt(st))));
+  out.push(say(`Done, ${esc(name)}’s annual returns are up to date on the CAC register. The next return is due ${short(dueOf(Math.max(...pick) + 1))}; I’ll remind you a month before.`, when(doneAt(st))));
   const docs = st.docs.filter((x) => x.folder === 'Certificates' || /receipt/i.test(x.kind || x.name));
   out.push(docs.length ? docs.map((x) => ai.fileCard(x.name, `${ff.registry_ref ? `${ff.registry_ref} · ` : ''}saved to Vault`, x.path)).join('') : `<div class="th-file"><span class="dk-tile">${di('file', 18)}</span><span class="t"><b>Annual returns receipt.pdf</b><small>${ff.registry_ref ? `${esc(ff.registry_ref)} · ` : ''}arriving in your Vault</small></span></div>`);
   return out.join('');

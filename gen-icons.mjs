@@ -1,4 +1,7 @@
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+// Iconoir (MIT, v7.12.2) shapes, 1.5 stroke, matching the Figma icon set (Dec 2026 overhaul).
+const ICONOIR = JSON.parse(readFileSync(new URL("./icons-iconoir.json", import.meta.url), "utf8"));
+const iconoir = (name, s, c) => ICONOIR[name] && `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">${ICONOIR[name].replaceAll("currentColor", c)}</svg>\n`;
 const B = '#0061FE', G = '#8A8A8A', D = '#3D3D3D';
 const PILL = 'M5.25 7.00001L6.41667 8.16667L8.75 5.83334M12.25 7C12.25 9.89949 9.89949 12.25 7 12.25C4.10051 12.25 1.75 9.89949 1.75 7C1.75 4.10051 4.10051 1.75 7 1.75C9.89949 1.75 12.25 4.10051 12.25 7Z';
 const SPARK = 'M7.45277 11.6252C7.38581 11.3656 7.25052 11.1288 7.06098 10.9392C6.87144 10.7497 6.63457 10.6144 6.37502 10.5474L1.77377 9.36094C1.69526 9.33866 1.62617 9.29138 1.57698 9.22627C1.52778 9.16117 1.50116 9.08179 1.50116 9.00019C1.50116 8.91858 1.52778 8.83921 1.57698 8.7741C1.62617 8.709 1.69526 8.66172 1.77377 8.63944L6.37502 7.45219C6.63448 7.38529 6.87128 7.25012 7.06082 7.06072C7.25035 6.87132 7.38569 6.6346 7.45277 6.37519L8.63927 1.77394C8.66132 1.69513 8.70855 1.62569 8.77376 1.57623C8.83896 1.52677 8.91855 1.5 9.00039 1.5C9.08223 1.5 9.16182 1.52677 9.22703 1.57623C9.29223 1.62569 9.33946 1.69513 9.36152 1.77394L10.5473 6.37519C10.6142 6.63474 10.7495 6.87161 10.9391 7.06115C11.1286 7.25069 11.3655 7.38598 11.625 7.45294L16.2263 8.63869C16.3054 8.66051 16.3752 8.70769 16.4249 8.77299C16.4746 8.8383 16.5016 8.91811 16.5016 9.00019C16.5016 9.08227 16.4746 9.16208 16.4249 9.22738C16.3752 9.29268 16.3054 9.33986 16.2263 9.36169L11.625 10.5474C11.3655 10.6144 11.1286 10.7497 10.9391 10.9392C10.7495 11.1288 10.6142 11.3656 10.5473 11.6252L9.36077 16.2264C9.33871 16.3053 9.29148 16.3747 9.22628 16.4241C9.16107 16.4736 9.08148 16.5004 8.99964 16.5004C8.9178 16.5004 8.83821 16.4736 8.77301 16.4241C8.7078 16.3747 8.66057 16.3053 8.63852 16.2264L7.45277 11.6252Z';
@@ -39,6 +42,8 @@ const icons = {
 for (const [k, c] of [['green', '#16A34A'], ['grey', '#737373'], ['red', '#E5484D'], ['purple', '#8B5CF6'], ['blue', B]]) icons['pill-' + k] = [14, PILL, c];
 mkdirSync('src/assets/icons', { recursive: true });
 for (const [name, [s, d, c]] of Object.entries(icons)) {
+  if (name.startsWith("pill-")) { writeFileSync(`src/assets/icons/${name}.svg`, `<svg width="${s}" height="${s}" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="7" cy="7" r="3" fill="${c}"/></svg>\n`); continue; }
+  const io = iconoir(name, s, c); if (io) { writeFileSync(`src/assets/icons/${name}.svg`, io); continue; }
   writeFileSync(`src/assets/icons/${name}.svg`, `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="${d}" stroke-width="1.58333" stroke-linecap="round" stroke-linejoin="round" stroke="${c}"/></svg>\n`);
 }
 console.log('icons', Object.keys(icons).length);
