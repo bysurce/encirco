@@ -1,7 +1,9 @@
 /* Additions on top of web.css: sticky product scroll, nav state, reveals, logo row, partner banks. */
 .w-foot-soc{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px 0;border-top:1px solid #ffffff1a;border-bottom:1px solid #ffffff1a}
-.w-foot-soc .w-over{color:#ffffff66;margin-right:8px}
+.w-foot-soc .w-over{color:#ffffff66;margin-right:4px}
 .w-foot-soc .soc,.w-foot-soc .banks{display:flex;align-items:center;gap:8px}
+.w-foot-soc .banks{gap:10px}
+.w-foot-soc .banks .w-over{margin-right:0}
 .w-foot-soc .soc[hidden]{display:none}
 .w-foot-soc .banks{margin-left:auto}
 .w-foot-soc .banks img{width:26px;height:26px;border-radius:6px;display:block;background:#ffffff14;transition:transform .2s}
@@ -179,7 +181,7 @@
 body.w .w-ann{display:flex;align-items:center;gap:10px;height:40px;padding:0 32px;background:#071731;color:#fff;position:relative;z-index:51}
 body.w .w-ann[hidden]{display:none}
 .w-ann p{flex:1;min-width:0;margin:0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13px;line-height:18px;font-weight:500;letter-spacing:var(--ls-small)}
-.w-ann .tag{flex:none;background:#0061fe;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase}
+.w-ann .tag{flex:none;background:#0061fe;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;line-height:16px;letter-spacing:.22px;text-transform:uppercase}
 .w-ann a{display:inline-flex;align-items:center;gap:4px;color:#7fb0ff;font-weight:600}
 .w-ann a:hover{color:#a9caff}
 .w-ann a:focus-visible,.w-ann .x:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:3px}
