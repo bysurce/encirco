@@ -639,6 +639,26 @@ body.app{
 .inv-owe a>span{text-align:right;font-weight:500}
 .inv-owe a:hover b{text-decoration:underline}
 
+/* Invoices list on the phone (Mobile app M13): two tiles, a card list with status tags, a floating New invoice button */
+.inv-ph,.inv-fab{display:none}
+@media (max-width:899px){
+  .inv-dk{display:none!important}
+  .inv-tile{flex:1 1 0!important;min-width:0;padding:12px 16px!important;border-radius:14px!important}
+  .inv-tile span{font-size:13px!important;line-height:18px;letter-spacing:var(--ls-small)}
+  .inv-tile b{font-size:20px!important;line-height:28px!important;font-weight:600!important;letter-spacing:var(--ls-h1);white-space:nowrap}
+  .inv-ph{display:flex;flex-direction:column;padding:2px 16px;border:1px solid var(--ln);border-radius:14px;background:var(--cd)}
+  .inv-ph a{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--ln2);color:inherit;text-decoration:none}
+  .inv-ph a:last-child{border-bottom:0}
+  .inv-ph .ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:var(--mu);color:var(--k2)}
+  .inv-ph .c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;white-space:nowrap}
+  .inv-ph .c b{overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:20px;font-weight:500;letter-spacing:var(--ls-body);color:var(--k)}
+  .inv-ph .c small{overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:18px;letter-spacing:var(--ls-small);color:var(--f)}
+  .inv-ph .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+  .inv-ph .r b{font-size:14px;line-height:20px;font-weight:600;letter-spacing:var(--ls-body);color:var(--k);white-space:nowrap}
+  .inv-ph .r i{padding:3px 8px;border-radius:6px;background:var(--mu);font-style:normal;font-size:12px;line-height:18px;font-weight:500;color:var(--m)}
+  .inv-ph .r i.g{background:var(--grbg2);color:var(--gr)}.inv-ph .r i.r{background:var(--rdbg);color:var(--rd)}.inv-ph .r i.b{background:var(--blpl);color:var(--bl)}
+  .inv-fab{position:fixed;z-index:25;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px 0 16px;border-radius:24px;background:var(--color-bg-accent);box-shadow:var(--shadow-float);font-size:15px;font-weight:500;color:var(--color-text-on-accent);text-decoration:none}
+}
 /* ---------- Flow 03 match pass (Figma B1–B7) ---------- */
 .wz-step.done{color:var(--m)}
 .wz-step.done .dot{border-color:var(--bl);background:var(--bl);color:#fff}
