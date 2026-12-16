@@ -55,6 +55,23 @@ const CSS = `.st{display:flex;flex-direction:column;gap:12px;width:640px;max-wid
 .st-ft{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .st-list{display:flex;flex-direction:column;border:1px solid var(--ln);border-radius:12px;background:var(--cd);overflow:hidden}.st-list a,.st-list button{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;border:0;border-top:1px solid var(--ln2);background:none;font:inherit;font-size:15px;color:var(--k);text-align:left;text-decoration:none;cursor:pointer}
 .st-list>:first-child{border-top:0}.st-thm{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px 0 16px;border-top:1px solid var(--ln2);font-size:15px;color:var(--k)}.st-thm>span{flex:1}.st-thm .dk-i{color:var(--k2)}.st-list .dk-i{color:var(--k2)}.st-list>a>span,.st-list>button>span{flex:1}
+.st-more{gap:14px}
+.st-more .st-list{padding:2px 16px;border-radius:14px}
+.st-more .st-list>a,.st-more .st-list>button,.st-more .st-thm{min-height:60px;padding:0;font-size:14px;line-height:20px;letter-spacing:var(--ls-body)}
+.st-more .st-list>:first-child{border-top:0}
+.st-more .st-list>a>.dk-i:last-child{color:var(--ic)}
+.st-more .ic{display:grid;place-items:center;flex:none!important;width:36px;height:36px;border-radius:10px;background:var(--mu);color:var(--k2)}
+.st-more .me{min-height:76px!important}
+.st-more .me .st-av{flex:none;width:44px;height:44px;border-radius:22px;font-size:14px}
+.st-more .me .c{display:flex;flex-direction:column;gap:2px;min-width:0}
+.st-more .me b{font-size:14px;line-height:20px;font-weight:500;color:var(--k)}
+.st-more .me small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--f)}
+.st-plan-b{display:flex;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--blln);border-radius:14px;background:var(--blbg)}
+.st-plan-b>.dk-i{flex:none;color:var(--bl)}
+.st-plan-b .c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.st-plan-b b{font-size:14px;line-height:20px;font-weight:500;color:var(--k)}
+.st-plan-b small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;color:var(--m)}
+.st-plan-b a{flex:none;font-size:13px;font-weight:500;color:var(--bl);text-decoration:none}
 @media (max-width:899px){.st,.st.w820,.st.w760,.st.w700{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.st-row{flex-wrap:wrap}.st-row .r,.st-in,.st-in.lg{flex:1 1 100%;width:100%}.st-row .r.tg{flex:none;width:auto}
 .st-plans{grid-template-columns:1fr}.st-tbl .hm{display:none}.st-p b,.st-p small{max-width:170px;overflow:hidden;text-overflow:ellipsis}.st-tbl td,.st-tbl th{padding:0 10px}}`;
 function css() { if (!document.getElementById('st-css')) { const s = document.createElement('style'); s.id = 'st-css'; s.textContent = CSS + AP_CSS; document.head.append(s); } }
@@ -121,13 +138,16 @@ function indexView() {
   if (desk()) { queueMicrotask(() => C().go(`${B()}settings/general/`)); return '<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>'; }
   css();
   const D = C().D, p = C().plan(), pf = D.profile;
-  const link = ([k, t, i]) => `<a href="${B()}settings/${k}/" data-link>${di(i, 18)}<span>${t}</span>${di('chevron', 16)}</a>`;
-  return `${ph('Settings', B())}<div class="st">
-    <div class="st-list"><div style="display:flex;align-items:center;gap:12px;padding:14px 16px"><span class="st-av">${esc((pf.full_name || D.user.email || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase())}</span><span style="display:flex;flex-direction:column;flex:1"><b style="font-size:15px;font-weight:500">${esc(pf.full_name || 'Your account')}</b><small style="font-size:13px;color:var(--m)">${esc(D.user.email)}</small></span></div></div>
-    <div class="st-note">${di('spark', 16)}<span>${p.trial ? `${esc(p.name)} trial · ${p.days} day${p.days === 1 ? '' : 's'} left` : `You’re on ${esc(p.name)}`}. <a href="${B()}settings/billing/" data-link>Plan and billing</a></span></div>
-    ${sec('Personal')}<div class="st-list">${SECTIONS[0][1].map(link).join('')}</div>
-    ${sec(esc(ws()))}<div class="st-list">${SECTIONS[1][1].map(link).join('')}</div>
-    ${sec('More')}<div class="st-list"><a href="${B()}wallet/" data-link>${di('wallet', 18)}<span>Wallet</span>${di('chevron', 16)}</a><a href="${B()}banks/" data-link>${di('card', 18)}<span>Bank accounts</span>${di('chevron', 16)}</a><div class="st-thm">${di('eye', 18)}<span>Appearance</span>${themeSeg()}</div><a href="/contact/">${di('help', 18)}<span>Help & support</span>${di('chevron', 16)}</a><button type="button" data-act="logout">${di('arrowl', 18)}<span>Log out</span></button></div>
+  // Mobile app M17 · More: profile, plan, the app's own sections, then settings; every row goes somewhere real.
+  const row = (href, t, i, ext) => `<a href="${href}"${ext ? '' : ' data-link'}><span class="ic">${di(i, 18)}</span><span>${t}</span>${di('chevron', 16)}</a>`;
+  const ini = (pf.full_name || D.user.email || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+  return `${ph('More', B())}<div class="st st-more">
+    <div class="st-list"><a href="${B()}settings/preferences/" data-link class="me"><span class="st-av">${esc(ini)}</span><span class="c"><b>${esc(pf.full_name || 'Your account')}</b><small>${esc(D.user.email)}</small></span>${di('chevron', 16)}</a></div>
+    <div class="st-plan-b">${di('spark', 18)}<span class="c"><b>${p.trial ? `${esc(p.name)} trial · ${p.days} day${p.days === 1 ? '' : 's'} left` : `You’re on ${esc(p.name)}`}</b><small>${p.slug === 'starter' ? 'Upgrade for Autopilot, Compass and multi-bank' : 'Compass, Autopilot and multi-bank are on'}</small></span><a href="${B()}settings/billing/" data-link>Manage</a></div>
+    <div class="st-list">${row(`${B()}invoices/`, 'Invoices', 'invoices')}${row(`${B()}wallet/`, 'Wallet', 'wallet')}${row(`${B()}banks/`, 'Bank accounts', 'card')}${row(`${B()}autopilot/`, 'Autopilot', 'spark')}</div>
+    <div class="st-list">${row(`${B()}settings/members/`, 'Team & roles', 'users')}${row(`${B()}settings/reminders/`, 'Notifications', 'clock')}${row(`${B()}settings/general/`, 'Security', 'shield')}${row(`${B()}settings/preferences/`, 'Preferences', 'gear')}${row('/contact/', 'Help & support', 'help', true)}</div>
+    ${sec(esc(ws()))}<div class="st-list">${SECTIONS[1][1].filter(([k]) => k !== 'members' && k !== 'reminders').map(([k, t, i]) => row(`${B()}settings/${k}/`, t === 'Invoices' ? 'Invoice settings' : t, i)).join('')}${row(`${B()}settings/connections/`, 'Connections', 'link')}</div>
+    <div class="st-list"><div class="st-thm"><span class="ic">${di('eye', 18)}</span><span>Appearance</span>${themeSeg()}</div><button type="button" data-act="logout"><span class="ic">${di('arrowl', 18)}</span><span>Log out</span></button></div>
   </div>`;
 }
 
