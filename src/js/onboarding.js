@@ -16,7 +16,7 @@ const step = (name) => $(`[data-step="${name}"]`);
 const form = (name) => $(`[data-form="${name}"]`);
 const msg = (name) => $('.form-msg', form(name));
 
-const PHOTOS = { email: 'photo-suit', code: 'photo-tailor', about: 'photo-team', business: 'photo-office', workspace: 'photo-team', plan: 'photo-office', done: 'photo-team' };
+const PHOTOS = { email: 'photo-suit', code: 'photo-tailor', about: 'photo-office', business: 'photo-office', workspace: 'photo-office', plan: 'photo-office', done: 'photo-team' };
 // Step number shown in the top bar and the six-part progress bar (sign-up only)
 const NUM = { email: 1, code: 2, about: 3, business: 4, workspace: 5, plan: 6 };
 
