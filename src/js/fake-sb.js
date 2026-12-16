@@ -32,7 +32,7 @@ const FIX = {
     { slug: 'enterprise', name: 'Enterprise', badge: null, description: 'For banks, accelerators and groups registering many businesses: SSO, audit exports, a dedicated filing agent and turnaround SLAs.', price_monthly_ngn: null, price_yearly_ngn: null, price_label: 'Custom', features: [] },
   ],
 };
-const ANSWER = (q) => (window.__encAnswer || `Yes. A bakery that sells to the public doesn’t need SCUML, because SCUML only covers designated non-financial businesses like dealers in jewellery, cars, real estate and hotels.
+const ANSWER = (q) => (window.__encAnswer || `No. A bakery that sells to the public doesn’t need SCUML, because SCUML only covers designated non-financial businesses like dealers in jewellery, cars, real estate and hotels.
 
 What Chidera Ventures does need this year:
 - Annual returns with CAC, due 30 June 2027 (₦13,438 through Encirco).
