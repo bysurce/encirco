@@ -22,7 +22,7 @@ body.pp{
 }
 body.pp [hidden]{display:none !important}
 .pp-logo{filter:var(--pp-logo-filter)}
-.pp-boot{padding:40px;color:var(--pp-t2);font-size:13px}
+.pp-boot{padding:40px;color:var(--pp-t2);font-size:13px;text-align:center}
 
 /* ---------- shared atoms ---------- */
 .pp-tag{display:inline-flex;align-items:center;background:var(--pp-inv);color:var(--pp-inv-t);font-weight:500;font-size:13px;line-height:18px;padding:2px 7px;border-radius:6px;white-space:nowrap}

@@ -149,7 +149,7 @@ ${body === 'ob-page' || body === 'app' || body === 'pp' ? '<script>try{var t=loc
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/web.css">
 <link rel="stylesheet" href="/css/motion.css">
-${body === 'ob-page' || body === 'app' ? '<link rel="stylesheet" href="/css/appm.css">\n' + (body === 'app' ? '<link rel="stylesheet" href="/css/desk.css">\n' : '') : ''}${body === 'pp' ? '<link rel="stylesheet" href="/css/partners.css">\n' : ''}${jsonld.map(ld).join('')}${live ? '<script type="module" src="/js/live.js"></script>\n' : ''}</head>
+${body === 'ob-page' || body === 'app' ? '<link rel="stylesheet" href="/css/appm.css">\n' + (body === 'app' ? '<link rel="stylesheet" href="/css/desk.css">\n' : '') : ''}${body === 'pp' ? '<link rel="stylesheet" href="/css/partners.css">\n' : ''}${body === 'ob-page' || body === 'app' || body === 'pp' ? '<link rel="stylesheet" href="/css/motion-app.css">\n' : ''}${jsonld.map(ld).join('')}${live ? '<script type="module" src="/js/live.js"></script>\n' : ''}</head>
 <body${body ? ` class="${body}"` : ''}>
 `; };
 

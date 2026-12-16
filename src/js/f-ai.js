@@ -46,7 +46,7 @@ function threadView(id, tab) {
       if (st.nc && ['queued', 'checking', 'awaiting_payment'].includes(st.nc.status)) pollThread(st);
     } catch (err) { C().view.innerHTML = `${kit.top([['Tasks']])}<div class="trk"><h1>We couldn’t load this task</h1><p>${esc(friendly(err))}</p></div>`; }
   });
-  return `${kit.top([['Loading…']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${kit.top([['Loading…']])}<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>`;
 }
 function paintThread() {
   const st = W.cur;

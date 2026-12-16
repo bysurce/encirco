@@ -3,6 +3,7 @@
 // customer's email with the message ready; payments are recorded by the owner (no automatic bank matching).
 import { kit, FLOW_ROUTES } from './flows.js';
 import { facts, shortCo, rcTxt, fmt } from './f-biz.js';
+import { skeleton } from './sb.js';
 
 const { di, esc, sb, friendly, money, dmy, top, ph, field, inp, spin, W } = kit;
 const C = () => kit.C;
@@ -17,6 +18,13 @@ const addDays = (d, n) => iso(new Date(new Date(d).getTime() + n * 864e5));
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
 const short = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const dm = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const motionOk = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Puts a loaded view in place of its skeleton. When the skeleton was showing, the page plays its entrance again.
+function swap(html) { C().view.innerHTML = html; }
+const LOADING = (kind) => skeleton(kind);
+const failed = (crumbs, what, err) => swap(`${top(crumbs)}<div class="trk"><h1>We couldn’t load ${what}</h1><p>${esc(friendly(err))}</p><button class="b b-line" type="button" data-inv-retry style="align-self:flex-start">Try again</button></div>`);
+// A cheap fingerprint of the invoice data, so a background refresh repaints only when something changed.
+const sig = () => JSON.stringify([S.inv.map((i) => [i.id, i.status, i.updated_at, i.due_date, i.paid_amount]), S.cust.length, S.set?.updated_at || !!S.set]);
 
 // ---------- Data ----------
 const S = { inv: [], cust: [], set: null, loaded: false, loading: null };
@@ -127,8 +135,14 @@ const mailto = (inv, text) => `mailto:${encodeURIComponent(custOf(inv).email || 
 
 // ---------- Invoices list ----------
 function listView() {
-  queueMicrotask(async () => { try { await load(true); paintList(); } catch (err) { C().view.innerHTML = `${top([['Invoices']])}<div class="trk"><h1>We couldn’t load your invoices</h1><p>${esc(friendly(err))}</p></div>`; } });
-  return `${top([['Invoices']])}${ph('Invoices', C().BASE)}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  const path = location.pathname;
+  queueMicrotask(async () => {
+    const had = S.loaded ? sig() : null;
+    if (had) paintList();
+    try { await load(true); } catch (err) { if (!had) failed([['Invoices']], 'your invoices', err); return; }
+    if (location.pathname === path && sig() !== had) paintList();
+  });
+  return `${top([['Invoices']])}${ph('Invoices', C().BASE)}${LOADING('list')}`;
 }
 function paintList() {
   const open = S.inv.filter((i) => ['sent'].includes(i.status));
@@ -137,7 +151,7 @@ function paintList() {
   const m0 = today().slice(0, 7);
   const paidM = S.inv.filter((i) => i.status === 'paid' && String(i.paid_at || '').startsWith(m0)).reduce((s, i) => s + Number(i.paid_amount || 0), 0);
   const tile = (k, v, sub, c = '') => `<div class="dk-card" style="gap:4px;flex:1 1 200px"><span style="font-size:14px;color:var(--m)">${k}</span><b style="font-size:24px;line-height:32px;font-weight:500;${c}">${v}</b><small style="font-size:13px;color:var(--m)">${sub}</small></div>`;
-  C().view.innerHTML = `${top([['Invoices']], `<a class="b b-line" href="${C().BASE}invoices/settings/" data-link>${di('gear', 15)}Invoice details</a><a class="b b-dark" href="${C().BASE}inv/new/" data-link>${di('plus', 15)}New invoice</a>`)}${ph('Invoices', C().BASE)}
+  swap(`${top([['Invoices']], `<a class="b b-line" href="${C().BASE}invoices/settings/" data-link>${di('gear', 15)}Invoice details</a><a class="b b-dark" href="${C().BASE}inv/new/" data-link>${di('plus', 15)}New invoice</a>`)}${ph('Invoices', C().BASE)}
   <div class="inv-wrap" style="display:flex;flex-direction:column;gap:18px;width:960px;max-width:calc(100% - 32px);margin:0 auto;padding:32px 0 64px">
     <div class="ph-only"><div style="display:flex;gap:8px"><a class="b b-line" style="flex:1" href="${C().BASE}invoices/settings/" data-link>${di('gear', 15)}Invoice details</a><a class="b b-dark" style="flex:1" href="${C().BASE}inv/new/" data-link>${di('plus', 15)}New invoice</a></div></div>
     ${!S.set ? `<div class="dk-co amber">${di('alert', 16)}<span class="t"><b>Add your invoice details</b><p>Your TIN, VAT registration and bank account appear on every invoice. <a href="${C().BASE}invoices/settings/" data-link>Add them now</a>.</p></span></div>` : ''}
@@ -145,14 +159,14 @@ function paintList() {
     ${S.inv.length ? `<div class="dk-card" style="padding:0;gap:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;line-height:20px"><thead><tr style="color:var(--m);text-align:left">${['Invoice', 'Customer', 'Issued', 'Due', 'Status', 'Amount'].map((h, i) => `<th style="font-weight:500;padding:12px 16px;${i === 5 ? 'text-align:right' : ''}">${h}</th>`).join('')}</tr></thead><tbody>
       ${S.inv.map((i) => `<tr style="border-top:1px solid var(--ln2);cursor:pointer" data-invrow="${i.id}"><td style="padding:12px 16px"><a href="${C().BASE}inv/${i.id}/" data-link style="color:inherit;text-decoration:none;font-weight:500">${esc(i.number)}</a></td><td style="padding:12px 16px">${esc(custOf(i).name)}</td><td style="padding:12px 16px;color:var(--m);white-space:nowrap">${dm(i.issue_date)}</td><td style="padding:12px 16px;color:var(--m);white-space:nowrap">${dm(i.due_date)}</td><td style="padding:12px 16px">${pill(i)}</td><td style="padding:12px 16px;text-align:right;white-space:nowrap">${N0(totals(i).total)}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="ap-empty" style="padding:48px 0"><span class="ap-ri">${di('invoices', 22)}</span><b>No invoices yet</b><p>Create one here, or just tell Encirco: “Invoice Kola Logistics for 40 cakes at ₦8,500 each, due in 2 weeks.”</p><a class="b b-dark" href="${C().BASE}inv/new/" data-link>Create your first invoice</a></div>`}
-  </div>`;
+  </div>`);
   C().drawSide?.();
 }
 
 // ---------- Invoice settings ----------
 function settingsView() {
-  queueMicrotask(async () => { await load(); const s = S.set || {}; const D = C().D;
-    C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], ['Invoice details']])}${ph('Invoice details', C().BASE + 'invoices/')}
+  queueMicrotask(async () => { try { await load(); } catch (err) { return failed([['Invoices', C().BASE + 'invoices/'], ['Invoice details']], 'your invoice details', err); } const s = S.set || {}; const D = C().D;
+    swap(`${top([['Invoices', C().BASE + 'invoices/'], ['Invoice details']])}${ph('Invoice details', C().BASE + 'invoices/')}
     <form class="trk" data-invset novalidate style="gap:16px"><h1>Invoice details</h1><p>Printed on every invoice and receipt. Your company name, RC number, registered office and directors come from your Encirco records.</p>
       <div class="dk-card" style="padding:20px;gap:14px">
         <div class="dk-row2">${field('TIN', inp('tin', s.tin, 'maxlength="20" placeholder="12345678-0001" autocomplete="off"'))}${field('VAT registration number', inp('vat_no', s.vat_no, 'maxlength="30" autocomplete="off"'))}</div>
@@ -162,27 +176,29 @@ function settingsView() {
         ${field('Account name', inp('account_name', s.account_name, 'maxlength="160"'))}
         ${field('Default terms', `<div class="dk-in"><textarea name="terms" rows="2" maxlength="600" placeholder="e.g. Payment due within 14 days.">${esc(s.terms || '')}</textarea></div>`)}
       </div>
-      <div class="wz-foot" style="width:100%"><a class="b b-line" href="${C().BASE}invoices/" data-link>Cancel</a><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Save details</button></div></form>`;
+      <div class="wz-foot" style="width:100%"><a class="b b-line" href="${C().BASE}invoices/" data-link>Cancel</a><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Save details</button></div></form>`);
     C().drawSide?.(); });
-  return `${top([['Invoices', C().BASE + 'invoices/'], ['Invoice details']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${top([['Invoices', C().BASE + 'invoices/'], ['Invoice details']])}${LOADING()}`;
 }
 
 // ---------- New / edit invoice ----------
 function editorView(id) {
   queueMicrotask(async () => {
-    await load();
+    try { await load(); } catch (err) { return failed([['Invoices', C().BASE + 'invoices/'], [id ? 'Edit invoice' : 'New invoice']], 'this invoice', err); }
     const inv = id ? S.inv.find((i) => i.id === id) : null;
-    if (id && !inv) { C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`; return; }
+    if (id && !inv) { swap(`${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`); return; }
     W.invEdit = inv ? { ...inv, items: structuredClone(inv.items || []) } : { items: [{ desc: '', qty: 1, price: '' }], issue_date: today(), due_date: addDays(today(), 14), vat_rate: S.set?.vat_registered ? 7.5 : 0, wht_rate: 0 };
     paintEditor();
   });
-  return `${top([['Invoices', C().BASE + 'invoices/'], [id ? 'Edit invoice' : 'New invoice']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${top([['Invoices', C().BASE + 'invoices/'], [id ? 'Edit invoice' : 'New invoice']])}${LOADING()}`;
 }
 function paintEditor() {
   const e = W.invEdit, c = S.cust.find((x) => x.id === e.customer_id) || e.newCust || {};
   const t = totals(e);
   const row = (x, i) => `<div class="dk-row2" style="grid-template-columns:minmax(0,3fr) 80px 140px 32px;align-items:start" data-item="${i}"><div class="dk-field"><label>${i ? '' : 'Item'}</label><div class="dk-in"><input name="desc" value="${esc(x.desc || '')}" maxlength="160" placeholder="What you sold"></div><div class="dk-in" style="margin-top:6px;height:32px"><input name="note" value="${esc(x.note || '')}" maxlength="200" placeholder="Details (optional)" style="font-size:13px"></div></div><div class="dk-field"><label>${i ? '' : 'Qty'}</label><div class="dk-in"><input name="qty" value="${esc(x.qty ?? '')}" inputmode="decimal" maxlength="8"></div></div><div class="dk-field"><label>${i ? '' : 'Unit price'}</label><div class="dk-in"><span class="pre">₦</span><input name="price" value="${esc(x.price === '' || x.price == null ? '' : fmt(x.price))}" inputmode="decimal" maxlength="14"></div></div><button class="dk-icb" type="button" data-inv="delitem" data-i="${i}" aria-label="Remove item" style="margin-top:${i ? 3 : 25}px"${e.items.length < 2 ? ' disabled' : ''}>${di('trash', 16)}</button></div>`;
-  C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], [e.id ? `Edit ${e.number}` : 'New invoice']])}${ph(e.id ? `Edit ${e.number}` : 'New invoice', C().BASE + 'invoices/')}
+  // Keep the page where it is: repainting the form (adding an item, picking a customer) shouldn't jump to the top.
+  const y = scrollY;
+  swap(`${top([['Invoices', C().BASE + 'invoices/'], [e.id ? `Edit ${e.number}` : 'New invoice']])}${ph(e.id ? `Edit ${e.number}` : 'New invoice', C().BASE + 'invoices/')}
   <form class="trk" data-inved novalidate style="gap:16px;width:720px"><h1>${e.id ? `Edit ${esc(e.number)}` : 'New invoice'}</h1>
     <div class="dk-card" style="padding:20px;gap:12px"><b style="font-size:15px;font-weight:500">Customer</b>
       ${S.cust.length ? field('Bill to', `<div class="dk-in"><select name="customer_id" data-inv="cust"><option value="">New customer…</option>${S.cust.map((x) => `<option value="${x.id}"${x.id === e.customer_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${di('updown', 14)}</div>`) : ''}
@@ -198,7 +214,8 @@ function paintEditor() {
       <label class="dk-check"><input type="checkbox" name="wht"${Number(e.wht_rate) > 0 ? ' checked' : ''}>Note that the customer deducts 5% withholding tax</label>
     </div>
     <div class="dk-card muted" style="gap:6px" data-invtot>${totBox(t, e)}</div>
-    <div class="wz-foot" style="width:100%"><a class="b b-line" href="${e.id ? `${C().BASE}inv/${e.id}/` : `${C().BASE}invoices/`}" data-link>Cancel</a><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">${e.id ? 'Save changes' : 'Create draft'}</button></div></form>`;
+    <div class="wz-foot" style="width:100%"><a class="b b-line" href="${e.id ? `${C().BASE}inv/${e.id}/` : `${C().BASE}invoices/`}" data-link>Cancel</a><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">${e.id ? 'Save changes' : 'Create draft'}</button></div></form>`);
+  if (y) scrollTo(0, y);
   C().drawSide?.();
 }
 const totBox = (t, e) => `<div class="dk-kv"><span>Subtotal</span><span>${NG(t.sub)}</span></div>${Number(e.vat_rate) ? `<div class="dk-kv"><span>VAT 7.5%</span><span>${NG(t.vat)}</span></div>` : ''}<div class="dk-kv tot"><span>Total</span><span>${NG(t.total)}</span></div>${Number(e.wht_rate) ? `<div class="dk-kv"><span>Less WHT 5%</span><span>${NG(-t.wht)}</span></div><div class="dk-kv"><span>Balance due</span><span>${NG(t.due)}</span></div>` : ''}`;
@@ -220,7 +237,7 @@ async function saveEditor(fm) {
   if (items.some((x) => !x.desc || !(x.qty > 0) || x.price === '')) return say_('Each item needs a description, quantity and price.');
   if (!e.customer_id && (e.newCust?.name || '').length < 2) return say_('Enter the customer’s name.');
   if (e.due_date < e.issue_date) return say_('The due date is before the issue date.');
-  const btn = $('button[type=submit]', fm); btn.disabled = true;
+  const btn = $('button[type=submit]', fm); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
   try {
     if (!e.customer_id) {
       const nc = e.newCust; const D = C().D;
@@ -232,7 +249,7 @@ async function saveEditor(fm) {
     if (id) { const inv = S.inv.find((i) => i.id === id); await save(inv, row); }
     else { const { data, error } = await sb.from('enc_invoices').insert({ ...row, business_id: C().D.biz?.id || null, notes: {} }).select('*').single(); if (error) throw error; S.inv.unshift(data); id = data.id; }
     C().go(`${C().BASE}inv/${id}/`);
-  } catch (err) { btn.disabled = false; say_(friendly(err)); }
+  } catch (err) { btn.disabled = false; btn.removeAttribute('aria-busy'); say_(friendly(err)); }
 }
 
 // ---------- Invoice workspace (AI-I1…AI-I4) ----------
@@ -243,12 +260,12 @@ const card = (icon, head, sub, body, foot) => `<div class="th-card"><div class="
 const kvr = (k, v) => `<div class="dk-kv"><span>${k}</span><span>${v}</span></div>`;
 function workView(id, tab) {
   queueMicrotask(async () => {
-    try { await load(); } catch (err) { C().view.innerHTML = `${top([['Invoices']])}<div class="trk"><h1>We couldn’t load this invoice</h1><p>${esc(friendly(err))}</p></div>`; return; }
+    try { await load(); } catch (err) { return failed([['Invoices', C().BASE + 'invoices/']], 'this invoice', err); }
     const inv = S.inv.find((i) => i.id === id);
-    if (!inv) { C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`; return; }
+    if (!inv) { swap(`${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`); return; }
     W.inv = inv; W.invTab = tab || 'preview'; paintWork();
   });
-  return `${top([['Invoices', C().BASE + 'invoices/'], ['Loading…']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${top([['Invoices', C().BASE + 'invoices/'], ['Loading…']])}${LOADING()}`;
 }
 function steps(inv) {
   const n = notes(inv), st = state(inv);
@@ -301,45 +318,51 @@ function paintWork() {
   const panel = W.invTab === 'activity' ? `<h2>Activity</h2><ol class="th-steps">${steps(inv).map(([t_, k]) => `<li class="${k}">${di(ic[k], 18)}<span>${esc(t_)}</span></li>`).join('')}</ol><h3>Timeline</h3>${tl.map(([d, t_]) => `<div class="dk-kv"><span>${dm(d)}</span><span>${esc(t_)}</span></div>`).join('')}`
     : `<ol class="th-steps">${steps(inv).map(([t_, k]) => `<li class="${k}">${di(ic[k], 18)}<span>${esc(t_)}</span></li>`).join('')}</ol><div class="inv-mini" style="width:100%;overflow:hidden;border:1px solid var(--ln);border-radius:8px;background:#fff"><div style="transform:scale(.56);transform-origin:0 0;width:794px;height:629px">${docHTML(inv, inv.status === 'paid' ? 'receipt' : 'invoice')}</div></div><a class="b b-line b-sm" href="${C().BASE}inv/${inv.id}/doc/" data-link style="align-self:flex-start">${di('maximize', 14)}Open full size</a>`;
   const ttl = `${inv.status === 'draft' ? 'Draft invoice' : 'Invoice'} for ${c.name}`;
-  C().view.innerHTML = `<header class="dk-top"><div class="dk-crumb"><a href="${C().BASE}invoices/" data-link>Invoices</a><i>/</i><b>${esc(ttl)}</b></div><span class="sp"></span>${pill(inv)}${inv.status === 'draft' ? `<a class="dk-icb" href="${C().BASE}inv/${inv.id}/edit/" data-link aria-label="Edit invoice">${di('edit', 18)}</a>` : ''}<button class="dk-icb" type="button" data-inv="${inv.status === 'paid' ? 'rcpt' : 'pdf'}" aria-label="Download PDF">${di('download', 18)}</button></header>
+  // New steps in the conversation rise in; steps already on screen stay still when the invoice repaints.
+  const seen = W.invFeed?.id === inv.id ? W.invFeed.n : null;
+  const y = scrollY;
+  swap(`<header class="dk-top"><div class="dk-crumb"><a href="${C().BASE}invoices/" data-link>Invoices</a><i>/</i><b>${esc(ttl)}</b></div><span class="sp"></span>${pill(inv)}${inv.status === 'draft' ? `<a class="dk-icb" href="${C().BASE}inv/${inv.id}/edit/" data-link aria-label="Edit invoice">${di('edit', 18)}</a>` : ''}<button class="dk-icb" type="button" data-inv="${inv.status === 'paid' ? 'rcpt' : 'pdf'}" aria-label="Download PDF">${di('download', 18)}</button></header>
   ${ph(ttl, C().BASE + 'invoices/')}
   <div class="th"><section class="th-main"><div class="th-feed" aria-live="polite">${out.join('')}</div></section>
     <aside class="th-panel" aria-label="Invoice"><nav class="th-tabs" aria-label="Panel">${tabs.map(([k, i, nm]) => `<a href="${C().BASE}inv/${inv.id}/${k}/" data-link${k === W.invTab ? ' aria-current="page"' : ''}>${di(i, 15)}${nm}</a>`).join('')}</nav><div class="th-pb">${panel}</div>
-      <div class="th-live"><span class="th-dot" style="color:${inv.status === 'paid' ? 'var(--gr)' : 'var(--m)'}"><i style="background:${inv.status === 'paid' ? 'var(--gr)' : st === 'overdue' ? 'var(--rd)' : 'var(--bl)'}"></i>${inv.status === 'paid' ? 'Paid' : st === 'overdue' ? 'Late' : inv.status === 'sent' ? 'Sent' : 'Draft'}</span><span class="th-bar"><i style="width:${{ draft: 30, sent: 65, overdue: 75, paid: 100, void: 100 }[st]}%${inv.status === 'paid' ? ';background:var(--gr)' : ''}"></i></span></div></aside></div>`;
+      <div class="th-live"><span class="th-dot" style="color:${inv.status === 'paid' ? 'var(--gr)' : 'var(--m)'}"><i style="background:${inv.status === 'paid' ? 'var(--gr)' : st === 'overdue' ? 'var(--rd)' : 'var(--bl)'}"></i>${inv.status === 'paid' ? 'Paid' : st === 'overdue' ? 'Late' : inv.status === 'sent' ? 'Sent' : 'Draft'}</span><span class="th-bar"><i style="width:${{ draft: 30, sent: 65, overdue: 75, paid: 100, void: 100 }[st]}%${inv.status === 'paid' ? ';background:var(--gr)' : ''}"></i></span></div></aside></div>`);
+  if (seen != null) { $$('.th-feed > *').slice(seen).forEach((el) => el.classList.add('mo-new')); scrollTo(0, y); }
+  W.invFeed = { id: inv.id, n: out.length };
   C().drawSide?.();
 }
 function docView(id, kind) {
   queueMicrotask(async () => {
-    await load(); const inv = S.inv.find((i) => i.id === id);
-    if (!inv) { C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`; return; }
+    try { await load(); } catch (err) { return failed([['Invoices', C().BASE + 'invoices/']], 'this invoice', err); }
+    const inv = S.inv.find((i) => i.id === id);
+    if (!inv) { swap(`${top([['Invoices', C().BASE + 'invoices/'], ['Not found']])}<div class="trk"><h1>Invoice not found</h1></div>`); return; }
     W.inv = inv; const k = inv.status === 'paid' ? 'receipt' : 'invoice';
-    const paint = () => { C().view.innerHTML = `${top([['Invoices', C().BASE + 'invoices/'], [inv.number, `${C().BASE}inv/${inv.id}/`], [k === 'receipt' ? 'Receipt' : 'Document']], `<button class="b b-dark" type="button" data-inv="${k === 'receipt' ? 'rcpt' : 'pdf'}">${di('download', 15)}Print or save as PDF</button>`)}${ph(inv.number, `${C().BASE}inv/${inv.id}/`)}<div class="ph-only" style="padding:16px 16px 0"><button class="b b-dark" type="button" data-inv="${k === 'receipt' ? 'rcpt' : 'pdf'}">${di('download', 15)}Print or save as PDF</button></div><div data-invfit style="padding:32px 16px 64px;overflow:hidden"><div data-invfit-box style="margin:0 auto;overflow:hidden"><div data-invfit-doc style="width:794px;transform-origin:0 0;box-shadow:0 10px 30px rgba(0,0,0,.08);border:1px solid var(--ln)">${docHTML(inv, k)}</div></div></div>`; fit(); };
+    const paint = () => { swap(`${top([['Invoices', C().BASE + 'invoices/'], [inv.number, `${C().BASE}inv/${inv.id}/`], [k === 'receipt' ? 'Receipt' : 'Document']], `<button class="b b-dark" type="button" data-inv="${k === 'receipt' ? 'rcpt' : 'pdf'}">${di('download', 15)}Print or save as PDF</button>`)}${ph(inv.number, `${C().BASE}inv/${inv.id}/`)}<div class="ph-only" style="padding:16px 16px 0"><button class="b b-dark" type="button" data-inv="${k === 'receipt' ? 'rcpt' : 'pdf'}">${di('download', 15)}Print or save as PDF</button></div><div data-invfit style="padding:32px 16px 64px;overflow:hidden"><div data-invfit-box style="margin:0 auto;overflow:hidden"><div data-invfit-doc style="width:794px;transform-origin:0 0;box-shadow:0 10px 30px rgba(0,0,0,.08);border:1px solid var(--ln)">${docHTML(inv, k)}</div></div></div>`); fit(); };
     const fit = () => { const w = $('[data-invfit]'), box = $('[data-invfit-box]'), d = $('[data-invfit-doc]'); if (!w || !d) return; const sc = Math.min(1, (w.clientWidth - 32) / 796); d.style.transform = sc < 1 ? `scale(${sc})` : ''; box.style.width = `${796 * sc}px`; box.style.height = `${d.offsetHeight * sc}px`; };
     if (!window.__invFit) { window.__invFit = 1; addEventListener('resize', () => window.__invFitFn?.()); } window.__invFitFn = fit;
     paint(); if (!seller(inv).ready) setTimeout(paint, 700);
     C().drawSide?.();
   });
-  return `${top([['Invoices', C().BASE + 'invoices/']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${top([['Invoices', C().BASE + 'invoices/']])}${LOADING()}`;
 }
 
 // ---------- Who owes me? (AI-I5) ----------
 function owedView() {
   queueMicrotask(async () => {
-    await load(true);
+    try { await load(true); } catch (err) { return failed([['Invoices', C().BASE + 'invoices/']], 'your invoices', err); }
     const open = S.inv.filter((i) => i.status === 'sent').sort((a, b) => a.due_date.localeCompare(b.due_date));
     const late = open.filter((i) => state(i) === 'overdue');
     const total = open.reduce((s, i) => s + totals(i).due, 0);
     const lateTxt = late.map((i) => `${esc(custOf(i).name)} (${daysBetween(i.due_date, today())} days, ${N0(totals(i).due)})`);
     const custN = new Set(open.map((i) => i.customer_id)).size;
-    C().view.innerHTML = `<header class="dk-top"><div class="dk-crumb"><a href="${C().BASE}invoices/" data-link>Invoices</a><i>/</i><b>Who owes me money?</b></div></header>${ph('Who owes me?', C().BASE + 'invoices/')}
+    swap(`<header class="dk-top"><div class="dk-crumb"><a href="${C().BASE}invoices/" data-link>Invoices</a><i>/</i><b>Who owes me money?</b></div></header>${ph('Who owes me?', C().BASE + 'invoices/')}
     <div class="th"><section class="th-main"><div class="th-feed">${user(W.owedQ || 'Who owes me money right now?')}${trace('check', `Checked ${open.length} open invoice${open.length === 1 ? '' : 's'}`)}
       ${say(open.length ? `${N0(total)} is outstanding.${late.length ? ` ${late.length === 1 ? 'One customer is' : `${late.length === 2 ? 'Two' : late.length} customers are`} late: ${lateTxt.join(' and ')}.` : ' Nobody is late.'}` : 'Nobody owes you anything on Encirco right now.')}
       ${late.length ? card('spark', 'Chase the late ones?', 'Each opens with a reminder written for you — send it from your email.', late.map((i) => `<div class="dk-kv"><span>${esc(custOf(i).name)} · ${esc(i.number)}</span><a href="${C().BASE}inv/${i.id}/" data-link>Remind</a></div>`).join(''), '') : ''}</div></section>
       <aside class="th-panel" aria-label="Open invoices"><div class="th-pb"><h2>Open invoices</h2><p class="th-mut">${N0(total)} outstanding across ${custN} customer${custN === 1 ? '' : 's'}</p>
-        ${open.map((i) => { const d = daysBetween(today(), i.due_date); return `<a class="dk-kv" href="${C().BASE}inv/${i.id}/" data-link style="text-decoration:none;color:inherit;padding:6px 0"><span><b style="font-weight:500">${esc(custOf(i).name)}</b><small style="display:block;color:${d < 0 ? 'var(--rd)' : 'var(--m)'}">${d < 0 ? `${-d} days late` : d === 0 ? 'Due today' : `Due in ${d} days`}</small></span><span>${N0(totals(i).due)}</span></a>`; }).join('') || '<p class="th-mut">No open invoices.</p>'}</div></aside></div>`;
+        ${open.map((i) => { const d = daysBetween(today(), i.due_date); return `<a class="dk-kv" href="${C().BASE}inv/${i.id}/" data-link style="text-decoration:none;color:inherit;padding:6px 0"><span><b style="font-weight:500">${esc(custOf(i).name)}</b><small style="display:block;color:${d < 0 ? 'var(--rd)' : 'var(--m)'}">${d < 0 ? `${-d} days late` : d === 0 ? 'Due today' : `Due in ${d} days`}</small></span><span>${N0(totals(i).due)}</span></a>`; }).join('') || '<p class="th-mut">No open invoices.</p>'}</div></aside></div>`);
     C().drawSide?.();
   });
-  return `${top([['Invoices', C().BASE + 'invoices/']])}<p class="ap-loading" style="padding:32px">Checking your invoices…</p>`;
+  return `${top([['Invoices', C().BASE + 'invoices/']])}${LOADING('list')}`;
 }
 
 // ---------- Routes ----------
@@ -359,13 +382,19 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-inv]');
   if (!b || !onInv()) return;
   const a = b.dataset.inv, inv = W.inv;
-  if (a === 'additem') { keepEditor(); W.invEdit.items.push({ desc: '', qty: 1, price: '' }); paintEditor(); return $$('[data-item] [name=desc]').pop()?.focus(); }
-  if (a === 'delitem') { keepEditor(); W.invEdit.items.splice(Number(b.dataset.i), 1); return paintEditor(); }
+  if (a === 'additem') { keepEditor(); W.invEdit.items.push({ desc: '', qty: 1, price: '' }); paintEditor(); const rows = $$('[data-item]'); rows.at(-1)?.classList.add('mo-in'); return $('[name=desc]', rows.at(-1))?.focus({ preventScroll: true }); }
+  if (a === 'delitem') {
+    keepEditor(); const i = Number(b.dataset.i);
+    const done = () => { W.invEdit.items.splice(i, 1); paintEditor(); };
+    const r = b.closest('[data-item]');
+    if (r && motionOk()) { r.classList.add('mo-out'); b.disabled = true; return setTimeout(done, 200); }
+    return done();
+  }
   if (a === 'pdf') return printDoc(inv, 'invoice');
   if (a === 'rcpt') return printDoc(inv, 'receipt');
   if (a === 'out') { inv.notes = { ...notes(inv), via: 'email' }; return; }
   if (a === 'remind') { const r = [...(notes(inv).reminders || []), { at: today(), via: b.textContent.trim() }]; save(inv, { notes: { ...notes(inv), reminders: r, snooze: addDays(today(), 3) } }).then(paintWork).catch((err) => C().toast(friendly(err))); return; }
-  b.disabled = true;
+  b.disabled = true; b.setAttribute('aria-busy', 'true');
   try {
     if (a === 'wht') { const c = custOf(inv); await save(inv, { wht_rate: Number(b.dataset.v) }); if (c.id) await sb.from('enc_customers').update({ wht: Number(b.dataset.v) > 0 }).eq('id', c.id); }
     if (a === 'checked') {
@@ -381,8 +410,9 @@ document.addEventListener('click', async (e) => {
       if (error) throw error; S.inv.unshift(data); return C().go(`${C().BASE}inv/${data.id}/`);
     }
     paintWork();
-  } catch (err) { b.disabled = false; C().toast(friendly(err)); }
+  } catch (err) { b.disabled = false; b.removeAttribute('aria-busy'); C().toast(friendly(err)); }
 });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-inv-retry]')) C().go(location.pathname); });
 document.addEventListener('click', (e) => { const r = e.target.closest('[data-invrow]'); if (r && !e.target.closest('a')) C().go(`${C().BASE}inv/${r.dataset.invrow}/`); });
 document.addEventListener('change', (e) => {
   if (!onInv()) return;
@@ -391,7 +421,9 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('input', (e) => {
   if (!onInv() || !e.target.closest('[data-inved]') || !e.target.matches('[name=qty],[name=price]')) return;
-  keepEditor(); const box = $('[data-invtot]'); if (box) box.innerHTML = totBox(totals(W.invEdit), W.invEdit);
+  keepEditor(); const box = $('[data-invtot]'); if (!box) return;
+  const before = box.textContent; box.innerHTML = totBox(totals(W.invEdit), W.invEdit);
+  if (box.textContent !== before) { box.classList.add('mo-bump'); clearTimeout(box._t); box._t = setTimeout(() => box.classList.remove('mo-bump'), 500); }
 });
 document.addEventListener('submit', async (e) => {
   const fm = e.target;
@@ -401,10 +433,10 @@ document.addEventListener('submit', async (e) => {
     const fd = new FormData(fm), m = $('[data-wmsg]', fm), v = (k) => String(fd.get(k) || '').trim() || null;
     const row = { tin: v('tin'), vat_no: v('vat_no'), vat_registered: fd.get('vat_registered') === 'on', email: v('email'), phone: v('phone'), bank: v('bank'), account_no: v('account_no'), account_name: v('account_name'), terms: v('terms'), updated_at: new Date().toISOString() };
     if (row.account_no && !/^\d{10}$/.test(row.account_no)) { m.textContent = 'Account numbers have 10 digits.'; return; }
-    const btn = $('button[type=submit]', fm); btn.disabled = true;
+    const btn = $('button[type=submit]', fm); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
     const q = S.set ? sb.from('enc_invoice_settings').update(row).eq('owner_id', C().D.user.id) : sb.from('enc_invoice_settings').insert(row);
     const { data, error } = await q.select('*').single();
-    if (error) { btn.disabled = false; m.textContent = friendly(error); return; }
+    if (error) { btn.disabled = false; btn.removeAttribute('aria-busy'); m.textContent = friendly(error); return; }
     S.set = data; C().toast('Invoice details saved.'); return C().go(`${C().BASE}invoices/`);
   }
   if (fm.matches('[data-invpay]')) {
@@ -412,9 +444,9 @@ document.addEventListener('submit', async (e) => {
     const inv = W.inv, fd = new FormData(fm);
     const amount = Number(String(fd.get('amount') || '').replace(/[^\d.]/g, ''));
     if (!(amount > 0)) return C().toast('Enter the amount you received.');
-    const btn = $('button[form=inv-pay]'); if (btn) btn.disabled = true;
+    const btn = $('button[form=inv-pay]'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try { await save(inv, { status: 'paid', paid_amount: amount, paid_at: fd.get('date') || today(), paid_ref: String(fd.get('ref') || '').trim() || null }); C().toast(`${inv.number} marked as paid.`); paintWork(); }
-    catch (err) { if (btn) btn.disabled = false; C().toast(friendly(err)); }
+    catch (err) { if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); } C().toast(friendly(err)); }
   }
 });
 
@@ -440,7 +472,7 @@ window.addEventListener('submit', async (e) => {
   if (/who owes|owes me|owe me|unpaid invoices|outstanding invoices|who hasn.?t paid/i.test(q)) { e.preventDefault(); e.stopImmediatePropagation(); W.owedQ = q; return C().go(`${C().BASE}inv/owed/`); }
   if (!/^\s*(please\s+)?(invoice|bill)\s+\S|\b(send|raise|create|draft|make)\s+(an?\s+)?invoice\b/i.test(q)) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+  const btn = f.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
   try {
     await load();
     const p = parseInvoice(q);
@@ -457,3 +489,19 @@ window.addEventListener('submit', async (e) => {
     C().go(`${C().BASE}inv/${data.id}/`);
   } catch (err) { if (btn) btn.disabled = false; C().toast(friendly(err)); }
 }, true);
+
+// ---------- Dashboard home: the invoice cards show real numbers once invoices load ----------
+addEventListener('enc:home', async () => {
+  const stat = $('[data-dh-inv]'), recent = $('[data-dh-recent]');
+  if (!stat && !recent) return;
+  try { await load(); } catch { return; }
+  const open = S.inv.filter((i) => i.status === 'sent'), late = open.filter((i) => state(i) === 'overdue');
+  const owed = open.reduce((n, i) => n + totals(i).due, 0);
+  const st = $('[data-dh-inv]');
+  if (st && S.inv.length) { $('b', st).textContent = N0(owed); $('span', st).textContent = late.length ? `${late.length} overdue · ${open.length} open` : open.length ? `${open.length} open invoice${open.length === 1 ? '' : 's'}` : 'Nothing outstanding'; if (motionOk()) st.classList.add('mo-in'); }
+  const rc = $('[data-dh-recent]');
+  if (rc && S.inv.length) {
+    rc.innerHTML = `<div class="dh-ch"><h2>Recent invoices</h2><a href="${C().BASE}invoices/" data-link>View all</a></div>${S.inv.slice(0, 3).map((i) => `<a class="dk-kv dh-inv" href="${C().BASE}inv/${i.id}/" data-link><span><b>${esc(custOf(i).name)}</b><small>${esc(i.number)} · ${N0(totals(i).total)}</small></span>${pill(i)}</a>`).join('')}`;
+    if (motionOk()) rc.classList.add('mo-in');
+  }
+});

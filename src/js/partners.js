@@ -346,7 +346,7 @@ const head = (title, sub, actions = '') => `<div class="pp-head"><div class="t">
 const kpi = (l, v, s = '', cls = '') => `<div class="pp-kpi"><span class="l">${esc(l)}</span><span class="v">${v}</span>${s ? `<span class="s ${cls}">${s}</span>` : ''}</div>`;
 const empty = (icon, title, text) => `<div class="pp-empty">${ic(icon, 20)}<b>${esc(title)}</b><span>${text}</span></div>`;
 const failed = (error) => `<div class="pp-empty">${ic('alert', 20)}<b>We couldn’t load this</b><span>${esc(friendly(error))}</span><button class="pp-sbtn line" type="button" data-reload>Try again</button></div>`;
-const loading = () => { view().innerHTML = '<p class="pp-c2" style="font-size:13px">Loading…</p>'; };
+const loading = () => { view().innerHTML = '<p class="pp-c2 pp-load" role="status" style="font-size:13px;text-align:center;padding:40px 0">Loading…</p>'; };
 function pausedBanner() {
   if (S.p.status === 'paused') return '<div class="pp-banner">This workspace is paused. You can read past records; email hello@encir.co to switch it back on.</div>';
   return '';
@@ -367,6 +367,9 @@ async function route() {
     team, settings,
   }[page];
   await fn();
+  // The page settles in once its data is drawn, like the dashboard.
+  const v = $('#pp-view');
+  if (v && !matchMedia('(prefers-reduced-motion: reduce)').matches) { v.classList.remove('mo-enter'); void v.offsetWidth; v.classList.add('mo-enter'); clearTimeout(route.t); route.t = setTimeout(() => v.classList.remove('mo-enter'), 900); }
 }
 
 // ---------- data ----------

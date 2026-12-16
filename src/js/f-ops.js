@@ -144,7 +144,7 @@ function view(cur, paint) {
     if (!O.me) { C().view.innerHTML = `<div class="trk"><h1>Staff only</h1><p>This console is for the Encirco operations team. <a href="${C().BASE}" data-link>Back to your dashboard</a>.</p></div>`; return; }
     try { await paint(); } catch (err) { shell(cur, [['Error']], `<div class="op-ban grey">${esc(friendly(err))}</div>`); }
   });
-  return '<p class="ap-loading" style="padding:32px">Loading…</p>';
+  return '<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>';
 }
 const head = (t, sub, right = '') => `<div class="op-h"><div class="t"><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;
 const kpi = (k, v, s, c = '') => `<div class="op-kpi"><span>${k}</span><b>${v}</b><small class="${c}">${s}</small></div>`;
