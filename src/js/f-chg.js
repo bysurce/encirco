@@ -1,7 +1,7 @@
 // Flow 06 · New filing catalog (Figma A1) and post-incorporation changes: change of directors (A6–A7, AI-A4/A5),
 // increase of share capital (A8, AI-A6) and change of registered address (A9, AI-A7).
 // Encirco drafts the resolution; the customer signs it here (or uploads a signed copy), approves and pays, and Encirco files.
-import { kit, registerFlow, FLOW_ROUTES } from './flows.js';
+import { kit, registerFlow, FLOW_ROUTES, wantsAnswer } from './flows.js';
 import { C, $, onT, repaint, facts, bizOf, shortCo, rcTxt, pctOf, num, fmt, dateIn, companyField, me, resolutionDoc, signCard, isSigned, signedCopy, payCard, submitAndPay, vat, rvCard, tracker, donePage, paidTxt, doneAt, startTask, sb, esc, di, money, dmy, dlong, title, sel, W, saveDraft, paint, friendly, ai } from './f-biz.js';
 
 const { field, inp, foot, stepHref, msg, ensureDraft, payMethods, STATES, uid } = kit;
@@ -555,6 +555,7 @@ document.addEventListener('click', async (e) => {
 window.addEventListener('submit', (e) => {
   const f = e.target;
   if (!f.matches?.('[data-compose]')) return;
+  if (wantsAnswer(f)) return;
   const q = (f.elements.q?.value || '').replace(/\s+/g, ' ').trim();
   const D = C().D, co = shortCo(D.biz?.name || D.profile.workspace_name || 'your company').replace(/ Ltd$/, '');
   let slug = null, ttl = '';

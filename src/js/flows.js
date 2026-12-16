@@ -1238,3 +1238,13 @@ export function onRender(tab) {
   if (!/\/dashboard\/f\//.test(location.pathname)) { clearTimeout(W.pl); W.bankSub = null; }
   closeSheet();
 }
+
+// A message typed in the AI composer is a question for Compass unless it asks Encirco to do something.
+// "Do I need to file annual returns?" gets an answer; "File my annual returns" or "Can you file my annual returns?" starts the filing.
+export function wantsAnswer(form) {
+  if (form?.elements?.mode?.value === 'ask') return true;
+  const s = String(form?.elements?.q?.value || '').replace(/\s+/g, ' ').trim();
+  if (/^(please\s+)?(can|could|would|will)\s+(you|encirco)\b/i.test(s)) return false;
+  if (/^(please|help me|i want to|i'd like to|i would like to|i need to|let'?s|go ahead|start|file|register|open|change|add|remove|appoint|protect|renew|submit|move|bring in|issue|reserve)\b/i.test(s)) return false;
+  return /\?\s*$/.test(s) || /^(what|how|why|when|where|which|who|whom|do|does|did|can|could|should|shall|is|are|was|were|will|would|explain|tell me|is it|am i|have i|has)\b/i.test(s);
+}

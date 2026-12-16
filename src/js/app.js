@@ -3,7 +3,7 @@ import './ext.js';
 // Real data where a backend exists (profile, businesses, filings, plan/trial); honest empty states elsewhere.
 import { sb, configured, friendly, esc, compass, aiHtml, leave, themeMini, themeSeg } from './sb.js';
 import { helpers } from './content.js';
-import { mountFlows, onRender, FLOW_ROUTES, FLOWS, top, fHref, deskHome, deskModes } from './flows.js';
+import { mountFlows, onRender, FLOW_ROUTES, FLOWS, top, fHref, deskHome, deskModes, di } from './flows.js';
 
 const { naira } = helpers;
 const $ = (s, el = document) => el.querySelector(s);
@@ -542,6 +542,19 @@ document.addEventListener('change', (e) => {
   if (n > 1 && plan().slug === 'starter') { e.target.checked = false; openLocked(); }
   bankCount();
 });
+// Compass answer, laid out like Figma "07 Task thread": plain text, then thumbs, copy and the time.
+const aiTime = (d = new Date()) => d.toLocaleString('en-NG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(',', '');
+function aiDone(text, t0) {
+  const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+  return `<p class="ap-think done">${di('bulb', 16)}<span>Thought for ${secs}s</span></p><div class="ap-ai-a">${aiHtml(text)}</div>
+  <div class="ap-acts"><button type="button" data-ai-rate="up" aria-pressed="false" aria-label="Good answer">${di('thumbup', 16)}</button><button type="button" data-ai-rate="down" aria-pressed="false" aria-label="Bad answer">${di('thumbdown', 16)}</button><button type="button" data-ai-copy aria-label="Copy answer">${di('copy', 16)}</button><span>${aiTime()}</span></div>`;
+}
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-ai-rate]');
+  if (r) { const on = r.getAttribute('aria-pressed') !== 'true'; r.parentElement.querySelectorAll('[data-ai-rate]').forEach((b) => b.setAttribute('aria-pressed', 'false')); r.setAttribute('aria-pressed', String(on)); return; }
+  const c = e.target.closest('[data-ai-copy]');
+  if (c) { const a = c.closest('.ap-bot')?.querySelector('.ap-ai-a'); navigator.clipboard?.writeText(a?.innerText || '').then(() => { c.classList.add('ok'); c.setAttribute('aria-label', 'Copied'); setTimeout(() => { c.classList.remove('ok'); c.setAttribute('aria-label', 'Copy answer'); }, 1500); }).catch(() => {}); }
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (f.matches('[data-compose]')) {
@@ -550,18 +563,19 @@ document.addEventListener('submit', async (e) => {
     const chat = f.parentElement.querySelector('[data-chat]') || $('[data-chat]');
     $('.ap-sugg')?.remove(); f.closest('[data-dkai]')?.classList.add('chatting');
     try { localStorage.setItem('enc-asked', '1'); } catch {}
-    chat.insertAdjacentHTML('beforeend', `<p class="ap-bubble me">${esc(q)}</p><div class="ap-bot" data-wait><b>${ic('spark', 16)}Compass</b><p class="ap-dots" aria-label="Compass is thinking"><span></span><span></span><span></span></p></div>`);
+    chat.insertAdjacentHTML('beforeend', `<p class="ap-bubble me">${esc(q)}</p><div class="ap-bot" data-wait><p class="ap-think">${di('bulb', 16)}<span>Thinking</span><i class="ap-dots" aria-hidden="true"><span></span><span></span><span></span></i></p></div>`);
     f.elements.q.value = ''; f.elements.q.style.height = '';
     const btn = $('button[type=submit]', f); btn.disabled = true;
-    const bot = chat.lastElementChild; const see = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); see();
+    const bot = chat.lastElementChild; const asked = bot.previousElementSibling; const t0 = Date.now();
+    const see = () => asked.scrollIntoView({ block: 'start', behavior: 'smooth' }); see();
     try {
       const text = await compass({ mode: 'ask', q, history: chatHist, business_id: D.biz?.id });
       chatHist.push({ role: 'user', content: q }, { role: 'assistant', content: text });
-      bot.innerHTML = `<b>${ic('spark', 16)}Compass</b><div class="ap-ai-a">${aiHtml(text)}</div>`;
+      bot.innerHTML = aiDone(text, t0);
     } catch (err) {
-      bot.innerHTML = `<b>${ic('spark', 16)}Compass</b><p>${esc(err.message)}</p><a class="ap-btn ap-btn-line" href="/contact/">Message a filing agent</a>`;
+      bot.innerHTML = `<div class="ap-ai-a"><p>${esc(err.message)}</p></div><a class="ap-btn ap-btn-line" href="/contact/">Message a filing agent</a>`;
     }
-    bot.removeAttribute('data-wait'); btn.disabled = false; see();
+    bot.removeAttribute('data-wait'); btn.disabled = false;
     return;
   }
   if (f.matches('[data-reply]')) {

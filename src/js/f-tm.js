@@ -2,7 +2,7 @@
 // Encirco's trademark agent runs the availability search after payment, files at the Trademarks Registry and records
 // the application number (registry_ref), the registration number (rc_number) and each Registry letter as filing events.
 // Nothing here claims a search, a filing or a journal entry that staff haven't recorded.
-import { kit, registerFlow } from './flows.js';
+import { kit, registerFlow, wantsAnswer } from './flows.js';
 import { ai } from './f-ai.js';
 import { CLASSES, SUGGEST } from './f-tm-data.js';
 
@@ -558,6 +558,7 @@ window.addEventListener('submit', async (e) => {
   if (!f.matches?.('[data-compose]')) return;
   const q = (f.elements.q?.value || '').replace(/\s+/g, ' ').trim();
   if (!/trade ?mark|protect (my |our |the )?(brand|name|logo)|register (my |our |a )?(logo|brand)/i.test(q)) return;
+  if (wantsAnswer(f)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   try {

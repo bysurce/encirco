@@ -46,7 +46,10 @@ export async function compass({ mode = 'ask', q, history = [], business_id } = {
 }
 // Plain text from Compass → safe HTML: paragraphs, "- " lists, and /dashboard/… paths as in-app links.
 export function aiHtml(text) {
-  const link = (s) => s.replace(/(^|[\s(])(\/dashboard\/[\w\-/]*)/g, (_, a, p) => `${a}<a href="${p.endsWith('/') ? p : p + '/'}" data-link>${p}</a>`);
+  const NEW = { company: 'Register a company', 'business-name': 'Register a business name', scuml: 'Get a SCUML certificate', trademark: 'Register a trademark', 'annual-returns': 'File annual returns', 'change-of-directors': 'Change directors', 'change-of-address': 'Change your address', 'share-capital': 'Change share capital' };
+  const NAMES = { '': 'Dashboard', ask: 'AI mode', new: 'Start a filing', filings: 'Filings', invoices: 'Invoices', vault: 'Vault', 'vault/expiring': 'Expiring documents', settings: 'Settings', 'settings/billing': 'Billing', team: 'Team', people: 'People', compliance: 'Compliance', deadlines: 'Deadlines' };
+  const label = (p) => { const k = p.replace(/^\/dashboard\/?/, '').replace(/\/$/, ''); const m = k.match(/^new\/([\w-]+)/); if (m) return NEW[m[1]] || 'Start a filing'; return NAMES[k] || NAMES[k.split('/')[0]] || 'Open in Encirco'; };
+  const link = (s) => s.replace(/(^|[\s(])(\/dashboard\/[\w\-/]*)/g, (_, a, p) => `${a}<a href="${p.endsWith('/') ? p : p + '/'}" data-link>${label(p)}</a>`);
   const out = []; let list = null;
   for (const raw of String(text).replace(/\*\*(.+?)\*\*/g, '$1').split('\n')) {
     const line = raw.trim();

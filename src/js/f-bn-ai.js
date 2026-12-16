@@ -1,5 +1,5 @@
 // Flow 03 · Business name in AI mode (Figma AI-B1…AI-B7). Same thread shell as AI-C (f-ai.js); cards come from the filing's real state.
-import { kit } from './flows.js';
+import { kit, wantsAnswer } from './flows.js';
 import { ai } from './f-ai.js';
 
 const { di, money, dmy, dlong, uid, title, esc, sb, friendly, spin, payMethods, timerBox, saveDraft, loadFiling, precheck, openSheet, closeSheet, ACTIVITIES, STATES, W } = kit;
@@ -299,7 +299,7 @@ export function bnIntent(q) {
 window.addEventListener('submit', async (e) => {
   const f = e.target;
   if (!f.matches?.('[data-compose]')) return;
-  const p = f.elements.mode?.value === 'ask' ? null : bnIntent(f.elements.q?.value || '');
+  const p = wantsAnswer(f) ? null : bnIntent(f.elements.q?.value || '');
   if (!p) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;

@@ -1,6 +1,6 @@
 // Flow 06 · Annual returns (Figma A2–A5) and its AI path (AI-A1…AI-A3).
 // Years, deadlines and penalties follow CAC's 30 June deadline; Encirco files and records the receipt as registry_ref.
-import { kit, registerFlow } from './flows.js';
+import { kit, registerFlow, wantsAnswer } from './flows.js';
 import { C, $, onT, repaint, facts, bizOf, shortCo, rcTxt, num, fmt, dateIn, companyField, payCard, submitAndPay, vat, rvCard, tracker, donePage, paidTxt, doneAt, startTask, sb, esc, di, money, dmy, clock, dlong, W, saveDraft, paint, friendly, ai } from './f-biz.js';
 
 const { field, foot, stepHref, msg, ensureDraft, payMethods } = kit;
@@ -287,7 +287,7 @@ window.addEventListener('submit', (e) => {
   const f = e.target;
   if (!f.matches?.('[data-compose]')) return;
   const q = (f.elements.q?.value || '').replace(/\s+/g, ' ').trim();
-  if (!/annual returns?\b/i.test(q)) return;
+  if (!/annual returns?\b/i.test(q) || wantsAnswer(f)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   const D = C().D;

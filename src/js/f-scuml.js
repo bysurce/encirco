@@ -1,7 +1,7 @@
 // Flow 04 · SCUML registration (Figma S1–S8) and its AI path (AI-S1…AI-S7).
 // SCUML is free at the EFCC; Encirco charges its service fee. Encirco staff submit on the SCUML portal and record the
 // reference (registry_ref) and registration number (rc_number) on the filing; this module shows that real state.
-import { kit, registerFlow } from './flows.js';
+import { kit, registerFlow, wantsAnswer } from './flows.js';
 import { ai } from './f-ai.js';
 
 const { di, money, dmy, dlong, uid, title, top, ph, field, inp, sel, foot, stepHref, msg, saveDraft, loadFiling, paint, W, esc, sb, friendly, spin, clock, payMethods, ensureDraft, openSheet, closeSheet } = kit;
@@ -509,6 +509,7 @@ window.addEventListener('submit', async (e) => {
   if (!f.matches?.('[data-compose]')) return;
   const q = (f.elements.q?.value || '').replace(/\s+/g, ' ').trim();
   if (!/\bscuml\b|money laundering|special control unit/i.test(q)) return;
+  if (wantsAnswer(f)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   const btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   try {
