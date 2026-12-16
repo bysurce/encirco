@@ -73,7 +73,7 @@ export const render = {
   enterprise: (d) => {
     const p = (d.plans || []).find((x) => x.slug === 'enterprise');
     if (!p) return '';
-    return `<div class="w-ent"><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p><a class="w-btn w-btn-dark" href="${esc(p.cta_href)}">${esc(p.cta_label)} ${ico('chevron-right')}</a></div>`;
+    return `<div class="w-ent"><div class="t"><h3>${esc(p.name)}</h3><p>${esc(p.description)}</p></div><a class="w-btn w-btn-dark" href="${esc(p.cta_href)}">${esc(p.cta_label)} ${ico('chevron-right')}</a></div>`;
   },
 
   filings: (d) => (d.filings || []).map((f) => `<tr id="${esc(f.slug)}"><th scope="row">${esc(f.service)}</th><td>${naira(f.gov_fee_ngn)}</td><td>${naira(f.encirco_fee_ngn)}</td><td>${naira(f.vat_ngn)}</td><td class="total">${Number(f.total_ngn) === 0 ? 'Free' : naira(f.total_ngn)}</td><td>${esc(f.typical_time)}</td></tr>`).join(''),
