@@ -1,0 +1,475 @@
+// Sends every Encirco email through Delivrie.
+//  1. Supabase Auth "Send Email" hook (signed with Standard Webhooks): sign-up code, sign-in code,
+//     password reset, email change, invites, reauthentication codes.
+//  2. Database triggers (header x-enc-secret): account welcome, contact form, newsletter welcome,
+//     filing updates.
+//
+// Every email is built from the Figma "Email headers" page (file "Encirco New 2027"):
+//  - Compact header (96px, navy, wordmark left, blue label right) for codes and password resets.
+//  - Tall header (navy, wordmark, blue label, 30px white title, 70% white subtitle, optional
+//    progress bar) for everything else.
+//  - White body: 16/1.55 text, 15/22 medium subheads, check lists, a bordered summary box,
+//    a 36px accent button (14/20 regular, radius 6), 13/18 grey footnote and a sign-off.
+//  - Footer: Delaware address and two underlined links.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.50.0";
+import { Webhook } from "npm:standardwebhooks@1.0.0";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+// Created on first use, so the templates can be imported for previews without credentials.
+// deno-lint-ignore no-explicit-any
+let client: any;
+const db = new Proxy({}, { get: (_t, k) => {
+  client ??= createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  return client[k];
+} }) as ReturnType<typeof createClient>;
+
+export const SITE = "https://encir.co";
+
+// Figma tokens
+const C = {
+  navy: "#071731",
+  accent: "#0061fe",
+  text: "#1a1a1a",
+  text2: "#737373",
+  text3: "#a0a0a0",
+  panel: "#f7f7f7",
+  border: "#e5e5e5",
+  borderSubtle: "#efefef",
+};
+const FONT = "Calamantus,Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+// Apple Mail and iOS load the brand font; other clients fall back to Inter or the system font.
+const FONT_FACE = [["Regular", 400], ["Medium", 500]]
+  .map(([n, w]) => `@font-face{font-family:Calamantus;src:url(${SITE}/fonts/Calamantus-${n}.woff2) format("woff2");font-weight:${w};font-style:normal}`)
+  .join("");
+const MONO = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace";
+
+// ---------- helpers ----------
+const cache = new Map<string, string | null>();
+async function secret(name: string): Promise<string | null> {
+  if (cache.has(name)) return cache.get(name)!;
+  const { data, error } = await db.rpc("enc_secret", { secret_name: name });
+  if (error) throw new Error(`secret ${name}: ${error.message}`);
+  if (data) cache.set(name, data); // don't cache a missing secret, so adding it takes effect at once
+  return data ?? null;
+}
+
+async function settings(): Promise<Record<string, string>> {
+  const { data } = await db.from("enc_site_settings").select("key,value");
+  return Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));
+}
+
+export const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const naira = (n: number) => "₦" + Number(n).toLocaleString("en-NG");
+const first = (name?: string | null) => (name || "").trim().split(/\s+/)[0] || "";
+const hiLine = (name?: string | null) => (first(name) ? `Hi ${esc(first(name))},` : "Hi,");
+
+// ---------- building blocks (all inline styles, table layout for email clients) ----------
+type Block = string;
+const row = (html: string, pad = 16) => `<tr><td style="padding:0 0 ${pad}px">${html}</td></tr>`;
+
+export const p = (html: string) =>
+  row(`<div style="font-size:16px;line-height:1.55;color:${C.text}">${html}</div>`);
+
+export const subhead = (text: string) =>
+  row(`<div style="font-size:15px;line-height:22px;font-weight:500;letter-spacing:-0.3px;color:${C.text}">${esc(text)}</div>`);
+
+export const checks = (items: string[]) =>
+  row(`<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${items
+    .map((t, i) => `<tr><td width="26" valign="top" style="padding:${i ? 16 : 0}px 0 0;color:${C.accent};font-size:14px;line-height:20px">&#10003;</td><td style="padding:${i ? 16 : 0}px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text}">${t}</td></tr>`)
+    .join("")}</table>`);
+
+export const summary = (rows: [string, string][]) =>
+  row(`<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid ${C.border};border-radius:10px;border-collapse:separate"><tr><td style="padding:14px 16px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${rows
+    .filter(([, v]) => v)
+    .map(([k, v], i) => `<tr><td style="padding:${i ? 8 : 0}px 12px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text2}">${esc(k)}</td><td align="right" style="padding:${i ? 8 : 0}px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text}">${esc(v)}</td></tr>`)
+    .join("")}</table></td></tr></table>`);
+
+export const codeBox = (token: string) =>
+  row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C.panel};border:1px solid ${C.border};border-radius:10px;padding:16px 20px;font-family:${MONO};font-size:34px;line-height:1.1;letter-spacing:10.2px;color:${C.text};white-space:nowrap">${esc(token.length === 6 ? token.slice(0, 3) + " " + token.slice(3) : token)}</td></tr></table>`);
+
+export const button = (label: string, url: string) =>
+  row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C.accent};border-radius:6px"><a href="${esc(url)}" style="display:inline-block;padding:8px 14px;font-family:${FONT};font-size:14px;line-height:20px;font-weight:400;letter-spacing:-0.2px;color:#ffffff;text-decoration:none">${esc(label)}</a></td></tr></table>`);
+
+export const footnote = (html: string) =>
+  row(`<div style="font-size:13px;line-height:18px;letter-spacing:-0.1px;color:${C.text3}">${html}</div>`);
+
+export const signoff = (text = "The Encirco team") =>
+  row(`<div style="font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text2}">&mdash; ${esc(text)}</div>`, 0);
+
+const pill = (label: string) =>
+  `<span style="display:inline-block;background:${C.accent};color:#ffffff;font-size:13px;line-height:18px;font-weight:500;letter-spacing:-0.1px;padding:3px 10px;border-radius:12px;white-space:nowrap">${esc(label)}</span>`;
+const logo = `<img src="${SITE}/assets/email/logo-white.png" width="104" height="24" alt="encirco" style="display:block;border:0;outline:none">`;
+
+type Hero = { label: string; title: string; subtitle?: string; progress?: { steps: string[]; done: number } };
+
+function progressBar(pr: NonNullable<Hero["progress"]>) {
+  // Figma: bars 4px, radius 2, gap 6; done = accent, current = 35% white, later = 15% white.
+  const cells = pr.steps
+    .map((s, i) => {
+      const bar = i < pr.done ? C.accent : i === pr.done ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.15)";
+      const op = i <= pr.done ? "0.9" : "0.5";
+      return `<td width="${Math.floor(100 / pr.steps.length)}%" valign="top" style="padding:0 ${i < pr.steps.length - 1 ? 6 : 0}px 0 0"><div style="height:4px;line-height:4px;font-size:0;background:${bar};border-radius:2px">&nbsp;</div><div style="padding-top:6px;font-size:12px;line-height:16px;color:#ffffff;opacity:${op};white-space:nowrap">${esc(s)}</div></td>`;
+    })
+    .join("");
+  return `<tr><td style="padding:12px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" width="400" style="max-width:100%"><tr>${cells}</tr></table></td></tr>`;
+}
+
+function header(h: { compact: string } | Hero) {
+  if ("compact" in h) {
+    return `<tr><td style="background:${C.navy};padding:36px 40px;height:24px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td valign="middle">${logo}</td><td align="right" valign="middle">${pill(h.compact)}</td>
+  </tr></table></td></tr>`;
+  }
+  // Tall header: text block starts 142px from the top, or 104px when there is a progress bar.
+  const gap = h.progress ? 45 : 83;
+  return `<tr><td style="background:${C.navy};padding:36px 40px 36px">
+  ${logo}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:${gap}px">
+    <tr><td>${pill(h.label)}</td></tr>
+    <tr><td style="padding:12px 0 0;font-size:30px;line-height:1.15;font-weight:500;letter-spacing:-0.45px;color:#ffffff">${esc(h.title)}</td></tr>
+    ${h.subtitle ? `<tr><td style="padding:12px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:#ffffff;opacity:0.7">${esc(h.subtitle)}</td></tr>` : ""}
+    ${h.progress ? progressBar(h.progress) : ""}
+  </table></td></tr>`;
+}
+
+export function layout(opts: { preheader: string; subject: string; header: { compact: string } | Hero; blocks: Block[]; marketing?: boolean }) {
+  const link = (href: string, t: string) => `<a href="${href}" style="color:${C.text2};text-decoration:underline">${t}</a>`;
+  const links = opts.marketing
+    ? `${link("mailto:hello@encir.co?subject=Unsubscribe", "Unsubscribe")} <span style="color:${C.text3}">&middot;</span> ${link(`${SITE}/cookies/`, "Update preferences")}`
+    : `${link(`${SITE}/`, "encir.co")} <span style="color:${C.text3}">&middot;</span> ${link(`${SITE}/privacy/`, "Privacy")}`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>${FONT_FACE}</style><title>${esc(opts.subject)}</title></head>
+<body style="margin:0;padding:0;background:${C.panel};font-family:${FONT};color:${C.text};-webkit-font-smoothing:antialiased">
+<span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${esc(opts.preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.panel};padding:32px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid ${C.border};border-radius:12px;overflow:hidden;border-collapse:separate;font-family:${FONT}">
+${header(opts.header)}
+<tr><td style="padding:32px 40px 36px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${opts.blocks.join("\n")}
+</table></td></tr>
+<tr><td style="border-top:1px solid ${C.borderSubtle};padding:24px 40px;font-size:12px;line-height:16px;color:${C.text3}">8 The Green, Suite R<br>Dover, DE 19901, United States<div style="padding-top:8px">${links}</div></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+function textOf(html: string) {
+  return html
+    .replace(/<head>[^]*?<\/head>/, "")
+    .replace(/<span style="display:none[^]*?<\/span>/, "")
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, (_m, href, t) => (href.startsWith("mailto:") ? t : `${t}: ${href}`))
+    .replace(/<br\s*\/?>/g, "\n")
+    .replace(/<\/(p|tr|div|h\d|li)>/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#10003;/g, "- ").replace(/&mdash;/g, "—").replace(/&middot;/g, "·").replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// The address part of the configured sender, so the welcome email can use a different name.
+const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] || from).trim();
+
+async function send(msg: { to: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string }) {
+  const [key, s] = await Promise.all([secret("enc_delivrie_api_key"), settings()]);
+  if (!key) throw new Error("Delivrie API key missing: add the enc_delivrie_api_key secret to Vault");
+  const from = s.email_from || "Encirco <hello@mail.encir.co>";
+  const res = await fetch("https://delivrie.io/api/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
+    },
+    body: JSON.stringify({
+      from: msg.fromName ? `${msg.fromName} <${senderAddress(from)}>` : from,
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: textOf(msg.html),
+      reply_to: msg.reply_to ?? (s.email_reply_to ? [s.email_reply_to] : undefined),
+      tags: [{ name: "category", value: msg.tag }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Delivrie ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+// ---------- templates (pure: data in, subject + html out, so they can be previewed) ----------
+type Mail = { subject: string; html: string };
+const IGNORE = "If you didn’t ask for this, you can ignore this email.";
+const CODE_NOTE = "Expires in an hour. Encirco will never ask you for this code by phone or message.";
+
+export const T = {
+  signupCode: (o: { name?: string; code: string }): Mail => {
+    const subject = "Your Encirco verification code";
+    return { subject, html: layout({ subject, preheader: "Enter this code on encir.co to finish creating your account.", header: { compact: "Verify email" }, blocks: [
+      p(hiLine(o.name)),
+      p("Use this code to confirm your email and finish creating your Encirco account."),
+      codeBox(o.code),
+      footnote(`${CODE_NOTE} ${IGNORE}`).replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  signinCode: (o: { name?: string; code: string }): Mail => {
+    const subject = "Your Encirco sign-in code";
+    return { subject, html: layout({ subject, preheader: "Enter this code on encir.co to sign in.", header: { compact: "Sign-in code" }, blocks: [
+      p(hiLine(o.name)),
+      p("Use this code to sign in to Encirco."),
+      codeBox(o.code),
+      footnote(`${CODE_NOTE} ${IGNORE}`).replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  reauthCode: (o: { name?: string; code: string }): Mail => {
+    const subject = "Your Encirco verification code";
+    return { subject, html: layout({ subject, preheader: "Enter this code to confirm it’s you.", header: { compact: "Verification code" }, blocks: [
+      p(hiLine(o.name)),
+      p("Enter this code to confirm it’s you."),
+      codeBox(o.code),
+      footnote(`${CODE_NOTE} ${IGNORE}`).replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  passwordReset: (o: { name?: string; email: string; url: string }): Mail => {
+    const subject = "Reset your Encirco password";
+    return { subject, html: layout({ subject, preheader: "Choose a new password for your Encirco account.", header: { compact: "Password reset" }, blocks: [
+      p(hiLine(o.name)),
+      p(`We got a request to reset the password for ${esc(o.email)}.`),
+      button("Reset password", o.url),
+      footnote("This link expires in an hour. If you didn’t ask for a reset, you can ignore this email and your password won’t change.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  invite: (o: { name?: string; url: string }): Mail => {
+    const subject = "You’re invited to Encirco";
+    return { subject, html: layout({ subject, preheader: "Accept your invitation to Encirco.", header: { label: "Team invite", title: "You’re invited to Encirco", subtitle: "Help manage a business’s filings, documents and deadlines." }, blocks: [
+      p(hiLine(o.name)),
+      p("You’ve been invited to manage a business on Encirco. Accept the invitation to set up your account."),
+      button("Accept invitation", o.url),
+      footnote(IGNORE),
+      signoff(),
+    ] }) };
+  },
+  emailChangeNew: (o: { name?: string; newEmail: string; url: string }): Mail => {
+    const subject = "Confirm your new email for Encirco";
+    return { subject, html: layout({ subject, preheader: "Confirm the new email on your Encirco account.", header: { compact: "Verify email" }, blocks: [
+      p(hiLine(o.name)),
+      p(`Confirm that you want to use ${esc(o.newEmail)} for your Encirco account.`),
+      button("Confirm new email", o.url),
+      footnote(IGNORE).replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  emailChangeOld: (o: { name?: string; email: string; newEmail: string; url: string }): Mail => {
+    const subject = "Confirm your email change on Encirco";
+    return { subject, html: layout({ subject, preheader: "Someone asked to change the email on your Encirco account.", header: { label: "Security alert", title: "Your sign-in email is changing", subtitle: `From ${o.email} to ${o.newEmail}` }, blocks: [
+      p(hiLine(o.name)),
+      p(`We got a request to change your Encirco email from ${esc(o.email)} to ${esc(o.newEmail)}. Confirm it below if it was you.`),
+      button("Confirm change", o.url),
+      footnote("If this wasn’t you, don’t confirm it. Reply to this email and we’ll secure your account."),
+      signoff(),
+    ] }) };
+  },
+  welcome: (o: { name?: string; fromPrice?: number }): Mail => {
+    const subject = "Welcome to Encirco";
+    return { subject, html: layout({ subject, preheader: "Here’s where to start with Encirco.", header: { label: "Welcome", title: "Your business, sorted.", subtitle: "Let’s get your business registered this week." }, blocks: [
+      p(hiLine(o.name)),
+      p("Thanks for joining. Encirco registers your business, keeps you compliant and stores every document in one place."),
+      subhead("Start with one of these"),
+      checks([
+        `Register a company or business name${o.fromPrice ? ` from ${naira(o.fromPrice)}` : ""}`,
+        "Import a business you already own from the CAC register",
+        "Ask Compass anything about running a business in Nigeria",
+      ]),
+      button("Open Encirco", `${SITE}/dashboard/`),
+      footnote("If you get stuck, reply to this email and we’ll help."),
+      signoff("Chidera from Encirco"),
+    ] }) };
+  },
+  contactAlert: (o: { topic: string; name: string; email: string; phone?: string; company?: string; message?: string }): Mail => {
+    const subject = `New contact request: ${o.topic} from ${o.name}`;
+    return { subject, html: layout({ subject, preheader: `${o.name} sent a message through encir.co`, header: { label: "Contact request", title: "New contact request", subtitle: `${o.name} · ${o.topic}` }, blocks: [
+      summary([["Topic", o.topic], ["Name", o.name], ["Email", o.email], ["Phone", o.phone || ""], ["Company", o.company || ""]]),
+      ...(o.message ? [p(esc(o.message).replace(/\n/g, "<br>"))] : []),
+      footnote("Reply to this email to answer them directly.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  contactReply: (o: { name: string; topic: string }): Mail => {
+    const subject = "We’ve got your message";
+    return { subject, html: layout({ subject, preheader: "A member of the Encirco team will reply within one working day.", header: { label: "Message received", title: `Thanks, ${first(o.name) || "there"}`, subtitle: "We’ll reply within one working day." }, blocks: [
+      p(hiLine(o.name)),
+      p(`We’ve received your message about <span style="font-weight:500">${esc(o.topic.toLowerCase())}</span>. A member of the team will reply within one working day, usually within the hour on weekdays.`),
+      footnote("You can reply to this email to add anything else."),
+      signoff(),
+    ] }) };
+  },
+  newsletter: (): Mail => {
+    const subject = "You’re subscribed to Encirco updates";
+    return { subject, html: layout({ subject, marketing: true, preheader: "Guides and compliance updates for Nigerian businesses.", header: { label: "Welcome", title: "You’re subscribed", subtitle: "Plain-English guides, once a month." }, blocks: [
+      p("Thanks for subscribing. Once a month you’ll get plain-English guides on running a compliant business in Nigeria, compliance updates and Encirco product news."),
+      button("Read the latest guides", `${SITE}/blog/`),
+      footnote("Not what you wanted? Reply to this email and we’ll take you off the list."),
+      signoff(),
+    ] }) };
+  },
+  filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string }): Mail => {
+    const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
+    const what = o.service || "Your filing";
+    const subject = o.submitted ? `We’ve received your ${o.service || "filing"}` : `${what}: ${st.label}`;
+    const done = { submitted: 1, in_review: 2, query: 2, approved: 3, rejected: 2 }[o.status as "submitted"] ?? 1;
+    return { subject, html: layout({ subject, preheader: st.line, header: {
+      label: o.status === "query" ? "Query raised" : o.status === "approved" ? "Certificate ready" : "Filing update",
+      title: o.submitted ? `We’ve received your ${(o.service || "filing").toLowerCase()}` : st.title,
+      subtitle: [o.business, o.service].filter(Boolean).join(" · ") || undefined,
+      progress: o.status === "rejected" ? undefined : { steps: ["Submitted", "In review", "Approved"], done },
+    }, blocks: [
+      p(hiLine(o.name)),
+      p(esc(st.line)),
+      summary([["Filing", o.service || ""], ["Business", o.business || ""], ["Status", st.label], ...(o.submitted && o.total ? [["Total", naira(o.total)] as [string, string]] : []), ...(o.submitted && o.typical ? [["Usually takes", o.typical] as [string, string]] : [])]),
+      button(o.status === "approved" ? "Open your Vault" : "Track filing", `${SITE}/dashboard/`),
+      ...(o.submitted && o.total ? [footnote("The total covers the government fee, our fee and VAT. We confirm with you before we pay the government fee.")] : []),
+      signoff(),
+    ] }) };
+  },
+};
+
+const STATUS: Record<string, { label: string; title: string; line: string }> = {
+  submitted: { label: "Submitted", title: "Filing received", line: "We’ve received your filing and will check your details within one working day." },
+  in_review: { label: "In review", title: "Your filing is with the registry", line: "Your filing is with the registry. We’ll tell you as soon as anything changes." },
+  query: { label: "Query raised", title: "The registry has a question", line: "The registry has a question about your filing. Your filing agent will contact you with what’s needed." },
+  approved: { label: "Approved", title: "Your filing is approved", line: "Your filing has been approved. The certificate will appear in your Vault." },
+  rejected: { label: "Rejected", title: "Your filing wasn’t accepted", line: "The registry didn’t accept this filing. Your filing agent will explain why and what to do next." },
+};
+
+const TOPICS: Record<string, string> = {
+  call: "Book a call", sales: "Plans and pricing", migrate: "Move filings to Encirco", enterprise: "Enterprise", general: "Something else",
+};
+
+// ---------- 1. account emails ----------
+type HookPayload = {
+  user: { id: string; email: string; new_email?: string; user_metadata?: Record<string, unknown> };
+  email_data: {
+    token: string; token_hash: string; redirect_to: string; email_action_type: string; site_url: string;
+    token_new?: string; token_hash_new?: string;
+  };
+};
+
+function verifyUrl(tokenHash: string, type: string, redirectTo: string) {
+  const u = new URL(`${SUPABASE_URL}/auth/v1/verify`);
+  u.searchParams.set("token", tokenHash);
+  u.searchParams.set("type", type);
+  u.searchParams.set("redirect_to", redirectTo || `${SITE}/dashboard/`);
+  return u.toString();
+}
+
+async function authEmail(p: HookPayload) {
+  const { user, email_data: d } = p;
+  const name = user.user_metadata?.full_name as string | undefined;
+  const key = `auth-${d.email_action_type}-${d.token_hash || d.token}`;
+  const go = (m: Mail, tag: string, to = user.email, k = key) => send({ to: [to], tag, idempotencyKey: k, subject: m.subject, html: m.html });
+
+  switch (d.email_action_type) {
+    // Code only, no link: a sign-in link pointing at a different domain looks like phishing to spam filters.
+    case "signup":
+      return go(T.signupCode({ name, code: d.token }), "auth-signup");
+    case "magiclink":
+      return go(T.signinCode({ name, code: d.token }), "auth-magiclink");
+    case "recovery":
+      return go(T.passwordReset({ name, email: user.email, url: verifyUrl(d.token_hash, "recovery", d.redirect_to || `${SITE}/reset/`) }), "auth-recovery");
+    case "invite":
+      return go(T.invite({ name, url: verifyUrl(d.token_hash, "invite", d.redirect_to) }), "auth-invite");
+    case "email_change": {
+      // Secure email change sends one link to each address.
+      const jobs = [];
+      if (user.new_email && (d.token_hash_new || d.token_hash)) {
+        jobs.push(go(T.emailChangeNew({ name, newEmail: user.new_email, url: verifyUrl(d.token_hash_new || d.token_hash, "email_change", d.redirect_to) }), "auth-email-change", user.new_email, key + "-new"));
+      }
+      if (d.token_hash_new && d.token_hash) {
+        jobs.push(go(T.emailChangeOld({ name, email: user.email, newEmail: user.new_email || "", url: verifyUrl(d.token_hash, "email_change", d.redirect_to) }), "auth-email-change", user.email, key + "-old"));
+      }
+      return Promise.all(jobs);
+    }
+    case "reauthentication":
+      return go(T.reauthCode({ name, code: d.token }), "auth-reauth");
+    default:
+      throw new Error(`Unsupported email action: ${d.email_action_type}`);
+  }
+}
+
+// ---------- 2. database events ----------
+// deno-lint-ignore no-explicit-any
+async function dbEvent(e: { type: string; record: any; context?: any }) {
+  const r = e.record;
+  switch (e.type) {
+    case "account_welcome": {
+      const { data } = await db.from("enc_filing_prices").select("total_ngn").eq("published", true).order("total_ngn").limit(1);
+      const m = T.welcome({ name: r.full_name, fromPrice: data?.[0]?.total_ngn });
+      return send({ to: [r.email], tag: "account-welcome", idempotencyKey: `welcome-${r.id}`, fromName: "Chidera from Encirco", subject: m.subject, html: m.html });
+    }
+    case "contact_request": {
+      const s = await settings();
+      const team = s.team_notify_email || s.contact_email;
+      const topic = TOPICS[r.topic] || r.topic;
+      const jobs = [];
+      if (team) {
+        const m = T.contactAlert({ topic, name: r.name, email: r.email, phone: r.phone, company: r.company, message: r.message });
+        jobs.push(send({ to: [team], reply_to: [r.email], tag: "contact-alert", idempotencyKey: `contact-alert-${r.id}`, ...m }));
+      }
+      const m = T.contactReply({ name: r.name, topic });
+      jobs.push(send({ to: [r.email], tag: "contact-autoreply", idempotencyKey: `contact-reply-${r.id}`, ...m }));
+      return Promise.all(jobs);
+    }
+    case "newsletter_welcome":
+      return send({ to: [r.email], tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter() });
+    case "filing_submitted":
+    case "filing_status": {
+      const c = e.context || {};
+      if (!c.email) return;
+      const submitted = e.type === "filing_submitted";
+      const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: c.total_ngn, typical: c.typical_time });
+      return send({ to: [c.email], tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m });
+    }
+    default:
+      throw new Error(`Unknown event ${e.type}`);
+  }
+}
+
+// ---------- server ----------
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+if (import.meta.main) Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+  const raw = await req.text();
+  const headers = Object.fromEntries(req.headers);
+
+  // Database trigger
+  if (headers["x-enc-secret"]) {
+    const expected = await secret("enc_notify_secret");
+    if (!expected || headers["x-enc-secret"] !== expected) return json({ error: "unauthorized" }, 401);
+    try {
+      await dbEvent(JSON.parse(raw));
+      return json({ ok: true });
+    } catch (err) {
+      console.error("db event failed", err);
+      return json({ error: (err as Error).message }, 500);
+    }
+  }
+
+  // Auth hook
+  if (headers["webhook-signature"]) {
+    const hookSecret = await secret("enc_auth_hook_secret");
+    if (!hookSecret) return json({ error: { http_code: 500, message: "Email hook secret not configured" } }, 500);
+    let payload: HookPayload;
+    try {
+      payload = new Webhook(hookSecret.replace(/^v1,whsec_/, "")).verify(raw, headers) as HookPayload;
+    } catch {
+      return json({ error: { http_code: 401, message: "Invalid signature" } }, 401);
+    }
+    try {
+      await authEmail(payload);
+      return json({});
+    } catch (err) {
+      console.error("auth email failed", err);
+      return json({ error: { http_code: 500, message: "We couldn’t send the email. Try again in a minute." } }, 500);
+    }
+  }
+
+  return json({ error: "unauthorized" }, 401);
+});
