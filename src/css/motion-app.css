@@ -90,7 +90,7 @@ tr[data-invrow]:hover,tr[data-href]:hover,.dh-apps tbody tr:hover{background:col
 @keyframes mo-toast-out{to{opacity:0;translate:0 8px}}
 
 /* ---------- Loading: the Encirco infinity sign draws itself, as in the brand film ---------- */
-.mo-sk{display:grid;place-items:center;min-height:min(46vh,360px);width:100%;margin:0;padding:24px 0}
+.mo-sk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;margin:0;padding:0;pointer-events:none;background:none}
 .mo-sk>*{display:none !important}
 .mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg") center/contain no-repeat}
 p.ap-loading::before,.pp-boot::before,.pp-load::before{margin:0 auto 12px}
