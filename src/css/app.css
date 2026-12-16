@@ -200,14 +200,7 @@ a.ob-topr:hover{color:var(--color-text-primary)}
 .ob-foot nav a{color:inherit;text-decoration:none}.ob-foot nav a:hover{color:var(--color-text-secondary)}
 .ob-foot nav i{font-style:normal}
 /* Log in (Figma L1 · Log in, L2 · Two-step code): wider column and the larger heading */
-@media (min-width:761px){
-  .ob:has([data-ob="login"]) .ob-content{width:480px}
-  [data-ob="login"] .ob-step,[data-ob="login"] .ob-form{gap:24px}
-  [data-ob="login"] .ob-head{gap:10px}
-  [data-ob="login"] .ob-head h1{font-size:36px;line-height:1.15;letter-spacing:-0.9px}
-  [data-ob="login"] .ob-head p{font-size:16px;line-height:1.5;letter-spacing:-0.048px;max-width:420px}
-  [data-ob="login"] .ob-otp{gap:10px}
-}
+/* Desktop onboarding sizes (Figma Flow 01 S1–S5, L1–L2) live in appm.css, which loads after this file. */
 @media (max-width:1100px){.ob-bento{width:44%}}
 @media (max-width:860px){.ob-bento{display:none}.ob-top{padding:0 16px}.ob-foot{padding:0 16px}.ob-body{justify-content:flex-start;padding-top:24px}}
 @media (max-width:420px){.ob-grid{grid-template-columns:1fr}.ob-row{flex-direction:column}.ob-otp{gap:6px}.ob-otp input{width:100%;min-width:0}}

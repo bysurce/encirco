@@ -33,6 +33,7 @@ function ago(iso) {
 }
 const hours = (ms) => { const h = ms / 3600e3; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`; };
 const initials = (s) => String(s || '?').trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+const greet = (h = new Date().getHours()) => (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening');
 const sameMonth = (iso, d = new Date()) => { const x = new Date(iso); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); };
 const sameYear = (iso, d = new Date()) => new Date(iso).getFullYear() === d.getFullYear();
 const mask = (v) => { const s = String(v ?? '').replace(/\s/g, ''); return s ? `•••••••${esc(s.slice(-3))}` : DASH; };
@@ -184,17 +185,18 @@ codeForm.addEventListener('submit', async (e) => {
 const KINDS = {
   bank: {
     label: 'Bank', home: 'requests',
-    nav: [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], ['reports', 'Reports', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    nav: [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], ['reports', 'Reports', 'book'], ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
   reseller: {
     label: 'Reseller', home: 'dashboard',
-    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'File for a client', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'White-label', 'sparkle'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'New filing', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'Branding', 'sparkle'], ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
   developer: {
     label: 'Developer', home: 'overview',
     nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['usage', 'Usage & billing', 'credit-card'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
 };
+const envName = () => (S.env === 'live' ? 'live' : 'sandbox');
 const S = { session: null, user: null, members: [], m: null, p: null, cache: {}, env: 'live', starting: false, staff: false };
 const roleLabel = (m) => (m?.role === 'staff' ? `Encirco ${m.staffRole || 'staff'}` : m?.role === 'owner' ? 'Owner' : 'Member');
 const actor = () => S.m?.name || S.user?.email || 'Partner';
@@ -412,16 +414,17 @@ const D = (h) => (h.data && typeof h.data === 'object' ? h.data : {});
 const company = (h) => D(h).company_name || D(h).registered_name || h.summary || h.ref;
 const product = (h) => D(h).account_type || D(h).product || DASH;
 const ACTIVE = ['sent', 'opened', 'in_progress', 'needs_info'];
-const STATUS = { sent: ['New', 'info'], opened: ['Opened', 'info'], in_progress: ['In progress', 'warn'], needs_info: ['Needs info', 'warn'], done: ['Account opened', 'ok'], declined: ['Declined', ''] };
+const STATUS = { sent: ['New', 'info'], opened: ['Opened', 'info'], in_progress: ['In progress', 'warn'], needs_info: ['Needs info', 'warn'], done: ['Done', 'ok'], declined: ['Declined', ''] };
 const pill = (s) => { const [t, c] = STATUS[s] || [s, '']; return `<span class="pp-pill ${c}">${esc(t)}</span>`; };
 const due = (h) => (h.due_at ? new Date(h.due_at) : new Date(new Date(h.created_at).getTime() + (Number(S.p.sla_hours) || 48) * 3600e3));
 function sla(h) {
+  if (h.status === 'done') { const t = new Date(h.updated_at) - new Date(h.created_at); return t > 0 ? `Done in ${hours(t)}` : 'Done'; }
   if (!ACTIVE.includes(h.status)) return `<span class="pp-c3">${DASH}</span>`;
   const left = due(h) - Date.now();
-  if (left < 0) return `<span class="pp-bad-t">Over by ${hours(-left)}</span>`;
+  if (left < 0) return `<span class="pp-bad-t">${hours(-left)} over</span>`;
   return `<span class="${left < 6 * 3600e3 ? 'pp-warn-t' : ''}">${hours(left)} left</span>`;
 }
-const FILTERS = [['all', 'All'], ['sent', 'New'], ['progress', 'In progress'], ['needs_info', 'Needs info'], ['done', 'Opened'], ['declined', 'Declined']];
+const FILTERS = [['all', 'All'], ['sent', 'New'], ['progress', 'In progress'], ['needs_info', 'Needs info'], ['done', 'Done'], ['declined', 'Declined']];
 const inFilter = (h, f) => f === 'all' || (f === 'progress' ? ['opened', 'in_progress'].includes(h.status) : h.status === f);
 let bankFilter = 'all';
 let bankQuery = '';
@@ -439,16 +442,16 @@ async function bankList() {
   const over = rows.filter((h) => ACTIVE.includes(h.status) && due(h) < Date.now()).length;
   const has = !error && rows.length;
   v.innerHTML = `${pausedBanner()}
-    ${head('Account requests', `Businesses Encirco set up that asked to open an account with ${esc(S.p.name)}. Aim to open each within ${target} hours.`, `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Export CSV</button>`)}
+    ${head('Account requests', 'Business accounts requested by Encirco customers. Mark each one done when the account is open.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Export CSV</button>`)}
     <div class="pp-kpis">
-      ${kpi('New requests', has ? rows.filter((h) => h.status === 'sent').length : DASH, has ? 'Waiting to be opened' : 'No requests yet', 'pp-acc-t')}
+      ${kpi('New', has ? rows.filter((h) => h.status === 'sent').length : DASH, has ? 'Waiting to be opened' : 'No requests yet', 'pp-acc-t')}
       ${kpi('In progress', has ? rows.filter((h) => ['opened', 'in_progress', 'needs_info'].includes(h.status)).length : DASH, has ? `${rows.filter((h) => h.status === 'needs_info').length} waiting on more info` : '')}
-      ${kpi('Opened this month', has ? done.filter((h) => sameMonth(h.updated_at)).length : DASH, has ? `${done.length} opened in total` : '', 'pp-ok-t')}
-      ${kpi('Avg. time to open', avg, has && over ? `${over} over the ${target}h target` : `Target ${target}h`, has && over ? 'pp-bad-t' : '')}
+      ${kpi('Done this month', has ? done.filter((h) => sameMonth(h.updated_at)).length : DASH, has ? (times.length ? `Avg ${avg} to open` : `${done.length} done in total`) : '', 'pp-ok-t')}
+      ${kpi(`Over SLA (${target}h)`, has ? over : DASH, has ? (over ? 'Reply needed' : 'All on time') : '', has && over ? 'pp-bad-t' : '')}
     </div>
     <div class="pp-filters" role="toolbar" aria-label="Filter requests">
       ${FILTERS.map(([k, t]) => `<button class="pp-chip" type="button" data-f="${k}" aria-pressed="${bankFilter === k}">${t}${has ? ` · ${rows.filter((h) => inFilter(h, k)).length}` : ''}</button>`).join('')}
-      <label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search business, RC number or ref" aria-label="Search requests" value="${esc(bankQuery)}" data-q></label>
+      <label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search RC, company…" aria-label="Search requests" value="${esc(bankQuery)}" data-q></label>
     </div>
     <div class="pp-card" data-table></div>`;
   const draw = () => {
@@ -458,8 +461,8 @@ async function bankList() {
     if (error) { t.innerHTML = failed(error); return; }
     if (!rows.length) { t.innerHTML = empty('list', 'No account requests yet', 'When a business Encirco sets up chooses your bank, its request and KYC pack land here.'); return; }
     if (!list.length) { t.innerHTML = empty('search', 'Nothing matches', 'Try another filter or search.'); return; }
-    t.innerHTML = `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th style="width:220px">Business</th><th>RC number</th><th>Account</th><th>Sent</th><th>Time to SLA</th><th>Status</th><th class="r"><span class="sr-only">Action</span></th></tr></thead><tbody>
-      ${list.map((h) => `<tr data-href="${BASE}requests/${encodeURIComponent(h.ref)}/"><td>${esc(company(h))}<span class="sub">${esc(h.ref)}</span></td><td>${esc(D(h).rc_number || DASH)}</td><td>${esc(product(h))}</td><td title="${esc(dayTime(h.created_at))}">${esc(ago(h.created_at))}</td><td>${sla(h)}</td><td>${pill(h.status)}</td><td class="act"><a class="pp-sbtn ${h.status === 'sent' ? 'acc' : 'line'}" href="${BASE}requests/${encodeURIComponent(h.ref)}/">${h.status === 'sent' ? 'Review' : 'View'}</a></td></tr>`).join('')}
+    t.innerHTML = `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th style="width:220px">Company</th><th>RC number</th><th>Account type</th><th>Received</th><th>SLA</th><th>Status</th><th class="r"><span class="sr-only">Action</span></th></tr></thead><tbody>
+      ${list.map((h) => `<tr data-href="${BASE}requests/${encodeURIComponent(h.ref)}/"><td>${esc(company(h))}<span class="sub">${esc(h.ref)}</span></td><td>${esc(D(h).rc_number || DASH)}</td><td>${esc(product(h))}</td><td title="${esc(dayTime(h.created_at))}">${esc(ago(h.created_at))}</td><td>${sla(h)}</td><td>${ACTIVE.includes(h.status) && due(h) < Date.now() ? '<span class="pp-pill bad">Over SLA</span>' : pill(h.status)}</td><td class="act"><a class="pp-sbtn ${h.status === 'sent' ? 'acc' : ACTIVE.includes(h.status) ? 'line' : 'ghost'}" href="${BASE}requests/${encodeURIComponent(h.ref)}/">${ACTIVE.includes(h.status) ? 'Open' : 'View'}</a></td></tr>`).join('')}
     </tbody></table></div><div class="pp-tbl-foot">${list.length} of ${rows.length} request${rows.length === 1 ? '' : 's'}</div>`;
     $$('tr[data-href]', t).forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a,button')) go(tr.dataset.href); }));
   };
@@ -494,16 +497,16 @@ async function bankDetail(ref) {
   const dirs = Array.isArray(d.directors) ? d.directors : [];
   const docs = Array.isArray(d.documents) ? d.documents : [];
   v.innerHTML = `${pausedBanner()}
-    ${head(company(h), `${esc(h.ref)} · Sent ${esc(day(h.created_at))} · ${esc(product(h))} · ${pill(h.status)}`,
+    ${head(company(h), [d.rc_number, product(h) === DASH ? null : product(h), d.requested_by ? `requested by ${d.requested_by} via Encirco` : null, h.ref].filter(Boolean).map(esc).join(' · '),
       `<a class="pp-sbtn line" href="${mailto(`${h.ref} · ${company(h)}`)}">${ic('mail', 14)}Message Encirco</a>
        ${kyc ? `<a class="pp-sbtn acc" href="${esc(kyc)}" target="_blank" rel="noopener" data-kyc>${ic('download', 14)}Download KYC pack</a>` : `<button class="pp-sbtn acc" type="button" disabled title="Encirco hasn’t attached a KYC pack yet">${ic('download', 14)}Download KYC pack</button>`}`)}
     <div class="pp-cols">
       <div class="l">
         <section class="pp-box"><h2>Company</h2>${kv.length ? `<dl class="pp-kv">${kv.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<p class="note">Encirco hasn’t attached company details to this request yet.</p>'}</section>
-        <section class="pp-box"><h2>Directors &amp; shareholders</h2>${dirs.length ? `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Name</th><th>Role</th><th>BVN</th><th>NIN</th><th>ID check</th></tr></thead><tbody>
-          ${dirs.map((p) => `<tr><td>${esc(p.name || DASH)}</td><td>${esc(p.role || DASH)}</td><td>${mask(p.bvn)}</td><td>${mask(p.nin)}</td><td>${p.verified === true ? '<span class="pp-pill ok">Verified</span>' : p.verified === false ? '<span class="pp-pill warn">Not verified</span>' : DASH}</td></tr>`).join('')}
-        </tbody></table></div>` : '<p class="note">No directors listed on this request.</p>'}</section>
-        <section class="pp-box"><h2>Documents</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
+        ${dirs.length ? `<div class="pp-card"><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Director / signatory</th><th>BVN</th><th>NIN</th><th>Role</th><th>Verified</th></tr></thead><tbody>
+          ${dirs.map((p) => `<tr><td>${esc(p.name || DASH)}</td><td>${mask(p.bvn)}</td><td>${mask(p.nin)}</td><td>${esc(p.role || DASH)}</td><td>${p.verified === true ? '<span class="pp-pill ok">Verified</span>' : p.verified === false ? '<span class="pp-pill warn">Not verified</span>' : DASH}</td></tr>`).join('')}
+        </tbody></table></div></div>` : '<section class="pp-box"><h2>Directors &amp; signatories</h2><p class="note">No directors listed on this request.</p></section>'}
+        <section class="pp-box"><h2>Documents in the KYC pack</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
       </div>
       <div class="r">
         ${actionCard(h, ev.data || [])}
@@ -669,7 +672,7 @@ async function resellerDash() {
   const sum = (list) => list.reduce((a, x) => a + (Number(x.amount_ngn) || 0), 0);
   const v = view();
   v.innerHTML = `${pausedBanner()}
-    ${head('Dashboard', `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
+    ${head(`Good ${greet()}, ${(S.m.name || '').trim().split(/\s+/)[0] || 'there'}`, `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
     <div class="pp-kpis">
       ${kpi('Clients referred', !r.error && r.data.length ? r.data.length : DASH, !r.error && r.data.length ? `${r.data.filter((h) => sameMonth(h.created_at)).length} this month` : 'None yet')}
       ${kpi('Earned this month', has ? ngn(sum(rows.filter((x) => sameMonth(x.created_at)))) : DASH, has ? `${rows.filter((x) => sameMonth(x.created_at)).length} filings` : '')}
@@ -684,7 +687,7 @@ async function resellerDash() {
       </section></div>
       <div class="r w320">
         <section class="pp-box faint"><h2>Your referral link</h2><p class="note">Referral links aren’t switched on yet. Until then, send new clients to Encirco by email and we’ll credit ${esc(S.p.name)}.</p><a class="pp-sbtn line" href="${mailto(`${S.p.name} · referral`)}">${ic('mail', 14)}Refer a client by email</a></section>
-        <section class="pp-box"><div class="hd"><h2>White-label</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet — ask your Encirco contact.</p></section>
+        <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet — ask your Encirco contact.</p></section>
       </div>
     </div>`;
 }
@@ -698,8 +701,8 @@ async function resellerClients() {
     </tbody></table></div>`}</div>`;
 }
 function resellerBranding() {
-  crumb([['White-label']]);
-  view().innerHTML = `${head('White-label', 'Put your firm’s name and logo on what your clients see.')}
+  crumb([['Branding']]);
+  view().innerHTML = `${head('Branding', 'Put your firm’s name and logo on what your clients see.')}
     <section class="pp-box"><div class="hd"><h2>Use my branding</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding" disabled></button></div>
     <p class="note">Not available yet. Email ${DESK} if you’d like it switched on for ${esc(S.p.name)} when it’s ready.</p></section>`;
 }
@@ -719,12 +722,12 @@ async function resellerCommissions() {
   const paidYear = rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at));
   const payouts = new Set(paidYear.map((x) => x.paid_at.slice(0, 10))).size;
   const v = view();
-  v.innerHTML = `${head('Commissions', 'What you’ve earned from clients you referred, and when it was paid.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Download statement</button>`)}
+  v.innerHTML = `${head('Commissions & payouts', 'What you’ve earned from clients you referred, and when it was paid.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Download statement</button>`)}
     <div class="pp-kpis">
-      ${kpi('Approved, not paid', has ? ngn(sum(rows.filter((x) => x.status === 'approved'))) : DASH, has ? 'Goes out with the next payout' : '', 'pp-acc-t')}
-      ${kpi('In review', has ? ngn(sum(rows.filter((x) => x.status === 'pending'))) : DASH, has ? `${rows.filter((x) => x.status === 'pending').length} filings` : '')}
-      ${kpi(`Paid in ${year}`, has ? ngn(sum(paidYear)) : DASH, has ? `${payouts} payout${payouts === 1 ? '' : 's'}` : '', 'pp-ok-t')}
-      ${kpi('Your rate', S.p.commission_pct != null ? `${esc(Number(S.p.commission_pct))}%` : DASH, S.p.commission_pct != null ? 'Of each filing fee' : 'Not set yet')}
+      ${kpi('Available', has ? ngn(sum(rows.filter((x) => x.status === 'approved'))) : DASH, has ? 'Goes out with the next payout' : '', 'pp-acc-t')}
+      ${kpi('Pending', has ? ngn(sum(rows.filter((x) => x.status === 'pending'))) : DASH, has ? 'Releases when filings complete' : '')}
+      ${kpi('Paid this year', has ? ngn(sum(paidYear)) : DASH, has ? `${payouts} payout${payouts === 1 ? '' : 's'}` : '', 'pp-ok-t')}
+      ${kpi('Commission rate', S.p.commission_pct != null ? `${esc(Number(S.p.commission_pct))}%` : DASH, S.p.commission_pct != null ? 'Of each filing fee' : 'Not set yet')}
     </div>
     <section class="pp-box"><div class="hd"><h2>Commission by month</h2><span class="pp-c2" style="font-size:13px">${year}</span></div>
       ${has && max > 0 ? `<div class="pp-bars" role="img" aria-label="Commission by month in ${year}">${months.map((m, i) => `<i class="${m ? '' : 'z'}" style="height:${m ? Math.max(4, Math.round((m / max) * 100)) : 2}%" title="${new Date(year, i, 1).toLocaleString('en-GB', { month: 'short' })}: ${ngn(m)}"></i>`).join('')}</div>
@@ -768,22 +771,22 @@ const QUICK = `curl https://api.encir.co/v1/names/search \\
 let shownKey = null; // the full key is shown once, right after it's made, then forgotten
 
 function envToggle() {
-  return `<div class="pp-env" role="radiogroup" aria-label="Environment">${[['live', 'Live'], ['test', 'Test']].map(([k, t]) => `<button type="button" role="radio" data-env="${k}" aria-checked="${S.env === k}">${t}</button>`).join('')}</div>`;
+  return `<div class="pp-env" role="radiogroup" aria-label="Environment">${[['test', 'Sandbox'], ['live', 'Live']].map(([k, t]) => `<button type="button" role="radio" data-env="${k}" aria-checked="${S.env === k}">${t}</button>`).join('')}</div>`;
 }
 function bindEnv(again) { $$('[data-env]', view()).forEach((b) => b.addEventListener('click', () => { if (S.env !== b.dataset.env) { S.env = b.dataset.env; shownKey = null; again(); } })); }
 
 function keysCard(rows, error) {
   const list = rows.filter((k) => !k.revoked_at && k.env === S.env);
   return `<section class="pp-box pp-keys" style="padding:4px 16px">
-    <div class="hd"><h2>API keys · ${S.env === 'live' ? 'Live' : 'Test'}</h2><button class="pp-sbtn line" type="button" data-newkey>${ic('plus', 14)}Create key</button></div>
+    <div class="hd"><h2>API keys · ${S.env === 'live' ? 'Live' : 'Sandbox'}</h2><button class="pp-sbtn line" type="button" data-newkey>${ic('plus', 14)}Create key</button></div>
     ${shownKey ? `<div class="pp-newkey" role="status"><b style="font-size:13px;font-weight:500">Copy your new key now — you won’t see it again.</b><code>${esc(shownKey)}</code><div class="pp-row"><button class="pp-sbtn acc" type="button" data-copy-new>${ic('copy', 14)}Copy key</button><button class="pp-sbtn ghost" type="button" data-hide-new>I’ve saved it</button></div></div>` : ''}
     <form class="pp-form-inline pp-fields" data-key-form hidden novalidate>
       <label><span>Key name</span><input class="pp-in" name="name" maxlength="60" placeholder="e.g. Production server"></label>
       <label><span>Access</span><select class="pp-in" name="scope"><option value="full">Full access</option><option value="read">Read only</option></select></label>
       <p class="pp-msg"></p>
-      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Create ${S.env} key</button><button class="pp-sbtn ghost" type="button" data-key-cancel>Cancel</button></div>
+      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Create ${envName()} key</button><button class="pp-sbtn ghost" type="button" data-key-cancel>Cancel</button></div>
     </form>
-    ${error ? failed(error) : !list.length ? `<div style="border-top:1px solid var(--pp-border-s)">${empty('lock', `No ${S.env} keys yet`, `Create a key to call the Encirco API${S.env === 'test' ? ' without touching real filings' : ''}.`)}</div>` : list.map((k) => `<div class="pp-key" data-key="${esc(k.id)}">
+    ${error ? failed(error) : !list.length ? `<div style="border-top:1px solid var(--pp-border-s)">${empty('lock', `No ${envName()} keys yet`, `Create a key to call the Encirco API${S.env === 'test' ? ' without touching real filings' : ''}.`)}</div>` : list.map((k) => `<div class="pp-key" data-key="${esc(k.id)}">
       <div class="t"><b>${esc(k.name)}</b><span>${(k.scopes || []).includes('read') && !(k.scopes || []).includes('full') ? 'Read only' : 'Full access'} · Created ${esc(day(k.created_at))} · ${k.last_used_at ? `Last used ${esc(ago(k.last_used_at))}` : 'Never used'}</span></div>
       <span class="pp-kchip" title="Only the start of the key is kept"><span>${esc(k.prefix)}…</span></span>
       <button class="pp-sbtn ghost" type="button" data-roll style="color:var(--pp-acc-t);font-weight:500">Roll</button>
@@ -857,11 +860,11 @@ async function devOverview() {
   const ok = recent.filter((x) => x.status_code >= 200 && x.status_code < 300).length;
   const active = k.data.filter((x) => !x.revoked_at && x.env === S.env);
   view().innerHTML = `${pausedBanner()}
-    ${head('Overview', 'Build on Encirco with the REST API and the MCP server.', envToggle())}
+    ${head('Build on Encirco', 'Check names and file with Encirco from your own app with the REST API, or let AI agents do it over MCP.', envToggle())}
     <div class="pp-kpis">
       ${kpi('API requests · 30 days', DASH, 'Not reported yet')}
       ${kpi('Error rate', DASH, 'Not reported yet')}
-      ${kpi(`Active ${S.env} keys`, k.error ? DASH : active.length, k.error ? '' : active.length ? `Newest ${esc(day(active[0].created_at))}` : 'Create one below')}
+      ${kpi(`Active ${envName()} keys`, k.error ? DASH : active.length, k.error ? '' : active.length ? `Newest ${esc(day(active[0].created_at))}` : 'Create one below')}
       ${kpi('Webhook success · 30 days', recent.length ? `${Math.round((ok / recent.length) * 100)}%` : DASH, recent.length ? `${recent.length} deliveries` : 'No deliveries yet', recent.length && ok < recent.length ? 'pp-warn-t' : 'pp-ok-t')}
     </div>
     <div class="pp-cols">

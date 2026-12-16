@@ -1,5 +1,5 @@
 -- Encirco · partner logins and team roles.
--- NOT APPLIED. Apply only after the owner approves.
+-- Applied to the live database on 2026-12-16 with the owner's approval.
 --
 -- What it does:
 --  1. Partner people: adds email to enc_partner_members, lets partner members see their teammates.

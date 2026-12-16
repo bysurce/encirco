@@ -37,12 +37,17 @@ function show(name, { push = true, focus = true } = {}) {
   const canBack = stack.length > 1 && !['about', 'done'].includes(name);
   $('[data-back]').hidden = !canBack;
   const n = mode === 'signup' ? NUM[name] : null;
-  $('[data-logo]').hidden = canBack || (mode === 'signup' && n > 1);
+  $('[data-logo]').hidden = name !== 'plan' && (canBack || (mode === 'signup' && n > 1));
   $('[data-stepno]').hidden = !n;
   if (n) $('[data-stepno]').textContent = `Step ${n} of 6`;
   const prog = $('[data-prog]');
   prog.hidden = !n || n < 2;
   [...prog.children].forEach((b, i) => b.classList.toggle('on', i < (n || 0)));
+  const progD = $('[data-prog-d]');
+  if (progD) {
+    progD.hidden = !n;
+    [...progD.children].forEach((b, i) => b.classList.toggle('on', i < (n || 0)));
+  }
   const pre = name === 'email' || name === 'code';
   $('[data-top-auth]').hidden = !(name === 'email');
   $('[data-top-help]').hidden = name === 'email';
@@ -464,7 +469,7 @@ async function drawPlans() {
   const chosen = form('plan').elements.plan?.value || (want.plan && S.plans.some((p) => p.slug === want.plan) ? want.plan : 'growth');
   $('[data-plans]').innerHTML = S.plans.map((p) => {
     const price = p.price_monthly_ngn == null ? null : yearly ? (p.price_yearly_ngn ?? p.price_monthly_ngn) : p.price_monthly_ngn;
-    const badge = p.slug === 'growth' ? '<span class="ob-badge">Popular</span>' : '';
+    const badge = p.slug === 'growth' ? '<span class="ob-badge"><span class="lg">Most popular</span><span class="sm">Popular</span></span>' : '';
     return `<label class="ob-plan"><input type="radio" name="plan" value="${esc(p.slug)}"${p.slug === chosen ? ' checked' : ''}>
       <span class="ob-plan-h"><b>${esc(p.name)}</b>${badge}<span class="ob-sp"></span><span class="ob-radio" aria-hidden="true"></span></span>
       <span class="ob-plan-p">${price == null ? `<b>${esc(p.price_label || 'Free')}</b>` : `<b>${naira(price)}</b><small>/mo${yearly ? ', billed yearly' : ''}</small>`}</span>

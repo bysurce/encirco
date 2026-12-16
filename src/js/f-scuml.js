@@ -231,11 +231,10 @@ function after(st) {
     ['todo', 'Certificate issued', 'Usually within 10 working days'],
     ['todo', 'Annual AML returns', 'We’ll remind you every quarter'],
   ];
-  const ic = { done: 'checkc', now: 'spinner', todo: 'checkc', bad: 'alert' };
-  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atEFCC ? `<span class="pl b">${di('clock', 14)}With EFCC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atEFCC ? `<span class="pl b">${di('checkc', 14)}With EFCC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   return `${crumbs}${ph('SCUML', C().BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'The EFCC has a question' : atEFCC ? 'Your SCUML application is under review' : 'Your SCUML application is with Encirco'}</h1>
     <p>${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : `Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · Typical review time 5–10 working days</p>
-    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${s === 'now' ? spin(18) : di(ic[s], 18)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${kit.tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${f.status === 'query' ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'The EFCC asked for more information')}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Send to Encirco</button></div></form>` : ''}
     <div class="dk-co">${di('info', 16)}<span class="t"><b>Prepare for a possible visit</b><p>Keep your CAC documents and a list of clients you served this year at your office. Ask Encirco for the full checklist.</p></span></div></div>`;
 }
