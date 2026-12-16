@@ -95,6 +95,46 @@ fieldset.ob-field legend i{font-style:normal;font-weight:400;color:var(--color-t
 .ob-unlocked em{font-style:normal;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--color-tag-green-bg);color:var(--color-tag-green-fg)}
 a.ob-btn{text-decoration:none}
 
+/* ---------- Desktop onboarding (Figma "Flow 01 · Onboarding" S1–S5, L1, L2) ---------- */
+.ob-steps,.ob-prog-d{display:none}
+@media (min-width:761px){
+  .ob-content{width:480px}
+  .ob-step,.ob-form{gap:24px}
+  .ob-head{gap:10px}
+  .ob-head h1{font-size:36px;line-height:1.15;letter-spacing:-0.9px}
+  .ob-head p{font-size:16px;line-height:1.5;letter-spacing:-0.048px;max-width:420px}
+  .ob-otp{gap:10px}
+  .ob-field>span:first-child,fieldset.ob-field legend{font-size:14px;line-height:18px}
+  .ob-input{height:48px;border-radius:10px}
+  .ob-sso{gap:12px}
+  .ob-sso-btn{position:relative;height:48px}
+  .ob-sso-btn svg{position:absolute;left:13px;top:50%;margin-top:-9px}
+  .ob-or{gap:16px}
+  /* Top bar: no logo on the first screen; "Step N of 6" and six bars centred */
+  .ob[data-at="email"] .ob-logo{display:none}
+  .ob-top{position:relative}
+  .ob-steps{display:flex;align-items:center;gap:12px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+  .ob-steps .ob-stepno{font-weight:500;font-size:13px;line-height:18px}
+  .ob-prog-d{display:flex;gap:4px}
+  .ob-prog-d[hidden]{display:none}
+  .ob-prog-d i{width:32px;height:4px;border-radius:2px;background:var(--color-border-default)}
+  .ob-prog-d i.on{background:var(--color-bg-accent)}
+  /* Chips and segmented choices: equal width, 40px, check on the selected one */
+  .ob-chips label{flex:1;min-width:0}
+  .ob-chips span,.ob-seg label>span{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:40px;padding:0 8px;border-radius:10px;font-weight:500;font-size:14px;line-height:20px}
+  .ob-chips input:checked+span,.ob-seg input:checked+span{border-color:var(--color-border-accent-subtle);background:var(--color-bg-accent-subtle);color:var(--color-text-accent)}
+  .ob-chips input:checked+span::before{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m3 7.3 2.6 2.6L11 4.2' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m3 7.3 2.6 2.6L11 4.2' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+  /* S3–S5 continue in the dark button; the first screens and log-in stay blue */
+  :is([data-step="about"],[data-step="business"],[data-step="workspace"]) .ob-cta .ob-btn-accent{background:var(--color-bg-inverse);color:var(--color-text-inverse)}
+  :is([data-step="about"],[data-step="business"],[data-step="workspace"]) .ob-cta .ob-btn-accent:hover{background:var(--color-bg-inverse-hover)}
+  /* S5 logo row */
+  .ob-mark{width:56px;height:56px;border-radius:14px;font-weight:600}
+  .ob-logo-t small{font-size:13px;line-height:18px;color:var(--color-text-tertiary)}
+  .ob-upload{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--color-border-default);border-radius:8px;background:var(--color-bg-surface);font-size:13px;line-height:18px;color:var(--color-text-primary)}
+  .ob-upload:hover{background:var(--color-bg-muted)}
+  .ob-upload:focus-within{border-radius:8px}
+}
+
 /* ---------- Phone layout (Figma "Mobile app" M01–M07) ---------- */
 @media (max-width:760px){
   .lg,.ob-plan-d.lg,.ob-plan-f.lg,.ob-desk{display:none !important}

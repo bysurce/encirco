@@ -43,6 +43,11 @@ function show(name, { push = true, focus = true } = {}) {
   const prog = $('[data-prog]');
   prog.hidden = !n || n < 2;
   [...prog.children].forEach((b, i) => b.classList.toggle('on', i < (n || 0)));
+  const progD = $('[data-prog-d]');
+  if (progD) {
+    progD.hidden = !n;
+    [...progD.children].forEach((b, i) => b.classList.toggle('on', i < (n || 0)));
+  }
   const pre = name === 'email' || name === 'code';
   $('[data-top-auth]').hidden = !(name === 'email');
   $('[data-top-help]').hidden = name === 'email';
