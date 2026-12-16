@@ -1,5 +1,5 @@
 -- Encirco 2027 · Admin console second part (AD12, AD15–AD20) and Partner portal (PP1–PP7).
--- NOT APPLIED. Proposed schema; apply only after the owner approves.
+-- Applied to the live database on 2026-12-16 with the owner's approval (migration name ops_partners).
 -- Staff helpers already exist: enc_is_staff(), enc_is_admin().
 
 -- ---------- Partners (banks, resellers, developers) ----------
