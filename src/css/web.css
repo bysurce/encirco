@@ -261,9 +261,9 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
 .w-inc div:nth-last-child(-n+3){border-bottom:0}
 .w-inc .lab{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--color-text-accent)}
 .w-inc p{margin:0;font-size:16px;line-height:24px;max-width:340px}
-.w-cta{position:relative;min-height:360px;display:flex;background:var(--w-navy) url(/assets/img/mountain.png) center/cover no-repeat;overflow:hidden}
-.w-cta-t{position:relative;width:620px;max-width:100%;padding:56px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;background:linear-gradient(90deg,#071731eb,#07173100)}
-.w-cta-t h2{color:#fff;max-width:480px}
+.w-cta{position:relative;min-height:360px;display:flex;background:var(--color-bg-accent-faint);border-top:1px solid var(--w-accent-line);overflow:hidden}
+.w-cta-t{position:relative;width:620px;max-width:100%;padding:56px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px}
+.w-cta-t h2{color:var(--color-text-primary);max-width:480px}
 .w-cta-t .btns{display:flex;gap:10px}
 
 /* ---------- Blog ---------- */
