@@ -123,11 +123,15 @@
         set(best);
       });
     };
-    addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll);
-    onScroll();
+    // "What you can do" keeps compact rows (Figma): a point opens on click, not on scroll.
+    const compact = root.hasAttribute('data-compact');
+    if (!compact) {
+      addEventListener('scroll', onScroll, { passive: true });
+      addEventListener('resize', onScroll);
+      onScroll();
+    }
     items.forEach((it, i) => it.querySelector('h3 button')?.addEventListener('click', () => {
-      if (desktop.matches) {
+      if (desktop.matches && !compact) {
         const r = it.getBoundingClientRect();
         scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: reduce ? 'auto' : 'smooth' });
       }
