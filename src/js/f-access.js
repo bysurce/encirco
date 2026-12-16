@@ -7,7 +7,7 @@ import { opsKit } from './f-ops.js';
 
 const { O, B, $, C, W, sb, esc, di, friendly, shell, view, head, tbl, td, pill, audit, isAdmin, short, age, ini } = opsKit;
 
-const CSS = `.acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}.acc-form .w2{grid-column:1/-1}
+const CSS = `.acc-plan{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.acc-plan input[type=date]{width:auto}.acc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}.acc-form .w2{grid-column:1/-1}
 .acc-f{display:flex;flex-direction:column;gap:4px;min-width:0}.acc-f>span{font-size:13px;line-height:18px;font-weight:500;color:var(--m)}
 .acc-how{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;line-height:18px;color:var(--k)}.acc-how label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .acc-acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}.acc-msg{flex:1;min-width:200px;margin:0;font-size:12px;line-height:16px;color:var(--rd)}
@@ -84,9 +84,50 @@ export async function partnerPeople(p, members) {
     ${tbl([['Person'], ['Role'], ['Last sign-in', 'hm'], ['Added', 'hm'], ['']], members.map((m) => { const k = `data-id="${m.user_id}" data-pid="${p.id}" data-name="${esc(m.name || 'this person')}"`; return `<tr>${td(`<span class="op-who"><span class="op-av">${ini(m.name)}</span><span class="acc-who">${esc(m.name || 'Member')}<small>${esc(m.email || em[m.user_id]?.email || '')}</small></span></span>`)}${td(role(m))}${td(lastIn(em[m.user_id]), 'hm')}${td(short(m.created_at), 'hm')}${td(ad ? `<span class="acc-row">${accessBtns(m.user_id, m.name || 'this person')}${removeBtn('rmmember', k)}</span>` : '', 'rt')}</tr>`; }), ad ? 'No one from this partner can sign in yet. Add a person to create their login.' : 'No one from this partner has portal access yet.')}`;
 }
 
+// ---------- AD11 · Plans ----------
+// Admins set any customer's plan, with an optional end date. Others can look.
+async function plans() {
+  css();
+  const ad = isAdmin();
+  const [r, pl] = await Promise.all([sb.rpc('enc_admin_plans'), sb.from('enc_plans').select('slug, name, price_monthly_ngn').order('sort')]);
+  if (r.error) throw r.error;
+  const all = r.data || [], list = pl.data || [], pname = (s) => list.find((p) => p.slug === s)?.name || cap(s || 'starter');
+  const now = Date.now(), ended = (u) => u.trial_ends_at && new Date(u.trial_ends_at) <= now;
+  const eff = (u) => (!u.plan || u.plan === 'starter' || ended(u) ? 'starter' : u.plan);
+  const fl = W.accPf || 'all', q = (W.accPq || '').toLowerCase();
+  let rows = all;
+  if (fl !== 'all') rows = rows.filter((u) => eff(u) === fl);
+  if (q) rows = rows.filter((u) => `${u.full_name} ${u.email} ${u.workspace_name}`.toLowerCase().includes(q));
+  const dIn = (t) => (t ? new Date(new Date(t).getTime() + 36e5).toISOString().slice(0, 10) : '');
+  const state = (u) => {
+    if (eff(u) === 'starter') return ended(u) ? pill('', 'clock', `${pname(u.plan)} ended ${short(u.trial_ends_at)}`) : pill('', 'checkc', 'Starter');
+    if (u.trial_ends_at) { const d = Math.max(1, Math.ceil((new Date(u.trial_ends_at) - now) / 864e5)); return pill('a', 'clock', `Ends in ${d} day${d === 1 ? '' : 's'}`); }
+    return pill('g', 'checkc', 'No end date');
+  };
+  const control = (u) => (ad ? `<form class="acc-plan" data-planform="${u.user_id}" data-name="${esc(u.workspace_name || u.full_name || u.email)}"><select class="acc-sel" name="plan" aria-label="Plan for ${esc(u.email)}">${list.map((p) => `<option value="${p.slug}"${(u.plan || 'starter') === p.slug ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><input class="acc-sel" type="date" name="until" value="${dIn(u.trial_ends_at && !ended(u) ? u.trial_ends_at : '')}" min="${new Date(now + 864e5).toISOString().slice(0, 10)}" aria-label="Ends on (optional)" title="Ends on (leave empty for no end date)"><button class="b b-line b-sm" type="submit">Save</button></form>` : esc(pname(eff(u))));
+  const counts = Object.fromEntries(list.map((p) => [p.slug, all.filter((u) => eff(u) === p.slug).length]));
+  shell('plans', [['Plans']], `${head('Plans', `${all.length} customer${all.length === 1 ? '' : 's'} · ${list.filter((p) => p.slug !== 'starter').map((p) => `${counts[p.slug] || 0} on ${p.name}`).join(' · ')}`)}
+    <div class="op-bar">${[['all', 'All'], ...list.map((p) => [p.slug, p.name])].map(([k, t]) => `<button class="op-chip" type="button" data-acc="pf" data-v="${k}" aria-pressed="${fl === k}">${esc(t)}</button>`).join('')}<label class="op-search">${di('search', 14)}<input data-accpq value="${esc(W.accPq || '')}" placeholder="Name, email or workspace…" aria-label="Search customers"></label></div>
+    ${tbl([['Customer'], [ad ? 'Plan and end date' : 'Plan'], ['Now'], ['Joined', 'hm']], rows.slice(0, 300).map((u) => `<tr>${td(`<a class="op-n" href="${B()}customer/${u.user_id}/" data-link><b>${esc(u.workspace_name || u.full_name || u.email)}</b><small>${esc(u.email)}</small></a>`)}${td(control(u))}${td(state(u))}${td(short(u.created_at), 'hm')}</tr>`), q || fl !== 'all' ? 'No customers match.' : 'No customers yet.')}
+    <div class="op-ban grey">${di('info', 16)}<span>${ad ? 'Leave the end date empty to give the plan with no end. With an end date, the customer goes back to Starter after that day. ' : 'Only admins can change plans. '}Changing a plan here doesn’t charge the customer. Every change is written to the audit log, and the database refuses plan changes from anyone who isn’t an admin.</span></div>`);
+}
+
 // ---------- events ----------
-const onA = () => /\/dashboard\/ops\/(team|partners)\b/.test(location.pathname);
+const onA = () => /\/dashboard\/ops\/(team|partners|plans)\b/.test(location.pathname);
 const err = (fm, e) => { const m = $('[data-accmsg]', fm); if (m) { m.textContent = e.message || friendly(e); m.hidden = false; } else C().toast(e.message || friendly(e)); };
+
+document.addEventListener('submit', async (e) => {
+  const fm = e.target; if (!fm.matches?.('form[data-planform]')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const fd = new FormData(fm), btn = $('button[type=submit]', fm), plan = fd.get('plan'), day = fd.get('until');
+  const until = day && plan !== 'starter' ? `${day}T23:59:59+01:00` : null;
+  btn.disabled = true;
+  const { error } = await sb.rpc('enc_admin_set_plan', { p_user: fm.dataset.planform, p_plan: plan, p_until: until });
+  btn.disabled = false;
+  if (error) return C().toast(/function .*does not exist|Could not find the function/i.test(error.message || '') ? 'Plan changes aren’t switched on yet.' : friendly(error));
+  C().toast(`${fm.dataset.name} is on ${$('select option:checked', fm)?.textContent || cap(plan)}${until ? ` until ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}.`);
+  rerender();
+}, true);
 
 document.addEventListener('submit', async (e) => {
   const fm = e.target; if (!fm.matches?.('form[data-accform]')) return;
@@ -107,12 +148,14 @@ document.addEventListener('submit', async (e) => {
 }, true);
 
 document.addEventListener('click', async (e) => {
+  const pq = e.target.closest?.('[data-plansq]'); if (pq) { W.accPq = pq.dataset.plansq; W.accPf = 'all'; }
   if (!onA()) return;
   const b = e.target.closest('[data-acc]'); if (!b) return;
   const a = b.dataset.acc;
   if (a === 'toggle') { const el = document.getElementById(b.dataset.t); if (el) { el.hidden = !el.hidden; if (!el.hidden) $('input', el)?.focus(); } return; }
   if (a === 'copy') { const t = $('[data-accpw]')?.textContent || ''; try { await navigator.clipboard.writeText(t); C().toast('Copied.'); } catch { C().toast('Select the text and copy it.'); } return; }
   if (a === 'pwdone') { W.accPw = null; return rerender(); }
+  if (a === 'pf') { W.accPf = b.dataset.v; return rerender(); }
   const name = b.dataset.name || 'them';
   if (a === 'link' || a === 'newpw') {
     if (a === 'newpw' && W.accNew !== b.dataset.id) { W.accNew = b.dataset.id; b.textContent = 'Click again: replaces their password'; return; }
@@ -164,3 +207,12 @@ document.addEventListener('change', async (e) => {
 
 // Replaces the read-only Team screen in f-ops.js (its route sits later in the list).
 FLOW_ROUTES.unshift([/^\/dashboard\/ops\/team\/?$/, () => view('team', team), 'more']);
+FLOW_ROUTES.unshift([/^\/dashboard\/ops\/plans\/?$/, () => view('plans', plans), 'more']);
+
+// Search on the Plans screen keeps focus while it filters.
+let pqT;
+document.addEventListener('input', (e) => {
+  if (!e.target.matches?.('input[data-accpq]')) return;
+  clearTimeout(pqT); W.accPq = e.target.value;
+  pqT = setTimeout(() => { rerender(); requestAnimationFrame(() => { const i = $('input[data-accpq]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); }, 250);
+});

@@ -95,7 +95,7 @@ function plan() {
   const onTrial = p.trial_ends_at && new Date(p.trial_ends_at) > new Date();
   if (p.plan === 'starter' || (p.trial_ends_at && !onTrial)) return { slug: 'starter', name: 'Starter', trial: false };
   const days = onTrial ? Math.max(1, Math.ceil((new Date(p.trial_ends_at) - Date.now()) / 864e5)) : 0;
-  return { slug: p.plan, name: p.plan === 'firms' ? 'Firms' : 'Growth', trial: Boolean(onTrial), days };
+  return { slug: p.plan, name: { firms: 'Firms', enterprise: 'Enterprise' }[p.plan] || 'Growth', trial: Boolean(onTrial), days };
 }
 async function load() {
   const { data: { session } } = await sb.auth.getSession();
