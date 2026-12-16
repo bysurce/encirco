@@ -11,19 +11,14 @@
   <p>Creates a draft invoice for one of your businesses. Encirco adds the registered name, RC number, registered office and directors from CAC, calculates VAT and WHT, and (if enabled) requests an NRS e-invoice IRN when the invoice is sent.</p>
 
   <h2 id="params">Body parameters</h2>
-  <div class="w-dtable-wrap">
-    <table class="w-dtable">
-      <thead><tr><th style="width:200px">Parameter</th><th style="width:150px">Type</th><th>Description</th></tr></thead>
-      <tbody>
-        <tr><td><code>business_id</code></td><td>string · required</td><td>The business issuing the invoice, e.g. bus_7741029</td></tr>
-        <tr><td><code>customer</code></td><td>object · required</td><td>name, email, and for companies rc_number and tin</td></tr>
-        <tr><td><code>line_items</code></td><td>array · required</td><td>description, quantity, unit_amount (kobo), vat_rate</td></tr>
-        <tr><td><code>due_date</code></td><td>date</td><td>Defaults to the business’s payment terms</td></tr>
-        <tr><td><code>withholding_tax</code></td><td>object</td><td>{ rate: 0.05 } to show WHT and the net balance due</td></tr>
-        <tr><td><code>send</code></td><td>boolean</td><td>true sends by email straight away</td></tr>
-        <tr><td><code>e_invoice</code></td><td>boolean</td><td>Request an IRN and QR from NRS MBS. Default: workspace setting</td></tr>
-      </tbody>
-    </table>
+  <div class="w-params">
+    <div class="w-param"><p class="h"><code>business_id</code><span>string · required</span></p><p>The business issuing the invoice, e.g. bus_7741029</p></div>
+    <div class="w-param"><p class="h"><code>customer</code><span>object · required</span></p><p>name, email, and for companies rc_number and tin</p></div>
+    <div class="w-param"><p class="h"><code>line_items</code><span>array · required</span></p><p>description, quantity, unit_amount (kobo), vat_rate</p></div>
+    <div class="w-param"><p class="h"><code>due_date</code><span>date</span></p><p>Defaults to the business’s payment terms</p></div>
+    <div class="w-param"><p class="h"><code>withholding_tax</code><span>object</span></p><p>{ rate: 0.05 } to show WHT and the net balance due</p></div>
+    <div class="w-param"><p class="h"><code>send</code><span>boolean</span></p><p>true sends by email straight away</p></div>
+    <div class="w-param"><p class="h"><code>e_invoice</code><span>boolean</span></p><p>Request an IRN and QR from NRS MBS. Default: workspace setting</p></div>
   </div>
 
   <h2 id="errors">Errors</h2>
