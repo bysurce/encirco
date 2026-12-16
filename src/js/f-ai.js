@@ -1,7 +1,7 @@
 // AI mode for filings (Figma AI-C1…AI-C11, NR4; the same thread layout serves AI-B, AI-S, AI-T and AI-A).
 // It is a guided assistant: every card comes from the filing's real state (name desk, payment, documents, CAC status).
 // It doesn't invent answers; free-text replies go to the filing agent.
-import { kit, FLOWS, FLOW_ROUTES, fTitle, statusPill } from './flows.js';
+import { kit, FLOWS, FLOW_ROUTES, fTitle, statusPill, wantsAnswer } from './flows.js';
 
 const { di, money, clock, dmy, esc, sb, friendly, title, x1, DOCS, docState, openSheet, closeSheet, loadFiling, saveDraft, timerBox, payMethods, W } = kit;
 const C = () => kit.C;
@@ -393,13 +393,12 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // A question ("How much is...?", "What do I need to register...?") goes to Compass; an instruction starts a task.
-const isQuestion = (q) => /\?\s*$/.test(q) || /^(what|how|why|when|where|which|who|do|does|did|can|could|should|is|are|will|would|explain|tell me)\b/i.test(q.trim());
 // AI mode composer: a sentence that names a filing starts it as a task (AI-C1)
 document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (!f.matches('[data-compose]')) return;
   const q = f.elements.q.value.trim();
-  if (f.elements.mode?.value === 'ask' || !parsePrompt(q).kind || isQuestion(q)) return; // app.js (Compass) answers questions and everything else
+  if (wantsAnswer(f) || !parsePrompt(q).kind) return; // app.js (Compass) answers questions and everything else
   e.preventDefault(); e.stopImmediatePropagation();
   const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
   try { const fl = await startFromPrompt(q); C().go(`${C().BASE}t/${fl.id}/`); } catch (err) { btn.disabled = false; C().toast(friendly(err)); }
