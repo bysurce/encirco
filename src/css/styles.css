@@ -5,17 +5,17 @@
 --color-bg-canvas:#fcfcfc;--color-bg-surface:#ffffff;--color-bg-panel:#f7f7f7;--color-bg-subtle:var(--color-bg-panel);
 --color-bg-muted:#f0f0f0;--color-bg-muted-hover:#eaeaea;--color-bg-selected:#ebebeb;--color-bg-avatar:#ececec;--color-bg-control-off:#e3e3e3;
 --color-bg-inverse:#2c2f36;--color-bg-inverse-hover:#3b3f47;--color-bg-brand:#2c2f36;
---color-bg-accent:#336fe6;--color-bg-accent-hover:#2a60cc;--color-bg-accent-subtle:#eef3fd;--color-bg-accent-faint:#f5f8fe;--color-bg-info-subtle:var(--color-bg-accent-subtle);
+--color-bg-accent:#0061fe;--color-bg-accent-hover:#0052d9;--color-bg-accent-subtle:#ebf2ff;--color-bg-accent-faint:#f5f8ff;--color-bg-info-subtle:var(--color-bg-accent-subtle);
 --color-bg-success-subtle:#ecfdf3;--color-bg-warning-subtle:#fff8e6;--color-bg-danger-subtle:#fef2f2;--color-bg-danger:#ef4444;
 --color-tag-green-bg:#e9f8ee;--color-tag-green-fg:#2f9a5a;--color-tag-purple-bg:#f3eeff;--color-tag-purple-fg:#8467d8;
---color-border-subtle:#f1f1f2;--color-border-default:#ebebed;--color-border-strong:#dedee1;--color-border-accent-subtle:#c3d4f6;
---color-border-focus:#336fe6;--color-border-danger:#f87171;--color-border-success:#22c55e;
+--color-border-subtle:#f1f1f2;--color-border-default:#ebebed;--color-border-strong:#dedee1;--color-border-accent-subtle:#adc9ff;
+--color-border-focus:#0061fe;--color-border-danger:#f87171;--color-border-success:#22c55e;
 --color-text-primary:#2b2d33;--color-text-secondary:#6e727a;--color-text-tertiary:#a2a5ab;--color-text-disabled:#c7c7c7;
---color-text-inverse:#ffffff;--color-text-on-accent:#ffffff;--color-text-accent:#2f66d6;--color-text-brand:#2c2f36;--color-text-avatar:#5c5c5c;
+--color-text-inverse:#ffffff;--color-text-on-accent:#ffffff;--color-text-accent:#0061fe;--color-text-brand:#2c2f36;--color-text-avatar:#5c5c5c;
 --color-text-success:#2f9a5a;--color-text-warning:#b45309;--color-text-danger:#d9545a;--color-text-danger-strong:#dc2626;
 --color-icon-primary:#51555d;--color-icon-secondary:#8a8a8a;--color-icon-warning:#f59e0b;
 --shadow-xs:0 1px 2px #1c1c1c0d;--shadow-sm:0 1px 3px #1c1c1c14,0 1px 2px #1c1c1c0a;--shadow-float:0 12px 32px #1c22300f;--shadow-raised:0 14px 36px #1c22300c;
---focus-ring:0 0 0 3px #336fe61f;
+--focus-ring:0 0 0 3px #3478f626;
 --radius-xs:4px;--radius-sm:8px;--radius-md:10px;--radius-lg:14px;--radius-xl:16px;--radius-pill:999px;
 /* Type: Figma letter spacing is a percentage of the size, written here in px */
 --ls-caption:0;--ls-small:-0.013px;--ls-body:-0.028px;--ls-large:-0.045px;--ls-h3:-0.08px;--ls-h2:-0.144px;--ls-h1:-0.2px;--ls-display-m:-0.36px;--ls-overline:0.22px;

@@ -118,8 +118,8 @@ button.w-chip[aria-pressed="true"]{background:var(--color-bg-inverse);border-col
 .w-foot-cta h2 em{font-style:normal;color:#669eff}
 .w-foot-cta p{font-size:17px;line-height:1.12;color:#ffffffa6;margin:0;max-width:560px}
 .w-foot-cta .btns{display:flex;gap:10px;flex:none}
-.w-foot-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;margin-left:8px;font-size:11px;line-height:16px;font-weight:500;vertical-align:1px;background:#336fe6;color:#fff}
-.w-foot-tag.soft{background:#336fe638;color:#7fb0ff}
+.w-foot-tag{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:5px;margin-left:8px;font-size:11px;line-height:16px;font-weight:500;vertical-align:1px;background:#0061fe;color:#fff}
+.w-foot-tag.soft{background:#0061fe38;color:#7fb0ff}
 .w-foot-tag.line{background:none;border:1px solid #ffffff4d;color:#ffffffb3}
 .w-foot-main{display:flex;gap:96px;padding:48px 0}
 .w-foot-brand{width:300px;flex:none;display:flex;flex-direction:column;gap:16px}
@@ -209,7 +209,7 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
 .w-nl form{position:relative;display:flex;gap:8px;width:440px;max-width:100%;padding:6px;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:10px}
 .w-nl input{flex:1;min-width:0;border:0;background:transparent;padding:0 8px;font:inherit;font-size:14px;color:var(--color-text-primary)}
 .w-nl input:focus{outline:none}
-.w-nl form:focus-within{border-color:var(--w-accent-line);box-shadow:0 0 0 3px #336fe61f}
+.w-nl form:focus-within{border-color:var(--w-accent-line);box-shadow:0 0 0 3px #3478f626}
 .w-nl .form-note{position:relative;margin:8px 0 0;font-size:14px;color:var(--color-text-secondary)}
 .w-nl .form-note.err{color:var(--color-text-danger)}
 .w-nl .globe{position:absolute;width:620px;height:620px;left:50%;top:520px;transform:translateX(-50%);pointer-events:none;opacity:.9}

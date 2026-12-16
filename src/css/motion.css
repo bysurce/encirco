@@ -21,7 +21,7 @@
 /* Encircode photos: blue colour blend + 20% blue overlay, as in Figma */
 .w-split-v .card.tint{isolation:isolate}
 .w-split-v .card.tint::before,.w-split-v .card.tint::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2}
-.w-split-v .card.tint::before{background:#336fe6;mix-blend-mode:color}
+.w-split-v .card.tint::before{background:#0061fe;mix-blend-mode:color}
 .w-split-v .card.tint::after{background:#4d8cff33}
 .w-split-v .card img{position:absolute;inset:0;opacity:0;transform:scale(1.035) translateY(14px);transition:opacity .55s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
 .w-split-v .card img.on,.w-split-v .card img:only-child{opacity:1;transform:none}
@@ -67,7 +67,7 @@
 .w-404 .w-lead{max-width:520px}
 .w-404-search{position:relative;width:min(520px,100%)}
 .w-404-box{display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:12px;color:var(--color-text-tertiary);cursor:text}
-.w-404-box:focus-within{border-color:var(--color-bg-accent);box-shadow:0 0 0 3px #336fe61f}
+.w-404-box:focus-within{border-color:var(--color-bg-accent);box-shadow:0 0 0 3px #3478f626}
 .w-404-box input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--color-text-primary)}
 .w-404-box input::placeholder{color:var(--color-text-tertiary)}
 .w-404-box kbd{font:inherit;font-size:13px;font-weight:500;color:var(--color-text-secondary);background:var(--color-bg-muted);border:1px solid var(--color-border-subtle);border-radius:6px;padding:2px 6px}
@@ -181,7 +181,7 @@
 body.w .w-ann{display:flex;align-items:center;gap:10px;height:40px;padding:0 32px;background:#071731;color:#fff;position:relative;z-index:51}
 body.w .w-ann[hidden]{display:none}
 .w-ann p{flex:1;min-width:0;margin:0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13px;line-height:18px;font-weight:500;letter-spacing:var(--ls-small)}
-.w-ann .tag{flex:none;background:#336fe6;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;line-height:16px;letter-spacing:.22px;text-transform:uppercase}
+.w-ann .tag{flex:none;background:#0061fe;color:#fff;border-radius:6px;padding:2px 7px;font-size:11px;line-height:16px;letter-spacing:.22px;text-transform:uppercase}
 .w-ann a{display:inline-flex;align-items:center;gap:4px;color:#7fb0ff;font-weight:500}
 .w-ann a:hover{color:#a9caff}
 .w-ann a:focus-visible,.w-ann .x:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:3px}
