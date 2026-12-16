@@ -592,7 +592,7 @@ body.app{
 .inv-steps .inv-ck{display:grid;place-items:center;flex:none;width:18px;height:18px;border:1px solid var(--ln);border-radius:9px;background:var(--mu)}
 .inv-steps .inv-ck.on{border:0;background:var(--color-bg-accent);color:var(--color-text-on-accent)}
 .inv-steps .inv-ck.on .dk-i{stroke-width:2.6}
-.inv-steps li.warn>.dk-i{flex:none;color:var(--amb)}
+.inv-steps li.warn{color:var(--k)}.inv-steps li.warn>.dk-i{flex:none;color:var(--amb)}
 .inv-steps li.todo{color:var(--f)}
 .th-tabs a.inv-max{width:34px;margin-left:auto;padding:0;justify-content:center;color:var(--ic)}
 .th-tabs a.inv-max:hover{background:var(--mu);color:var(--k)}
