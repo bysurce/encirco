@@ -1,0 +1,16 @@
+{
+  "name": "encirco-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node gen-icons.mjs && node fetch-assets.mjs && node gen-raster.mjs && node build.mjs",
+    "dev": "node build.mjs && npx serve dist"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "sharp": "0.33.5"
+  }
+}

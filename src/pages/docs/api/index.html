@@ -1,0 +1,87 @@
+<!--@head title="Create an invoice — Encirco API reference" desc="POST /v1/invoices creates a CAMA-compliant draft invoice with VAT, WHT and an optional NRS e-invoice IRN." body="w"-->
+<!--@nav-->
+<div class="w-c">
+<!--@docsnav-->
+<div class="w-docs" data-docpage="api">
+<!--@docsside-->
+<main class="w-dmain" id="main">
+  <p class="crumb">API reference · Invoices</p>
+  <h1>Create an invoice</h1>
+  <p><span class="w-ep"><b>POST</b>/v1/invoices</span></p>
+  <p>Creates a draft invoice for one of your businesses. Encirco adds the registered name, RC number, registered office and directors from CAC, calculates VAT and WHT, and (if enabled) requests an NRS e-invoice IRN when the invoice is sent.</p>
+
+  <h2 id="params">Body parameters</h2>
+  <div class="w-dtable-wrap">
+    <table class="w-dtable">
+      <thead><tr><th style="width:200px">Parameter</th><th style="width:150px">Type</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>business_id</code></td><td>string · required</td><td>The business issuing the invoice, e.g. bus_7741029</td></tr>
+        <tr><td><code>customer</code></td><td>object · required</td><td>name, email, and for companies rc_number and tin</td></tr>
+        <tr><td><code>line_items</code></td><td>array · required</td><td>description, quantity, unit_amount (kobo), vat_rate</td></tr>
+        <tr><td><code>due_date</code></td><td>date</td><td>Defaults to the business’s payment terms</td></tr>
+        <tr><td><code>withholding_tax</code></td><td>object</td><td>{ rate: 0.05 } to show WHT and the net balance due</td></tr>
+        <tr><td><code>send</code></td><td>boolean</td><td>true sends by email straight away</td></tr>
+        <tr><td><code>e_invoice</code></td><td>boolean</td><td>Request an IRN and QR from NRS MBS. Default: workspace setting</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="errors">Errors</h2>
+  <div class="w-dtable-wrap">
+    <table class="w-dtable">
+      <thead><tr><th style="width:240px">Code</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>business_not_verified</code></td><td>The business hasn’t finished KYC</td></tr>
+        <tr><td><code>missing_customer_tin</code></td><td>Company customers need a TIN for WHT</td></tr>
+        <tr><td><code>invoice_number_taken</code></td><td>Numbers are sequential and can’t be reused</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<aside class="w-dcode" aria-label="Example request and response">
+  <div class="w-code">
+    <div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#req">[[i:copy:13]]Copy</button></div>
+<pre id="req"><span class="p">$ curl https://api.encir.co/v1/invoices \</span>
+  -H "Authorization: Bearer enc_live_…" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "business_id": "bus_7741029",
+    "customer": {
+      "name": "Kola Logistics Ltd",
+      "rc_number": "RC 1450021",
+      "tin": "19922804-0001"
+    },
+    "line_items": [{
+      "description": "Celebration cake, 8\"",
+      "quantity": 40,
+      "unit_amount": 850000,
+      "vat_rate": 0.075
+    }],
+    "withholding_tax": { "rate": 0.05 },
+    "send": true
+  }'</pre>
+  </div>
+  <div class="w-code">
+    <div class="w-code-h"><span>Response · 200</span><button class="copy" type="button" data-copy="#res">[[i:copy:13]]Copy</button></div>
+<pre id="res">{
+  "id": "inv_0042",
+  "number": "INV-0042",
+  "status": "sent",
+  "seller": {
+    "name": "Lagos Bakehouse Ltd",
+    "rc_number": "RC 7741029",
+    "directors": ["Chidera Okafor", "Amaka Eze"]
+  },
+  "subtotal": 34000000,
+  "vat": 2550000,
+  "total": 36550000,
+  "wht": 1700000,
+  "balance_due": 34850000,
+  "irn": "INV0042-7741029-20261213",
+  "pay_url": "https://pay.encir.co/inv-0042"
+}</pre>
+  </div>
+</aside>
+</div>
+</div>
+<!--@footer-->

@@ -1,0 +1,91 @@
+<!--@head title="Create your account — Encirco" desc="Create an Encirco account to register your business, file with CAC and keep every document in one place." body="ob-page" noindex-->
+<!--@obshell_start-->
+<div data-ob="signup">
+<!--@obauth-->
+
+<section class="ob-step" data-step="about" aria-labelledby="h-about" hidden>
+  <div class="ob-head"><h1 id="h-about">Tell us about you</h1><p>We use this on your CAC forms, so it should match your ID.</p></div>
+  <form class="ob-form" data-form="about" novalidate>
+    <div class="ob-row ob-row-keep">
+      <label class="ob-field"><span>First name</span><input class="ob-input" name="first" autocomplete="given-name" required maxlength="60"></label>
+      <label class="ob-field"><span>Last name</span><input class="ob-input" name="last" autocomplete="family-name" required maxlength="60"></label>
+    </div>
+    <label class="ob-field"><span>Your role</span>
+      <span class="ob-select"><select class="ob-input" name="role" required>
+        <option>Founder / Director</option><option>Co-founder</option><option>Director</option><option>Company secretary</option><option>Accountant</option><option>Lawyer</option><option>Operations / Admin</option><option>Other</option>
+      </select>[[i:chevron-down:16]]</span></label>
+    <label class="ob-field"><span>Phone number</span>
+      <span class="ob-input ob-phone"><b data-dial>+234</b><input name="phone" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="803 555 0192" required pattern="\+?[0-9 ]{6,18}" maxlength="19"></span>
+      <small>Used for approvals and CAC updates only.</small></label>
+    <fieldset class="ob-field ob-chips ob-desk"><legend>How did you hear about us? <i>(optional)</i></legend>
+      <label><input type="radio" name="heard" value="friend"><span>Friend</span></label><label><input type="radio" name="heard" value="social"><span>Social media</span></label><label><input type="radio" name="heard" value="search"><span>Search</span></label><label><input type="radio" name="heard" value="accountant"><span>Accountant</span></label>
+    </fieldset>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit">Continue</button></div>
+  </form>
+</section>
+
+<section class="ob-step" data-step="business" aria-labelledby="h-business" hidden>
+  <div class="ob-head"><h1 id="h-business"><span class="lg">Tell us about your business</span><span class="sm">Your business</span></h1><p>Registered or still an idea — we’ll tailor your workspace to it.</p></div>
+  <form class="ob-form" data-form="business" novalidate>
+    <label class="ob-field"><span>Business name</span><input class="ob-input" name="name" required minlength="2" maxlength="200" placeholder="Chidera Ventures" autocomplete="organization"></label>
+    <div class="ob-row ob-row-keep">
+      <label class="ob-field"><span>Industry</span>
+        <span class="ob-select"><select class="ob-input" name="industry" required>
+          <option value="" disabled selected>Choose</option><option>Fashion &amp; retail</option><option>Food &amp; drink</option><option>Tech &amp; software</option><option>Professional services</option><option>Logistics &amp; transport</option><option>Agriculture</option><option>Health &amp; beauty</option><option>Education</option><option>Media &amp; creative</option><option>Construction &amp; real estate</option><option>Finance</option><option>Non-profit</option><option>Other</option>
+        </select>[[i:chevron-down:16]]</span></label>
+      <label class="ob-field"><span>State</span>
+        <span class="ob-select"><select class="ob-input" name="state" required data-states></select>[[i:chevron-down:16]]</span></label>
+    </div>
+    <fieldset class="ob-field ob-seg ob-seg-2"><legend><span class="lg">Is it registered with CAC?</span><span class="sm">Registered with CAC?</span></legend>
+      <label><input type="radio" name="registered" value="no" checked><span>Not yet</span></label><label><input type="radio" name="registered" value="yes"><span><span class="lg">Yes, it’s registered</span><span class="sm">Yes</span></span></label>
+    </fieldset>
+    <fieldset class="ob-field ob-seg ob-seg-4"><legend>Team size</legend>
+      <label><input type="radio" name="team" value="1" checked><span>Just me</span></label><label><input type="radio" name="team" value="2-10"><span>2–10</span></label><label><input type="radio" name="team" value="11-50"><span>11–50</span></label><label><input type="radio" name="team" value="50+"><span>50+</span></label>
+    </fieldset>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit">Continue</button></div>
+  </form>
+</section>
+
+<section class="ob-step" data-step="workspace" aria-labelledby="h-workspace" hidden>
+  <div class="ob-head"><h1 id="h-workspace">Set up your workspace</h1><p><span class="lg">This is where your filings, documents, invoices and team live.</span><span class="sm">Where your filings, documents and team live.</span></p></div>
+  <form class="ob-form" data-form="workspace" novalidate>
+    <div class="ob-logo-row">
+      <span class="ob-mark" data-mark>CV</span>
+      <span class="ob-logo-t"><b>Workspace logo</b><small><span class="lg">PNG, JPG or WebP, at least 256px. Shows on invoices.</span><span class="sm">Shows on your invoices</span></small></span>
+      <label class="ob-upload"><input type="file" accept="image/png,image/jpeg,image/webp" data-logo-file><span>Upload</span></label>
+    </div>
+    <label class="ob-field"><span>Workspace name</span><input class="ob-input" name="wname" required minlength="2" maxlength="80"></label>
+    <label class="ob-field"><span>Workspace URL</span>
+      <span class="ob-input ob-url"><b>encir.co/</b><input name="slug" required pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" maxlength="40" autocapitalize="off" spellcheck="false" aria-describedby="slug-note"><i data-slug-ok hidden aria-hidden="true"></i></span>
+      <small id="slug-note" data-slug-note>Lowercase letters, numbers and dashes.</small></label>
+    <div class="ob-row ob-invite">
+      <label class="ob-field"><span><span class="lg">Invite teammates</span><span class="sm">Invite a teammate</span> <i>(optional)</i></span><input class="ob-input" type="email" name="invite" autocomplete="off" placeholder="amaka@chideraventures.ng"></label>
+      <label class="ob-field ob-desk ob-role"><span>Role</span><span class="ob-select"><select class="ob-input" name="irole"><option>Admin</option><option>Member</option><option>Accountant</option><option>Viewer</option></select>[[i:chevron-down:16]]</span></label>
+    </div>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit">Continue to plans</button></div>
+  </form>
+</section>
+
+<section class="ob-step ob-step-wide" data-step="plan" aria-labelledby="h-plan" hidden>
+  <div class="ob-head"><h1 id="h-plan"><span class="lg">Pick a plan for <span data-bizname>your business</span></span><span class="sm">Pick a plan</span></h1><p class="ob-desk">Start free and upgrade when you need more. Government and CAC fees are always passed through at cost.</p></div>
+  <form class="ob-form" data-form="plan" novalidate>
+    <div class="ob-bill" role="radiogroup" aria-label="Billing">
+      <label><input type="radio" name="bill" value="monthly" checked><span>Monthly</span></label><label><input type="radio" name="bill" value="yearly"><span>Yearly · 2 months free</span></label>
+    </div>
+    <div class="ob-plans" role="radiogroup" aria-labelledby="h-plan" data-plans><p class="ob-loading">Loading plans…</p></div>
+    <p class="form-msg" role="status" aria-live="polite"></p>
+    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit" data-plan-btn>Continue</button><p class="ob-fine ob-center" data-plan-fine></p></div>
+  </form>
+</section>
+
+<section class="ob-step" data-step="done" aria-labelledby="h-done" hidden>
+  <div class="ob-head"><h1 id="h-done" tabindex="-1" data-done-h>Your Growth trial has started</h1><p data-done-sub></p></div>
+  <ul class="ob-unlocked" data-done-list></ul>
+  <div class="ob-cta"><a class="ob-btn ob-btn-accent" href="/dashboard/">Go to my dashboard</a></div>
+</section>
+</div>
+<!--@obshell_end-->
+<script type="module" src="/js/onboarding.js"></script>

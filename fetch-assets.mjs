@@ -1,0 +1,62 @@
+// Downloads raster images exported from Figma into src/assets/img if they are missing.
+// Figma export links expire after 7 days. When a link has expired, the copy already
+// published on the live site is used instead, so later builds keep working.
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import './gen-icons-lucide.mjs';
+const DIR = 'src/assets/img';
+const LIVE = 'https://encircov2.vercel.app/assets/img/';
+const A = 'https://www.figma.com/api/mcp/asset/';
+const files = {
+  'photo-team.jpg': A + '6323ad6e-da5e-4e3d-a2f0-a4dad5fea28f',
+  'photo-tailor.jpg': A + 'f9e827e5-7405-4022-acb0-b84af4a17613',
+  'photo-suit.jpg': A + '5972c1d5-dfef-4b04-9a57-7dd8c6b109df',
+  'photo-office.jpg': A + 'e8595b60-2437-40e5-8f41-4ee06b222a08',
+  'vault-app.png': A + '0dd95d3c-61f7-49d2-9598-67a73c853d80.png',
+  'invoice-example.png': A + '256c142b-9ac5-4c62-8dd6-a849f574dffa.png',
+  // December 2026 redesign
+  'hero.png': A + '5fb1fe43-a67f-41fb-85e9-fb35476e23bc.png',
+  'wcd-formation.png': A + '29089bdd-9ddf-4af5-b0ce-f83e5e854360.png',
+  'wcd-bookkeeping.png': A + 'e0499ee0-68b0-4ba8-8d3f-7a514b766b6e.png',
+  'wcd-tax.png': A + 'c1417e96-e74f-449b-8fc7-e173eefbc396.png',
+  'wcd-legal.png': A + '4e7dc245-9d07-4efb-b149-7e01b8e99dfe.png',
+  'wcd-advisor.png': A + '2649621d-5c7c-4c5f-8070-cfc24361ec5a.png',
+  'wcd-compliance.png': A + '39f0f51f-6271-4d1b-b22f-eb2234d2c7f5.png',
+  'encircode.png': A + '360b268e-46e4-44f8-b97f-ec0b9a534a75.png',
+  'docs-intro.png': A + '55e8954f-4935-4676-92a2-5d11ab87ecae.png',
+  'docs-mcp.png': A + 'f1998bd0-d015-4c7f-bfbc-59a9b6d670e8.png',
+  'mountain.png': A + '43a88041-bd4b-40fa-b741-667294b483e9/48c8784382aa0512.png',
+  'dd-register.png': A + '7ada3698-5bcf-4705-8ec1-759f2a3a67af',
+  'avatar-1.jpg': A + 'c4df30d1-7633-42fb-89f1-7556989b6d4b',
+  'avatar-2.jpg': A + 'd8ee58ea-4107-452b-ac9f-0c2850bf54f8',
+  'avatar-3.jpg': A + 'e2e8d158-f215-4834-a95e-d578979d991a',
+  'globe.svg': A + 'b37dfed6-5044-4109-807b-2693765b32e2.svg',
+  'bank-moniepoint.png': A + '5e24e212-8e69-4819-95fe-32b986e5c98b',
+  'bank-gtbank.png': A + '0468735b-4e45-422c-84d8-6c2a7ac4d86e',
+  'bank-sterling.png': A + '33a7558a-3119-4a03-9340-13451064eedf',
+  'bank-uba.png': A + '6fa82774-e5d9-4da2-a0e7-5460c6666c9e',
+  'ec-platform.png': A + 'e216d323-d8e7-4afe-80a6-a4ad69995c51/377378dcb77da4c1.png',
+  'ec-help.png': A + '493c4dba-0321-48c6-a485-9dda1d0872b7/fe2707608a34561e.png',
+  'ec-autopilot.png': A + '97ebc302-0073-460e-8833-830d19284254/f66a7b68cb3969db.png',
+  // Share thumbnail (Figma frame "THumbnail", Favicon page); cropped to 1200x630 by gen-raster.mjs
+  'og-source.png': A + '7303ae79-21f9-4452-af93-f079741bdec9.png',
+  'mark-blue.svg': A + '3e169289-7fe0-41da-b718-5416c440e741/4cb8f5a91d08ba24.svg',
+  'bank-premiumtrust.png': A + '9a89448d-0c09-4148-a93b-3da92e0e6d14',
+};
+
+async function get(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 100) throw new Error('empty response');
+  return buf;
+}
+
+mkdirSync(DIR, { recursive: true });
+await Promise.all(Object.entries(files).map(async ([name, url]) => {
+  const out = `${DIR}/${name}`;
+  if (existsSync(out)) return;
+  for (const src of [url, LIVE + name]) {
+    try { writeFileSync(out, await get(src)); console.log('fetched', name, src === url ? '(figma)' : '(live site)'); return; }
+    catch (e) { console.warn('could not fetch', name, 'from', src.slice(0, 40), e.message); }
+  }
+}));

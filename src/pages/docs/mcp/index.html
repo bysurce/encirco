@@ -1,0 +1,72 @@
+<!--@head title="Connect an AI agent — Encirco MCP server" desc="Connect Claude, Claude Code, Cursor or any MCP client to Encirco to search names, start filings, check status, draft invoices and read your Vault." body="w"-->
+<!--@nav-->
+<div class="w-c">
+<!--@docsnav-->
+<div class="w-docs" data-docpage="mcp">
+<!--@docsside-->
+<main class="w-dmain" id="main">
+  <p class="crumb">MCP server</p>
+  <h1 id="overview">Connect an <span class="w-acc">AI agent</span></h1>
+  <p class="w-lead">The Encirco MCP server lets any Model Context Protocol client search names, start filings, check status, draft invoices and read your Vault. It runs at one URL and signs in with your Encirco account.</p>
+  <div class="w-code" id="connect">
+    <div class="w-code-h"><span>Server URL</span><button class="copy" type="button" data-copy="#mcp-url">[[i:copy:13]]Copy</button></div>
+<pre id="mcp-url"><span class="p">https://mcp.encir.co/mcp</span></pre>
+  </div>
+  <div class="w-dimg"><img src="/assets/img/docs-mcp.png" alt="Claude using the Encirco MCP server to start a filing" width="1216" height="600" loading="lazy"></div>
+
+  <h2 id="claude">Claude</h2>
+  <p>In Claude, open Settings → Connectors → Add custom connector, paste the server URL and sign in to Encirco when prompted. For Claude Desktop config files, use:</p>
+  <div class="w-code">
+    <div class="w-code-h"><span>claude_desktop_config.json</span><button class="copy" type="button" data-copy="#c1">[[i:copy:13]]Copy</button></div>
+<pre id="c1">{
+  "mcpServers": {
+    "encirco": {
+      "type": "http",
+      "url": "https://mcp.encir.co/mcp"
+    }
+  }
+}</pre>
+  </div>
+
+  <h2 id="claude-code">Claude Code</h2>
+  <div class="w-code">
+    <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#c2">[[i:copy:13]]Copy</button></div>
+<pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://mcp.encir.co/mcp</span>
+<span class="c"># then run /mcp and choose “Authenticate”</span></pre>
+  </div>
+
+  <h2 id="cursor">Cursor</h2>
+  <div class="w-code">
+    <div class="w-code-h"><span>.cursor/mcp.json</span><button class="copy" type="button" data-copy="#c3">[[i:copy:13]]Copy</button></div>
+<pre id="c3">{
+  "mcpServers": {
+    "encirco": { "url": "https://mcp.encir.co/mcp" }
+  }
+}</pre>
+  </div>
+  <p class="w-callout">Sign-in uses OAuth, so you never paste a secret into a chat app. For servers and CI, send an API key instead: <code>Authorization: Bearer enc_live_…</code></p>
+
+  <h2 id="tools">Tools</h2>
+  <div class="w-dtable-wrap">
+    <table class="w-dtable">
+      <thead><tr><th style="width:220px">Tool</th><th>What it does</th><th style="width:130px">Needs approval</th></tr></thead>
+      <tbody data-live="tools"><!--@live:tools--></tbody>
+    </table>
+  </div>
+
+  <h2 id="safety">Safety &amp; approvals</h2>
+  <p class="w-callout">Agents can draft and check, but can’t spend money or submit to a government agency on their own. Every payment and submission creates an approval request in the Encirco app for a member with the right role.</p>
+  <p>Scopes limit what a connection can do. The default scope is read + draft. Rate limit: 60 tool calls per minute per workspace.</p>
+</main>
+<nav class="w-toc" aria-label="On this page"><div class="w-toc-in">
+  <p>On this page</p>
+  <a href="#overview">Overview</a>
+  <a href="#claude">Claude</a>
+  <a href="#claude-code">Claude Code</a>
+  <a href="#cursor">Cursor</a>
+  <a href="#tools">Tools</a>
+  <a href="#safety">Safety &amp; approvals</a>
+</div></nav>
+</div>
+</div>
+<!--@footer-->

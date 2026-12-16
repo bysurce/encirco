@@ -1,0 +1,25 @@
+<!--@head title="Reset your password — Encirco" desc="Reset the password on your Encirco account." noindex-->
+<!--@nav-->
+<main id="main">
+<section class="auth auth-single">
+  <div class="wrap">
+    <div class="auth-card">
+      <form class="form-stack js-reset-request" novalidate>
+        <div class="form-stack" style="gap:8px"><h1>Reset your password</h1><p class="c-2">Enter the email on your account and we’ll send you a link to set a new password.</p></div>
+        <label class="field"><span>Email</span><input class="input" type="email" name="email" autocomplete="email" required></label>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary btn-lg" type="submit">Send reset link</button>
+        <p class="auth-alt"><a href="/login/">Back to log in</a></p>
+      </form>
+      <form class="form-stack js-reset-set" novalidate hidden>
+        <div class="form-stack" style="gap:8px"><h1>Set a new password</h1><p class="c-2">Choose a password you don’t use anywhere else.</p></div>
+        <label class="field"><span>New password</span><input class="input" type="password" name="password" autocomplete="new-password" required minlength="8"><small>At least 8 characters.</small></label>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary btn-lg" type="submit">Save password</button>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+<!--@footer-->
+<script type="module" src="/js/auth.js"></script>

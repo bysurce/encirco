@@ -1,0 +1,36 @@
+{
+  "buildCommand": "node gen-icons.mjs && node fetch-assets.mjs && node gen-raster.mjs && node build.mjs",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": true,
+  "headers": [
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(dashboard|login|signup|reset)/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/blog/:slug/",
+      "destination": "/blog/_post/"
+    },
+    {
+      "source": "/dashboard/:path+/",
+      "destination": "/dashboard/"
+    }
+  ]
+}

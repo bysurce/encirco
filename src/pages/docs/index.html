@@ -1,0 +1,55 @@
+<!--@head title="Encirco Docs" desc="Register companies, file with CAC, NRS and EFCC, open business bank accounts and send CAMA-compliant invoices — with the REST API or the MCP server." body="w"-->
+<!--@nav-->
+<div class="w-c">
+<!--@docsnav-->
+<div class="w-docs" data-docpage="intro">
+<!--@docsside-->
+<main class="w-dmain" id="main">
+  <p class="crumb">Get started</p>
+  <h1 id="overview">Build <span class="w-acc">compliance</span> into your product.</h1>
+  <p class="w-lead">Register companies, file with CAC, NRS and EFCC, open business bank accounts and send CAMA-compliant invoices — from your backend with the REST API, or from an AI agent with the MCP server.</p>
+  <div class="w-dcards">
+    <a href="#quickstart"><b>[[i:rocket:15]]Quickstart</b><span>First API call in 5 minutes</span></a>
+    <a href="/docs/mcp/"><b>[[i:bot:15]]MCP server</b><span>Connect Claude, Cursor or any agent</span></a>
+    <a href="/docs/api/"><b>[[i:terminal:15]]API reference</b><span>Every endpoint, with examples</span></a>
+    <a href="/blog/#guides"><b>[[i:book:15]]Guides</b><span>Incorporation, invoices, webhooks</span></a>
+  </div>
+  <div class="w-dimg"><img src="/assets/img/docs-intro.png" alt="An Encirco filing created through the API" width="1216" height="600" loading="lazy"></div>
+
+  <h2 id="build">What you can build</h2>
+  <ul class="w-checks">
+    <li>[[i:check]]Let customers register a company or business name inside your app — banks, accelerators, POS providers.</li>
+    <li>[[i:check]]Open a business bank account with Moniepoint, GTBank, Sterling, UBA or PremiumTrust as part of incorporation.</li>
+    <li>[[i:check]]Keep client businesses compliant from your accounting software.</li>
+    <li>[[i:check]]Give an AI agent approval-gated access to filings.</li>
+  </ul>
+
+  <h2 id="quickstart">Quickstart</h2>
+  <p id="auth">Create a test key in Settings → API keys. Test keys start with <code>enc_test_</code> and never reach CAC. Then check if a name is available:</p>
+  <div class="w-code">
+    <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#qs-code">[[i:copy:13]]Copy</button></div>
+<pre id="qs-code"><span class="p">$ curl https://api.encir.co/v1/names/search \</span>
+    -H "Authorization: Bearer enc_test_7Qk…" \
+    -d name="Lagos Bakehouse Ltd" -d type=company
+
+{ "available": true, "likelihood": 0.94,
+  "similar": ["Lagos Bake House Ventures"] }</pre>
+  </div>
+  <p class="w-callout" id="test-mode">In test mode every filing moves through its statuses automatically in about a minute, so you can try webhooks end to end.</p>
+
+  <h2 id="next">Next steps</h2>
+  <ul class="w-checks">
+    <li>[[i:arrow-right]]<span><a href="/docs/api/">Create an invoice</a> — the full request and response for <code>POST /v1/invoices</code>.</span></li>
+    <li>[[i:arrow-right]]<span><a href="/docs/mcp/">Connect an AI agent</a> — let Claude, Claude Code or Cursor work with your filings.</span></li>
+  </ul>
+</main>
+<nav class="w-toc" aria-label="On this page"><div class="w-toc-in">
+  <p>On this page</p>
+  <a href="#overview">Overview</a>
+  <a href="#build">What you can build</a>
+  <a href="#quickstart">Quickstart</a>
+  <a href="#next">Next steps</a>
+</div></nav>
+</div>
+</div>
+<!--@footer-->

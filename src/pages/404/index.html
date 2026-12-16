@@ -1,0 +1,97 @@
+<!--@head title="Page not found — Encirco" desc="This page doesn’t exist. Find what you were looking for on Encirco." body="w" noindex-->
+<!--@nav-->
+<main id="main" class="w-c">
+
+<section class="w-sec w-404">
+  <div class="w-404-t">
+    <span class="w-pill">ERROR 404</span>
+    <p class="w-404-num" aria-hidden="true">4<img src="/assets/img/mark-blue.svg" alt="" width="150" height="72">4</p>
+    <h1>This page wandered off.</h1>
+    <p class="w-lead">The link may be old, mistyped, or the page has moved. Your filings, documents and company are safe — let’s get you back on track.</p>
+    <form class="w-404-search" role="search" data-404-search>
+      <label class="w-404-box">[[i:search:18]]<input type="search" name="q" placeholder="Search docs, filings and guides…" autocomplete="off" aria-label="Search the site"><kbd>⌘K</kbd></label>
+      <ul class="w-404-res" hidden></ul>
+    </form>
+    <div class="btns">
+      <a class="w-btn w-btn-acc" href="/">Back to home</a>
+      <a class="w-btn w-btn-white" href="/contact/?topic=help">Talk to us</a>
+    </div>
+  </div>
+  <div class="w-404-v">
+    <div class="card">
+      <img src="/assets/img/mountain.png" alt="" width="504" height="520" loading="lazy">
+      <div class="w-404-ai" data-404-hint>
+        <p class="h">[[i:sparkle:16]]Encirco</p>
+        <p class="m">I couldn’t find that page. Here’s where most people head next.</p>
+        <a class="w-link" href="/signup/">Register a company [[i:arrow-right:14]]</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="w-sec w-404-links" aria-labelledby="pop">
+  <h2 id="pop">Popular places to start</h2>
+  <div class="grid">
+    <a class="w-404-card" href="/signup/?path=new"><span class="ic">[[i:building:18]]</span><b>Register a company</b><span>Name check, MEMART, KYC and CAC filing.</span><span class="w-link">Start [[i:arrow-right:14]]</span></a>
+    <a class="w-404-card" href="/pricing/"><span class="ic">[[i:wallet:18]]</span><b>Pricing</b><span>Plans and the full price of every filing.</span><span class="w-link">See pricing [[i:arrow-right:14]]</span></a>
+    <a class="w-404-card" href="/docs/"><span class="ic">[[i:book:18]]</span><b>Docs</b><span>Guides, API and MCP for builders.</span><span class="w-link">Read the docs [[i:arrow-right:14]]</span></a>
+    <a class="w-404-card" href="/contact/?topic=help"><span class="ic">[[i:message:18]]</span><b>Help</b><span>Talk to a real person on our team.</span><span class="w-link">Get help [[i:arrow-right:14]]</span></a>
+  </div>
+</section>
+
+</main>
+<!--@footer-->
+<script>
+(() => {
+  // A small index of the site so a mistyped link can still find its page.
+  const PAGES = [
+    ['Register a company', '/signup/?path=new', 'register registr company ltd limited incorporate incorporation cac start business'],
+    ['Business name', '/signup/?path=new', 'business name bn sole trader partnership'],
+    ['Pricing', '/pricing/', 'pricing price prices plan plans cost fees'],
+    ['Filing prices', '/pricing/#filings', 'filing filings fee government annual returns scuml trademark'],
+    ['Annual returns', '/pricing/#annual-returns', 'annual returns return yearly'],
+    ['SCUML', '/pricing/#scuml', 'scuml efcc'],
+    ['Trademarks', '/pricing/#trademark', 'trademark trademarks brand ip'],
+    ['Docs', '/docs/', 'docs documentation guide developers'],
+    ['API reference', '/docs/api/', 'api reference endpoint developers invoice'],
+    ['MCP server', '/docs/mcp/', 'mcp agent ai claude cursor'],
+    ['Blog', '/blog/', 'blog articles guides news compliance tax'],
+    ['Contact', '/contact/', 'contact help support sales call'],
+    ['Log in', '/login/', 'login log in sign in account dashboard'],
+    ['Security', '/security/', 'security safe data encryption'],
+    ['Privacy policy', '/privacy/', 'privacy ndpa data'],
+    ['Terms of service', '/terms/', 'terms conditions agreement'],
+  ];
+  const score = (q, p) => {
+    q = q.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+    if (!q) return 0;
+    const hay = (p[0] + ' ' + p[2]).toLowerCase();
+    return q.split(/\s+/).reduce((s, w) => s + (hay.includes(w) ? 3 : hay.split(' ').some((h) => h.startsWith(w.slice(0, 4)) && w.length > 3) ? 1 : 0), 0);
+  };
+  const best = (q) => PAGES.map((p) => [score(q, p), p]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).map(([, p]) => p);
+
+  // Suggest a page from the mistyped address.
+  const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
+  const hint = document.querySelector('[data-404-hint]');
+  if (hint && path && !/^404(\.html)?$/.test(path)) {
+    const [match] = best(path.replace(/[\/_-]+/g, ' '));
+    const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const shown = esc(location.host + '/' + path).slice(0, 60);
+    hint.querySelector('.m').innerHTML = match ? `I couldn’t find ${shown}. Did you mean ${esc(match[0])}?` : `I couldn’t find ${shown}. Here’s where most people head next.`;
+    if (match) { const a = hint.querySelector('a'); a.href = match[1]; a.firstChild.textContent = 'Go to ' + match[0] + ' '; }
+  }
+
+  // Search box: live results, Enter opens the first one, ⌘K / Ctrl+K focuses it.
+  const form = document.querySelector('[data-404-search]');
+  if (!form) return;
+  const input = form.querySelector('input'), list = form.querySelector('.w-404-res');
+  const show = () => {
+    const r = best(input.value).slice(0, 5);
+    list.innerHTML = r.map((p) => `<li><a href="${p[1]}">${p[0]}</a></li>`).join('') || (input.value.trim() ? '<li class="none">No matches. Try “pricing” or “register”.</li>' : '');
+    list.hidden = !input.value.trim();
+  };
+  input.addEventListener('input', show);
+  form.addEventListener('submit', (e) => { e.preventDefault(); const [p] = best(input.value); if (p) location.href = p[1]; });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.focus(); } });
+})();
+</script>
