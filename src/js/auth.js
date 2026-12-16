@@ -84,7 +84,7 @@ if (request && setPw) {
   const showSet = () => { request.hidden = true; setPw.hidden = false; setPw.elements.password.focus(); };
   if (configured) {
     sb.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') showSet(); });
-    if (/type=recovery/.test(location.hash)) showSet();
+    if (/type=(recovery|invite)/.test(location.hash)) showSet();
   }
   request.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -106,7 +106,14 @@ if (request && setPw) {
     busy(btn, true, 'Saving…');
     const { error } = await sb.auth.updateUser({ password: setPw.elements.password.value });
     if (error) { busy(btn, false, 'Save password'); return setMsg(msg, friendly(error)); }
-    setMsg(msg, 'Password saved. Taking you to your dashboard…', 'ok');
-    setTimeout(() => location.replace('/dashboard/'), 900);
+    // Partners go to their portal and staff to the admin console; everyone else to their dashboard.
+    let dest = '/dashboard/', where = 'your dashboard';
+    try {
+      const [pm, st] = await Promise.all([sb.from('enc_partner_members').select('partner_id').limit(1), sb.rpc('enc_is_staff')]);
+      if (st.data === true) { dest = '/dashboard/ops/'; where = 'the admin console'; }
+      else if (pm.data?.length) { dest = '/partners/'; where = 'your partner portal'; }
+    } catch {}
+    setMsg(msg, `Password saved. Taking you to ${where}…`, 'ok');
+    setTimeout(() => location.replace(dest), 900);
   });
 }

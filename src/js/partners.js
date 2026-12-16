@@ -195,7 +195,8 @@ const KINDS = {
     nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['usage', 'Usage & billing', 'credit-card'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
 };
-const S = { session: null, user: null, members: [], m: null, p: null, cache: {}, env: 'live', starting: false };
+const S = { session: null, user: null, members: [], m: null, p: null, cache: {}, env: 'live', starting: false, staff: false };
+const roleLabel = (m) => (m?.role === 'staff' ? `Encirco ${m.staffRole || 'staff'}` : m?.role === 'owner' ? 'Owner' : 'Member');
 const actor = () => S.m?.name || S.user?.email || 'Partner';
 
 async function start(session) {
@@ -207,8 +208,23 @@ async function start(session) {
   const { data, error } = await sb.from('enc_partner_members')
     .select('partner_id, name, role, enc_partners(id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours)')
     .eq('user_id', session.user.id);
+  let rows = (data || []).filter((r) => r.enc_partners && KINDS[r.enc_partners.kind]);
+  S.staff = false;
+  if (!error && !rows.length) {
+    // Encirco staff aren't partner members, but admins see everything: open any partner's workspace.
+    // The database decides what they can read and change, not this screen.
+    const { data: isStaff } = await sb.rpc('enc_is_staff');
+    if (isStaff === true) {
+      const [ps, me] = await Promise.all([
+        sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours').order('name'),
+        sb.from('enc_staff').select('name, role').eq('user_id', session.user.id).maybeSingle(),
+      ]);
+      rows = (ps.data || []).filter((p) => KINDS[p.kind]).map((p) => ({ partner_id: p.id, name: me.data?.name || null, role: 'staff', staffRole: me.data?.role, enc_partners: p }));
+      S.staff = true;
+      if (!rows.length) { S.starting = false; return notLinked(null, 'You’re Encirco staff, but there are no partners yet. Add one in the admin console under Partners & API.'); }
+    }
+  }
   S.starting = false;
-  const rows = (data || []).filter((r) => r.enc_partners && KINDS[r.enc_partners.kind]);
   if (error || !rows.length) return notLinked(error);
   S.members = rows.sort((a, b) => a.enc_partners.name.localeCompare(b.enc_partners.name));
   const saved = store.get(WS_KEY);
@@ -216,12 +232,12 @@ async function start(session) {
   useWorkspace(pick, false);
 }
 
-function notLinked(error) {
+function notLinked(error, staffNote) {
   bootEl.hidden = true; authEl.hidden = true; appEl.hidden = false;
   appEl.innerHTML = `<main class="pp-center"><div class="box">
     <div class="pp-brand lg"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="98" height="22"><span class="pp-tag">Partners</span></div>
     <h1>No partner workspace yet</h1>
-    <p>This account isn’t linked to a partner workspace yet. Ask your Encirco contact to add you.</p>
+    <p>${staffNote ? esc(staffNote) : 'This account isn’t linked to a partner workspace yet. Ask your Encirco contact to add you.'}</p>
     <p class="pp-c3" style="font-size:13px">Signed in as ${esc(S.user?.email || '')}${error ? ' · We couldn’t check your access just now.' : ''}</p>
     <div class="row"><a class="pp-btn pp-btn-line" href="${mailto('Partner portal access')}">Email ${DESK}</a><button class="pp-btn pp-btn-acc" type="button" data-signout>Sign out</button></div>
   </div></main>`;
@@ -297,7 +313,7 @@ function shell() {
       <div class="pp-me">
         <button class="pp-av" type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" data-me>${esc(initials(S.m.name || S.user.email))}</button>
         <div class="pp-menu" role="menu" data-me-menu hidden>
-          <div style="padding:7px 8px"><div class="pp-strong" style="font-size:13px;overflow-wrap:anywhere">${esc(S.m.name || S.user.email)}</div><div class="sub" style="overflow-wrap:anywhere">${esc(S.user.email)} · ${S.m.role === 'owner' ? 'Owner' : 'Member'}</div></div>
+          <div style="padding:7px 8px"><div class="pp-strong" style="font-size:13px;overflow-wrap:anywhere">${esc(S.m.name || S.user.email)}</div><div class="sub" style="overflow-wrap:anywhere">${esc(S.user.email)} · ${esc(roleLabel(S.m))}</div></div>
           <hr><a role="menuitem" href="${BASE}settings/">${ic('settings', 14)}Settings</a>
           <button type="button" role="menuitem" data-signout>${ic('arrow-right', 14)}Sign out</button>
         </div>
@@ -348,6 +364,7 @@ const empty = (icon, title, text) => `<div class="pp-empty">${ic(icon, 20)}<b>${
 const failed = (error) => `<div class="pp-empty">${ic('alert', 20)}<b>We couldn’t load this</b><span>${esc(friendly(error))}</span><button class="pp-sbtn line" type="button" data-reload>Try again</button></div>`;
 const loading = () => { view().innerHTML = '<p class="pp-c2 pp-load" role="status" style="font-size:13px;text-align:center;padding:40px 0">Loading…</p>'; };
 function pausedBanner() {
+  if (S.staff) return `<div class="pp-banner">You’re viewing ${esc(S.p.name)}’s workspace as Encirco staff. Changes you make here are recorded as yours.</div>`;
   if (S.p.status === 'paused') return '<div class="pp-banner">This workspace is paused. You can read past records; email hello@encir.co to switch it back on.</div>';
   return '';
 }
@@ -984,12 +1001,16 @@ async function devWebhooks() {
 // ======================================================================
 // Shared · Team and Settings
 // ======================================================================
-function team() {
+async function team() {
   crumb([['Team']]);
-  view().innerHTML = `${head('Team', `People who can sign in to ${esc(S.p.name)}.`, `<a class="pp-sbtn line" href="${mailto(`${S.p.name} · team change`)}">${ic('mail', 14)}Ask to add someone</a>`)}
+  loading();
+  const { data, error } = await sb.from('enc_partner_members').select('user_id, name, email, role, created_at').eq('partner_id', S.p.id).order('created_at');
+  const rows = error ? [] : data || [];
+  const you = (r) => r.user_id === S.user.id;
+  view().innerHTML = `${pausedBanner()}${head('Team', `People who can sign in to ${esc(S.p.name)}.`, `<a class="pp-sbtn line" href="${mailto(`${S.p.name} · team change`)}">${ic('mail', 14)}Ask to add someone</a>`)}
     <div class="pp-card"><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>
-      <tr><td>${esc(S.m.name || DASH)} <span class="pp-c3" style="font-weight:400">(you)</span></td><td>${esc(S.user.email)}</td><td>${S.m.role === 'owner' ? 'Owner' : 'Member'}</td></tr>
-    </tbody></table></div><div class="pp-tbl-foot">Only your own access shows here. Encirco adds and removes people — email ${DESK}.</div></div>`;
+      ${rows.length ? rows.map((r) => `<tr><td>${esc(r.name || DASH)}${you(r) ? ' <span class="pp-c3" style="font-weight:400">(you)</span>' : ''}</td><td>${esc(r.email || (you(r) ? S.user.email : DASH))}</td><td>${r.role === 'owner' ? 'Owner' : 'Member'}</td></tr>`).join('') : `<tr><td colspan="3" class="pp-c3">${error ? 'We couldn’t load the team just now.' : S.staff ? 'No one from this partner can sign in yet.' : DASH}</td></tr>`}
+    </tbody></table></div><div class="pp-tbl-foot">Encirco creates logins and changes roles. To add or remove someone, email ${DESK}.</div></div>`;
 }
 function settings() {
   crumb([['Settings']]);
@@ -1000,7 +1021,7 @@ function settings() {
   view().innerHTML = `${head('Settings')}
     <div class="pp-cols"><div class="l">
       <section class="pp-box"><h2>Workspace</h2><dl class="pp-kv">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x || DASH)}</dd></div>`).join('')}</dl><p class="note">To change any of these, email ${DESK}.</p></section>
-      <section class="pp-box"><h2>Your account</h2><dl class="pp-kv"><div><dt>Name</dt><dd>${esc(S.m.name || DASH)}</dd></div><div><dt>Email</dt><dd>${esc(S.user.email)}</dd></div><div><dt>Role</dt><dd>${S.m.role === 'owner' ? 'Owner' : 'Member'}</dd></div></dl>
+      <section class="pp-box"><h2>Your account</h2><dl class="pp-kv"><div><dt>Name</dt><dd>${esc(S.m.name || DASH)}</dd></div><div><dt>Email</dt><dd>${esc(S.user.email)}</dd></div><div><dt>Role</dt><dd>${esc(roleLabel(S.m))}</dd></div></dl>
         <div class="pp-row"><a class="pp-sbtn line" href="/reset/">Change password</a><button class="pp-sbtn ghost" type="button" data-signout>Sign out</button></div></section>
     </div><div class="r w320">
       <section class="pp-box"><h2>Appearance</h2><p class="note">Saved on this device.</p>${themeSeg()}</section>

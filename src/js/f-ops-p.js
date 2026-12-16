@@ -1,9 +1,9 @@
 // Flow 10 · Admin console, partners & platform (Figma AD18 Partner handoffs, AD19 Website & CMS, AD20 Partners & API).
-// Reads real rows only. Partner tables (enc_partners, enc_handoffs, enc_api_keys, …) are proposed in
-// supabase/migrations/20261216120000_ops_partners.sql and not applied yet, so those screens show honest empty states
-// until they are. Website edits go to the real content tables; saves that the database refuses keep the user's input.
+// Reads real rows only (tables from supabase/migrations/20261216120000_ops_partners.sql). People and logins on a
+// partner's page come from f-access.js. Website edits go to the real content tables; saves that the database refuses keep the user's input.
 import { FLOW_ROUTES } from './flows.js';
 import { opsKit } from './f-ops.js';
+import { partnerPeople } from './f-access.js';
 
 const { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, audit, isAdmin, short, age, N, big, ini } = opsKit;
 
@@ -168,8 +168,7 @@ async function partner(id) {
   shell('partners', [['Partners & API', `${B()}partners/`], [x.name]], `${head(esc(x.name), `${KIND[x.kind] || esc(x.kind)}${x.contact_email ? ` · ${esc(x.contact_email)}` : ''} · added ${short(x.created_at)}${x.kind === 'reseller' && x.commission_pct != null ? ` · ${esc(x.commission_pct)}% commission` : ''}${x.kind === 'bank' ? ` · ${N(x.sla_hours || 48)}h turnaround` : ''}`, `${st}${ad ? `<button class="b b-line b-sm" type="button" data-opp="pstatus" data-id="${x.id}" data-v="${x.status === 'paused' ? 'active' : 'paused'}">${x.status === 'paused' ? 'Reactivate' : 'Pause access'}</button>` : ''}`)}
     <p class="opp-msg" data-oppmsg-page hidden></p>
     <div class="op-kpis">${kpi('Handoffs', N(h.rows.length), h.rows.length ? `${h.rows.filter((y) => !hDone(y)).length} open · ${h.rows.filter(hLate).length} late` : 'None yet', h.rows.some(hLate) ? 'r' : '')}${kpi('Commission due', c.rows.length ? money(dueC) : '—', c.rows.length ? `${pl(c.rows.length, 'line')}` : 'None yet')}${kpi('API keys', ks.length ? N(live.length) : '—', ks.length ? `${live.filter((y) => y.env === 'live').length} live · ${live.filter((y) => y.env === 'test').length} test` : 'None yet')}${kpi('Webhooks', w.rows.length ? N(w.rows.filter((y) => y.active).length) : '—', dl.rows[0] ? `Last delivery ${age(dl.rows[0].at)} ago` : 'No deliveries yet')}</div>
-    <h2 class="op-h2">People</h2>
-    ${tbl([['Name'], ['Role'], ['Added', 'hm']], m.rows.map((y) => `<tr>${td(`<span class="op-who"><span class="op-av">${ini(y.name)}</span>${esc(y.name || 'Member')}</span>`)}${td(y.role === 'owner' ? 'Owner' : 'Member')}${td(short(y.created_at), 'hm')}</tr>`), 'No one from this partner has portal access yet.')}
+    ${await partnerPeople(x, m.rows)}
     <div class="opp-ch"><h2 class="op-h2" style="flex:1">API keys</h2>${ad ? '<button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Generate key</button>' : ''}</div>
     ${nk ? `<div class="op-ban">${di('lock', 16)}<span style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0"><b>Copy “${esc(nk.name)}” now — it won’t be shown again.</b><span class="opp-key"><code data-oppkey>${esc(nk.key)}</code><button class="b b-line b-sm" type="button" data-opp="copy">${di('copy', 14)}Copy</button></span><span>Only its prefix and a fingerprint are stored. <button class="b b-ghost b-sm" type="button" data-opp="keydone">I’ve copied it</button></span></span></div>` : ''}
     ${ad ? `<div class="op-card" id="opp-newkey" hidden><form class="opp-form" data-oppform="key" data-id="${x.id}"><label class="opp-f"><span>Key name</span><div class="op-in"><input name="name" required maxlength="80" placeholder="e.g. Production server"></div></label><label class="opp-f"><span>Environment</span><div class="op-in"><select name="env"><option value="test">Test (sandbox)</option><option value="live">Live</option></select></div></label><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Cancel</button><button class="b b-blue b-sm" type="submit">Generate key</button></div></form></div>` : ''}
