@@ -1,6 +1,6 @@
 // Supabase client for the auth pages and dashboard.
 import cfg from './config.js';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
+import { createClient } from './fake-sb.js'; // PREVIEW HARNESS ONLY
 
 export const configured = Boolean(cfg.url && cfg.key);
 export const sb = configured ? createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
