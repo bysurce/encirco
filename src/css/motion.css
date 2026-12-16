@@ -17,6 +17,7 @@
 /* The blur makes the nav a containing block for fixed children, which squeezed the phone menu into the 72px bar */
 .w-nav[data-menu]{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--color-bg-canvas)}
 .w-nav[data-scrolled]{background:rgba(252,252,252,.86);box-shadow:0 1px 0 var(--color-border-subtle),0 10px 30px #0000000d}
+.w-pin{display:flex;flex-direction:column;gap:16px}
 .w-split-v .card{position:relative}
 /* Encircode photos: blue colour blend + 20% blue overlay, as in Figma */
 .w-split-v .card.tint{isolation:isolate}
@@ -38,6 +39,12 @@
   [data-scrolly] .w-split-v .cap{width:min(100%,calc((100vh - 72px - 130px) * 624 / 560));align-self:center}
   [data-scrolly] .w-pt{min-height:max(320px,58vh);justify-content:center}
   [data-scrolly] .w-pt:not(.on) p,[data-scrolly] .w-pt:not(.on) .lab{opacity:.7}
+  /* What you can do keeps the Figma list (184:72): full-height grey panel, picture pinned near its top, compact rows */
+  [data-scrolly][data-list] .w-split-v{position:relative;top:auto;align-self:stretch;height:auto;min-height:0;justify-content:flex-start;padding:64px 48px 48px}
+  [data-list] .w-pin{position:sticky;top:136px}
+  [data-scrolly][data-list] .w-split-v .card,[data-scrolly][data-list] .w-split-v .cap{width:100%;align-self:auto}
+  [data-scrolly][data-list] .w-pt{min-height:0;justify-content:flex-start}
+  [data-scrolly][data-list] .w-pt:not(.on) p,[data-scrolly][data-list] .w-pt:not(.on) .lab{opacity:1}
 }
 /* Entrance and scroll reveals (only when JS runs and motion is allowed) */
 .anim .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease var(--d,0ms),transform .8s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}
