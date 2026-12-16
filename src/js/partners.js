@@ -1,0 +1,1018 @@
+// Encirco Partners (Figma Flow 11, PP1–PP7): banks open account requests, resellers track
+// commission, developers manage API keys and webhooks. Every number and row comes from Supabase;
+// when there is nothing yet the page says so instead of showing sample data.
+import { sb, configured, friendly, esc, themeSeg } from './sb.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const BASE = '/partners/';
+const WS_KEY = 'enc-pp-ws';
+const KIND_KEY = 'enc-pp-kind';
+const DESK = 'hello@encir.co';
+const OTP_LEN = 6;
+const ic = (n, s = 15) => `<i class="i i-${s}" style="--i:url(/assets/icons/${n}.svg)" aria-hidden="true"></i>`;
+const say = (el, text, kind = 'err') => { if (!el) return; el.className = `pp-msg ${kind}`; el.textContent = text; };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } } };
+const mailto = (subject) => `mailto:${DESK}?subject=${encodeURIComponent(subject)}`;
+const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
+
+// ---------- formatting ----------
+const DASH = '—';
+const ngn = (n) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : DASH);
+const dayTime = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : DASH);
+const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : DASH);
+function ago(iso) {
+  if (!iso) return DASH;
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  return day(iso);
+}
+const hours = (ms) => { const h = ms / 3600e3; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`; };
+const initials = (s) => String(s || '?').trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+const sameMonth = (iso, d = new Date()) => { const x = new Date(iso); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); };
+const sameYear = (iso, d = new Date()) => new Date(iso).getFullYear() === d.getFullYear();
+const mask = (v) => { const s = String(v ?? '').replace(/\s/g, ''); return s ? `•••••••${esc(s.slice(-3))}` : DASH; };
+
+function csv(name, head, rows) {
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const text = [head, ...rows].map((r) => r.map(cell).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.getAttribute('aria-label'); btn.setAttribute('aria-label', 'Copied'); btn.title = 'Copied'; setTimeout(() => { btn.setAttribute('aria-label', t || 'Copy'); btn.title = t || 'Copy'; }, 1500); } return true; } catch { return false; }
+}
+
+// ======================================================================
+// PP1 · Sign in
+// ======================================================================
+const authEl = $('[data-auth]');
+const appEl = $('[data-app]');
+const bootEl = $('[data-boot]');
+let email = '';
+const PLACEHOLDER = { bank: 'you@yourbank.com', reseller: 'you@yourfirm.com', developer: 'you@company.com' };
+let pickedKind = ['bank', 'reseller', 'developer'].includes(store.get(KIND_KEY)) ? store.get(KIND_KEY) : 'bank';
+
+function pickKind(k) {
+  pickedKind = k;
+  store.set(KIND_KEY, k);
+  for (const b of $$('.pp-type [data-kind]')) b.setAttribute('aria-checked', String(b.dataset.kind === k));
+  const input = $('[data-form="password"] [name=email]');
+  if (input) input.placeholder = PLACEHOLDER[k];
+}
+$$('.pp-type [data-kind]').forEach((b) => b.addEventListener('click', () => pickKind(b.dataset.kind)));
+$('.pp-type')?.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  const ks = ['bank', 'reseller', 'developer'];
+  const k = ks[(ks.indexOf(pickedKind) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+  pickKind(k); $(`.pp-type [data-kind="${k}"]`).focus();
+});
+pickKind(pickedKind);
+
+const step = (name) => { for (const s of $$('[data-step]', authEl)) s.hidden = s.dataset.step !== name; };
+const authErr = (error) => {
+  const m = (error?.message || '').toLowerCase();
+  if (m.includes('signups not allowed') || m.includes('user not found')) return 'There’s no partner account for that email. Partner access is by invitation — ask your Encirco contact.';
+  if (m.includes('token') && (m.includes('expired') || m.includes('invalid'))) return 'That code is wrong or has expired. Check it, or send a new one.';
+  return friendly(error);
+};
+const offline = (el) => { if (configured) return false; say(el, 'Partner sign-in isn’t switched on here yet. Email hello@encir.co and we’ll help.'); return true; };
+function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
+
+function showAuth() {
+  appEl.hidden = true; appEl.innerHTML = '';
+  bootEl.hidden = true;
+  authEl.hidden = false;
+  step('password');
+  document.title = 'Partners — Encirco';
+}
+
+const pwForm = $('[data-form="password"]');
+pwForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('.pp-msg', pwForm);
+  if (offline(m)) return;
+  const { email: em, password } = pwForm.elements;
+  if (!em.value.trim() || !em.checkValidity()) { em.focus(); return say(m, 'Enter a valid work email.'); }
+  if (!password.value) { password.focus(); return say(m, 'Enter your password, or get a sign-in code by email.'); }
+  const btn = $('button[type=submit]', pwForm);
+  busy(btn, true, 'Signing in…');
+  const { data, error } = await sb.auth.signInWithPassword({ email: em.value.trim().toLowerCase(), password: password.value });
+  busy(btn, false, 'Sign in');
+  if (error) return say(m, authErr(error));
+  password.value = '';
+  say(m, '', 'info');
+  start(data.session);
+});
+
+async function sendCode() {
+  return sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + BASE } });
+}
+let timer;
+function countdown(sec = 60) {
+  const btn = $('[data-resend]');
+  clearInterval(timer);
+  btn.disabled = true;
+  const tick = () => {
+    if (sec <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Send a new code'; return; }
+    btn.textContent = `Resend in 0:${String(sec).padStart(2, '0')}`;
+    sec -= 1;
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+$('[data-send-code]').addEventListener('click', async (e) => {
+  const m = $('.pp-msg', pwForm);
+  if (offline(m)) return;
+  const em = pwForm.elements.email;
+  if (!em.value.trim() || !em.checkValidity()) { em.focus(); return say(m, 'Enter your work email first, then we’ll send a code.'); }
+  email = em.value.trim().toLowerCase();
+  const btn = e.currentTarget;
+  busy(btn, true, 'Sending code…');
+  const { error } = await sendCode();
+  busy(btn, false, 'Email me a sign-in code instead');
+  if (error) return say(m, authErr(error));
+  say(m, '', 'info');
+  $('[data-sent-to]').textContent = email;
+  const cf = $('[data-form="code"]');
+  cf.elements.code.value = '';
+  say($('.pp-msg', cf), '', 'info');
+  step('code');
+  countdown();
+  cf.elements.code.focus();
+});
+$('[data-back-pw]').addEventListener('click', () => { clearInterval(timer); step('password'); pwForm.elements.password.focus(); });
+$('[data-resend]').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const m = $('.pp-msg', $('[data-form="code"]'));
+  btn.disabled = true;
+  const { error } = await sendCode();
+  if (error) { btn.disabled = false; return say(m, authErr(error)); }
+  say(m, `New code sent to ${email}.`, 'ok');
+  countdown();
+});
+const codeForm = $('[data-form="code"]');
+codeForm.elements.code.addEventListener('input', (e) => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, OTP_LEN);
+  if (e.target.value.length === OTP_LEN) codeForm.requestSubmit();
+});
+codeForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = $('.pp-msg', codeForm);
+  const token = codeForm.elements.code.value.trim();
+  if (token.length !== OTP_LEN) return say(m, `Enter the ${OTP_LEN}-digit code from the email.`);
+  const btn = $('button[type=submit]', codeForm);
+  if (btn.disabled) return;
+  busy(btn, true, 'Checking…');
+  const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  busy(btn, false, 'Verify');
+  if (error) return say(m, authErr(error));
+  clearInterval(timer);
+  start(data.session);
+});
+
+// ======================================================================
+// Workspace (membership) and routing
+// ======================================================================
+const KINDS = {
+  bank: {
+    label: 'Bank', home: 'requests',
+    nav: [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], ['reports', 'Reports', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+  },
+  reseller: {
+    label: 'Reseller', home: 'dashboard',
+    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'File for a client', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'White-label', 'sparkle'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+  },
+  developer: {
+    label: 'Developer', home: 'overview',
+    nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['usage', 'Usage & billing', 'credit-card'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+  },
+};
+const S = { session: null, user: null, members: [], m: null, p: null, cache: {}, env: 'live', starting: false };
+const actor = () => S.m?.name || S.user?.email || 'Partner';
+
+async function start(session) {
+  if (!session || S.starting) return;
+  if (S.session?.user?.id === session.user.id && S.p) { route(); return; }
+  S.starting = true;
+  S.session = session; S.user = session.user; S.cache = {};
+  authEl.hidden = true; bootEl.hidden = false; bootEl.textContent = 'Loading your workspace…';
+  const { data, error } = await sb.from('enc_partner_members')
+    .select('partner_id, name, role, enc_partners(id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours)')
+    .eq('user_id', session.user.id);
+  S.starting = false;
+  const rows = (data || []).filter((r) => r.enc_partners && KINDS[r.enc_partners.kind]);
+  if (error || !rows.length) return notLinked(error);
+  S.members = rows.sort((a, b) => a.enc_partners.name.localeCompare(b.enc_partners.name));
+  const saved = store.get(WS_KEY);
+  const pick = rows.find((r) => r.partner_id === saved) || rows.find((r) => r.enc_partners.kind === pickedKind) || rows[0];
+  useWorkspace(pick, false);
+}
+
+function notLinked(error) {
+  bootEl.hidden = true; authEl.hidden = true; appEl.hidden = false;
+  appEl.innerHTML = `<main class="pp-center"><div class="box">
+    <div class="pp-brand lg"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="98" height="22"><span class="pp-tag">Partners</span></div>
+    <h1>No partner workspace yet</h1>
+    <p>This account isn’t linked to a partner workspace yet. Ask your Encirco contact to add you.</p>
+    <p class="pp-c3" style="font-size:13px">Signed in as ${esc(S.user?.email || '')}${error ? ' · We couldn’t check your access just now.' : ''}</p>
+    <div class="row"><a class="pp-btn pp-btn-line" href="${mailto('Partner portal access')}">Email ${DESK}</a><button class="pp-btn pp-btn-acc" type="button" data-signout>Sign out</button></div>
+  </div></main>`;
+}
+
+function useWorkspace(member, nav = true) {
+  S.m = member; S.p = member.enc_partners; S.cache = {};
+  store.set(WS_KEY, member.partner_id);
+  bootEl.hidden = true; appEl.hidden = false;
+  shell();
+  if (nav) go(BASE + KINDS[S.p.kind].home + '/'); else route();
+}
+
+function parse() {
+  const rest = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : '';
+  return rest.split('/').filter(Boolean).map(decodeURIComponent);
+}
+function go(path, replace = false) {
+  if (location.pathname !== path) history[replace ? 'replaceState' : 'pushState']({}, '', path);
+  route();
+}
+addEventListener('popstate', () => { if (S.p) route(); });
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="/partners/"]');
+  if (!a || !S.p || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
+  e.preventDefault();
+  closeMenus();
+  appEl.removeAttribute('data-nav-open');
+  go(a.getAttribute('href'));
+});
+document.addEventListener('click', (e) => { if (S.p && e.target.closest('[data-reload]')) { S.cache = {}; route(); } });
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-signout]')) {
+    e.preventDefault();
+    await sb?.auth.signOut();
+    S.session = S.user = S.p = S.m = null; S.members = []; S.cache = {};
+    history.replaceState({}, '', BASE);
+    showAuth();
+  }
+});
+
+// ---------- shell ----------
+function orgLogo(p) {
+  const u = safeUrl(p.logo_url);
+  return `<span class="pp-org-logo">${u ? `<img src="${esc(u)}" alt="">` : esc(initials(p.name))}</span>`;
+}
+function shell() {
+  const multi = S.members.length > 1;
+  appEl.innerHTML = `
+  <aside class="pp-side" aria-label="Partner navigation">
+    <div class="pp-brand sm"><a href="/" aria-label="Encirco home"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="76" height="17"></a><span class="pp-tag">Partners</span></div>
+    <div class="pp-org">
+      <button class="pp-org-btn" type="button" data-org ${multi ? 'aria-haspopup="menu" aria-expanded="false"' : 'disabled'}>
+        ${orgLogo(S.p)}<span class="pp-org-t"><b>${esc(S.p.name)}</b><span>${KINDS[S.p.kind].label} partner</span></span>${multi ? ic('chevron-down', 14) : ''}
+      </button>
+      <div class="pp-menu" role="menu" data-org-menu hidden>
+        ${S.members.map((r) => `<button type="button" role="menuitem" data-ws="${esc(r.partner_id)}">${orgLogo(r.enc_partners)}<span class="pp-org-t"><b>${esc(r.enc_partners.name)}</b><span>${KINDS[r.enc_partners.kind].label}</span></span>${r.partner_id === S.p.id ? ic('check', 14) : ''}</button>`).join('')}
+      </div>
+    </div>
+    <nav class="pp-nav" data-nav></nav>
+    <div class="pp-spacer"></div>
+    <div class="pp-help">
+      <b>Need Encirco?</b>
+      <p>Questions about a request, a payout or the API go to the Encirco team.</p>
+      <a href="${mailto(`${S.p.name} · partner question`)}">Message partner desk →</a>
+    </div>
+  </aside>
+  <div class="pp-scrim" data-scrim></div>
+  <div class="pp-main">
+    <header class="pp-top">
+      <button class="pp-burger" type="button" aria-label="Open menu" data-burger><span></span></button>
+      <div class="pp-crumb" data-crumb></div>
+      <div class="pp-me">
+        <button class="pp-av" type="button" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" data-me>${esc(initials(S.m.name || S.user.email))}</button>
+        <div class="pp-menu" role="menu" data-me-menu hidden>
+          <div style="padding:7px 8px"><div class="pp-strong" style="font-size:13px;overflow-wrap:anywhere">${esc(S.m.name || S.user.email)}</div><div class="sub" style="overflow-wrap:anywhere">${esc(S.user.email)} · ${S.m.role === 'owner' ? 'Owner' : 'Member'}</div></div>
+          <hr><a role="menuitem" href="${BASE}settings/">${ic('settings', 14)}Settings</a>
+          <button type="button" role="menuitem" data-signout>${ic('arrow-right', 14)}Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="pp-content" id="pp-view" data-view tabindex="-1"></main>
+  </div>`;
+  navHtml();
+  $('[data-burger]', appEl).addEventListener('click', () => appEl.toggleAttribute('data-nav-open'));
+  $('[data-scrim]', appEl).addEventListener('click', () => appEl.removeAttribute('data-nav-open'));
+  $('[data-org]', appEl).addEventListener('click', (e) => { e.stopPropagation(); toggleMenu('[data-org-menu]', e.currentTarget); });
+  $('[data-me]', appEl).addEventListener('click', (e) => { e.stopPropagation(); toggleMenu('[data-me-menu]', e.currentTarget); });
+  $$('[data-ws]', appEl).forEach((b) => b.addEventListener('click', () => { const r = S.members.find((x) => x.partner_id === b.dataset.ws); closeMenus(); if (r && r.partner_id !== S.p.id) useWorkspace(r); }));
+}
+function toggleMenu(sel, btn) {
+  const menu = $(sel, appEl);
+  const open = menu.hidden;
+  closeMenus();
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+}
+function closeMenus() { $$('.pp-menu', appEl).forEach((m) => { m.hidden = true; }); $$('[aria-expanded]', appEl).forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+document.addEventListener('click', (e) => { if (!e.target.closest('.pp-menu')) closeMenus(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); appEl.removeAttribute('data-nav-open'); } });
+
+function navHtml(active) {
+  const el = $('[data-nav]', appEl);
+  if (!el) return;
+  const k = S.p.kind;
+  const newCount = (S.cache.handoffs || []).filter((h) => h.status === 'sent').length;
+  el.innerHTML = KINDS[k].nav.map((n) => {
+    if (!n) return '<div style="height:10px"></div>';
+    const [slug, label, icon] = n;
+    if (slug === 'docs') return `<a href="/docs/" target="_blank" rel="noopener">${ic(icon)}${label}<span class="ext">${ic('external', 13)}</span></a>`;
+    if (slug === 'new') return `<a href="${mailto(`${S.p.name} · new client filing`)}">${ic(icon)}${label}</a>`;
+    const badge = slug === 'requests' && newCount ? `<span class="n">${newCount}</span>` : '';
+    return `<a href="${BASE}${slug}/"${slug === active ? ' aria-current="page"' : ''}>${ic(icon)}${label}${badge}</a>`;
+  }).join('');
+}
+function crumb(parts) {
+  $('[data-crumb]', appEl).innerHTML = parts.map(([t, href]) => (href ? `<a href="${href}">${esc(t)}</a>` : `<span>${esc(t)}</span>`)).join('<span class="sep">/</span>');
+  document.title = `${parts[parts.length - 1][0]} — Encirco Partners`;
+}
+const view = () => $('[data-view]', appEl);
+const head = (title, sub, actions = '') => `<div class="pp-head"><div class="t"><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="a">${actions}</div>` : ''}</div>`;
+const kpi = (l, v, s = '', cls = '') => `<div class="pp-kpi"><span class="l">${esc(l)}</span><span class="v">${v}</span>${s ? `<span class="s ${cls}">${s}</span>` : ''}</div>`;
+const empty = (icon, title, text) => `<div class="pp-empty">${ic(icon, 20)}<b>${esc(title)}</b><span>${text}</span></div>`;
+const failed = (error) => `<div class="pp-empty">${ic('alert', 20)}<b>We couldn’t load this</b><span>${esc(friendly(error))}</span><button class="pp-sbtn line" type="button" data-reload>Try again</button></div>`;
+const loading = () => { view().innerHTML = '<p class="pp-c2" style="font-size:13px">Loading…</p>'; };
+function pausedBanner() {
+  if (S.p.status === 'paused') return '<div class="pp-banner">This workspace is paused. You can read past records; email hello@encir.co to switch it back on.</div>';
+  return '';
+}
+
+async function route() {
+  if (!S.p) return;
+  const k = S.p.kind;
+  const [page, arg] = parse();
+  const allowed = KINDS[k].nav.filter(Boolean).map((n) => n[0]);
+  if (!page || !allowed.includes(page) || page === 'docs' || page === 'new') return go(BASE + KINDS[k].home + '/', true);
+  navHtml(page);
+  window.scrollTo(0, 0);
+  const fn = {
+    requests: arg ? () => bankDetail(arg) : bankList, opened: bankOpened, kyc: bankKyc, reports: () => soon('Reports', 'Monthly reports on requests and accounts opened aren’t ready yet. Use Export CSV on Requests in the meantime.'),
+    dashboard: resellerDash, clients: resellerClients, commissions: resellerCommissions, branding: resellerBranding,
+    overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, usage: () => soon('Usage & billing', 'Request counts and invoices for the API aren’t reported here yet. Email hello@encir.co for a usage statement.'),
+    team, settings,
+  }[page];
+  await fn();
+}
+
+// ---------- data ----------
+async function load(key, q) {
+  if (S.cache[key]) return { data: S.cache[key] };
+  const { data, error } = await q();
+  if (!error) S.cache[key] = data || [];
+  return { data: data || [], error };
+}
+const handoffs = () => load('handoffs', () => sb.from('enc_handoffs').select('id, ref, kind, status, summary, data, due_at, created_at, updated_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(500));
+const commissions = () => load('commissions', () => sb.from('enc_partner_commissions').select('id, description, amount_ngn, status, paid_at, created_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(1000));
+const apiKeys = () => load('keys', () => sb.from('enc_api_keys').select('id, name, prefix, env, scopes, last_used_at, created_at, revoked_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }));
+const hooks = () => load('hooks', () => sb.from('enc_webhooks').select('id, url, events, active, created_at').eq('partner_id', S.p.id).order('created_at'));
+async function deliveries(hookIds) {
+  if (!hookIds.length) return { data: [] };
+  return load('deliveries', () => sb.from('enc_webhook_deliveries').select('id, webhook_id, event, status_code, duration_ms, payload, at').in('webhook_id', hookIds).order('at', { ascending: false }).limit(200));
+}
+
+// ======================================================================
+// Bank · PP2 Requests
+// ======================================================================
+const D = (h) => (h.data && typeof h.data === 'object' ? h.data : {});
+const company = (h) => D(h).company_name || D(h).registered_name || h.summary || h.ref;
+const product = (h) => D(h).account_type || D(h).product || DASH;
+const ACTIVE = ['sent', 'opened', 'in_progress', 'needs_info'];
+const STATUS = { sent: ['New', 'info'], opened: ['Opened', 'info'], in_progress: ['In progress', 'warn'], needs_info: ['Needs info', 'warn'], done: ['Account opened', 'ok'], declined: ['Declined', ''] };
+const pill = (s) => { const [t, c] = STATUS[s] || [s, '']; return `<span class="pp-pill ${c}">${esc(t)}</span>`; };
+const due = (h) => (h.due_at ? new Date(h.due_at) : new Date(new Date(h.created_at).getTime() + (Number(S.p.sla_hours) || 48) * 3600e3));
+function sla(h) {
+  if (!ACTIVE.includes(h.status)) return `<span class="pp-c3">${DASH}</span>`;
+  const left = due(h) - Date.now();
+  if (left < 0) return `<span class="pp-bad-t">Over by ${hours(-left)}</span>`;
+  return `<span class="${left < 6 * 3600e3 ? 'pp-warn-t' : ''}">${hours(left)} left</span>`;
+}
+const FILTERS = [['all', 'All'], ['sent', 'New'], ['progress', 'In progress'], ['needs_info', 'Needs info'], ['done', 'Opened'], ['declined', 'Declined']];
+const inFilter = (h, f) => f === 'all' || (f === 'progress' ? ['opened', 'in_progress'].includes(h.status) : h.status === f);
+let bankFilter = 'all';
+let bankQuery = '';
+
+async function bankList() {
+  crumb([['Requests']]);
+  loading();
+  const { data: rows, error } = await handoffs();
+  navHtml('requests');
+  const target = Number(S.p.sla_hours) || 48;
+  const v = view();
+  const done = rows.filter((h) => h.status === 'done');
+  const times = done.map((h) => new Date(h.updated_at) - new Date(h.created_at)).filter((x) => x > 0);
+  const avg = times.length ? hours(times.reduce((a, b) => a + b, 0) / times.length) : DASH;
+  const over = rows.filter((h) => ACTIVE.includes(h.status) && due(h) < Date.now()).length;
+  const has = !error && rows.length;
+  v.innerHTML = `${pausedBanner()}
+    ${head('Account requests', `Businesses Encirco set up that asked to open an account with ${esc(S.p.name)}. Aim to open each within ${target} hours.`, `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Export CSV</button>`)}
+    <div class="pp-kpis">
+      ${kpi('New requests', has ? rows.filter((h) => h.status === 'sent').length : DASH, has ? 'Waiting to be opened' : 'No requests yet', 'pp-acc-t')}
+      ${kpi('In progress', has ? rows.filter((h) => ['opened', 'in_progress', 'needs_info'].includes(h.status)).length : DASH, has ? `${rows.filter((h) => h.status === 'needs_info').length} waiting on more info` : '')}
+      ${kpi('Opened this month', has ? done.filter((h) => sameMonth(h.updated_at)).length : DASH, has ? `${done.length} opened in total` : '', 'pp-ok-t')}
+      ${kpi('Avg. time to open', avg, has && over ? `${over} over the ${target}h target` : `Target ${target}h`, has && over ? 'pp-bad-t' : '')}
+    </div>
+    <div class="pp-filters" role="toolbar" aria-label="Filter requests">
+      ${FILTERS.map(([k, t]) => `<button class="pp-chip" type="button" data-f="${k}" aria-pressed="${bankFilter === k}">${t}${has ? ` · ${rows.filter((h) => inFilter(h, k)).length}` : ''}</button>`).join('')}
+      <label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search business, RC number or ref" aria-label="Search requests" value="${esc(bankQuery)}" data-q></label>
+    </div>
+    <div class="pp-card" data-table></div>`;
+  const draw = () => {
+    const q = bankQuery.trim().toLowerCase();
+    const list = rows.filter((h) => inFilter(h, bankFilter) && (!q || [company(h), D(h).rc_number, h.ref].some((x) => String(x || '').toLowerCase().includes(q))));
+    const t = $('[data-table]', v);
+    if (error) { t.innerHTML = failed(error); return; }
+    if (!rows.length) { t.innerHTML = empty('list', 'No account requests yet', 'When a business Encirco sets up chooses your bank, its request and KYC pack land here.'); return; }
+    if (!list.length) { t.innerHTML = empty('search', 'Nothing matches', 'Try another filter or search.'); return; }
+    t.innerHTML = `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th style="width:220px">Business</th><th>RC number</th><th>Account</th><th>Sent</th><th>Time to SLA</th><th>Status</th><th class="r"><span class="sr-only">Action</span></th></tr></thead><tbody>
+      ${list.map((h) => `<tr data-href="${BASE}requests/${encodeURIComponent(h.ref)}/"><td>${esc(company(h))}<span class="sub">${esc(h.ref)}</span></td><td>${esc(D(h).rc_number || DASH)}</td><td>${esc(product(h))}</td><td title="${esc(dayTime(h.created_at))}">${esc(ago(h.created_at))}</td><td>${sla(h)}</td><td>${pill(h.status)}</td><td class="act"><a class="pp-sbtn ${h.status === 'sent' ? 'acc' : 'line'}" href="${BASE}requests/${encodeURIComponent(h.ref)}/">${h.status === 'sent' ? 'Review' : 'View'}</a></td></tr>`).join('')}
+    </tbody></table></div><div class="pp-tbl-foot">${list.length} of ${rows.length} request${rows.length === 1 ? '' : 's'}</div>`;
+    $$('tr[data-href]', t).forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a,button')) go(tr.dataset.href); }));
+  };
+  draw();
+  $$('[data-f]', v).forEach((b) => b.addEventListener('click', () => { bankFilter = b.dataset.f; $$('[data-f]', v).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); }));
+  $('[data-q]', v).addEventListener('input', (e) => { bankQuery = e.target.value; draw(); });
+  $('[data-export]', v).addEventListener('click', () => csv(`${S.p.slug || 'encirco'}-requests.csv`, ['Ref', 'Business', 'RC number', 'Account', 'Status', 'Sent', 'Due', 'Updated'],
+    rows.map((h) => [h.ref, company(h), D(h).rc_number || '', product(h) === DASH ? '' : product(h), (STATUS[h.status] || [h.status])[0], h.created_at, due(h).toISOString(), h.updated_at])));
+}
+
+// ======================================================================
+// Bank · PP3 Request detail
+// ======================================================================
+async function findHandoff(ref) {
+  const { data: rows } = await handoffs();
+  const hit = rows.find((h) => h.ref === ref || h.id === ref);
+  if (hit) return { h: hit };
+  const { data, error } = await sb.from('enc_handoffs').select('id, ref, kind, status, summary, data, due_at, created_at, updated_at').eq('partner_id', S.p.id).eq('ref', ref).maybeSingle();
+  return { h: data, error };
+}
+async function bankDetail(ref) {
+  crumb([['Requests', `${BASE}requests/`], [ref]]);
+  loading();
+  const { h, error } = await findHandoff(ref);
+  const v = view();
+  if (!h) { v.innerHTML = `<div class="pp-card">${error ? failed(error) : empty('search', 'Request not found', `There’s no request ${esc(ref)} in ${esc(S.p.name)}. <a class="pp-acc-t" href="${BASE}requests/">Back to requests</a>`)}</div>`; return; }
+  crumb([['Requests', `${BASE}requests/`], [company(h)]]);
+  const d = D(h);
+  const kyc = safeUrl(d.kyc_pack_url);
+  const ev = await sb.from('enc_handoff_events').select('id, actor_kind, actor_name, title, detail, at').eq('handoff_id', h.id).order('at', { ascending: false });
+  const kv = [['Registered name', d.registered_name || d.company_name], ['RC number', d.rc_number], ['Registered on', d.registered_on ? day(d.registered_on) : null], ['Registered address', d.registered_address], ['Nature of business', d.nature_of_business], ['TIN', d.tin], ['Expected turnover', d.turnover], ['Account requested', d.account_type || d.product], ['Requested by', d.requested_by]].filter(([, x]) => x != null && x !== '');
+  const dirs = Array.isArray(d.directors) ? d.directors : [];
+  const docs = Array.isArray(d.documents) ? d.documents : [];
+  v.innerHTML = `${pausedBanner()}
+    ${head(company(h), `${esc(h.ref)} · Sent ${esc(day(h.created_at))} · ${esc(product(h))} · ${pill(h.status)}`,
+      `<a class="pp-sbtn line" href="${mailto(`${h.ref} · ${company(h)}`)}">${ic('mail', 14)}Message Encirco</a>
+       ${kyc ? `<a class="pp-sbtn acc" href="${esc(kyc)}" target="_blank" rel="noopener" data-kyc>${ic('download', 14)}Download KYC pack</a>` : `<button class="pp-sbtn acc" type="button" disabled title="Encirco hasn’t attached a KYC pack yet">${ic('download', 14)}Download KYC pack</button>`}`)}
+    <div class="pp-cols">
+      <div class="l">
+        <section class="pp-box"><h2>Company</h2>${kv.length ? `<dl class="pp-kv">${kv.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<p class="note">Encirco hasn’t attached company details to this request yet.</p>'}</section>
+        <section class="pp-box"><h2>Directors &amp; shareholders</h2>${dirs.length ? `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Name</th><th>Role</th><th>BVN</th><th>NIN</th><th>ID check</th></tr></thead><tbody>
+          ${dirs.map((p) => `<tr><td>${esc(p.name || DASH)}</td><td>${esc(p.role || DASH)}</td><td>${mask(p.bvn)}</td><td>${mask(p.nin)}</td><td>${p.verified === true ? '<span class="pp-pill ok">Verified</span>' : p.verified === false ? '<span class="pp-pill warn">Not verified</span>' : DASH}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="note">No directors listed on this request.</p>'}</section>
+        <section class="pp-box"><h2>Documents</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
+      </div>
+      <div class="r">
+        ${actionCard(h, ev.data || [])}
+        <section class="pp-box"><h2>Activity</h2>
+          ${ev.error ? `<p class="note">${esc(friendly(ev.error))}</p>` : (ev.data || []).length ? `<ul class="pp-act">${ev.data.map((x) => `<li class="${x.actor_kind === 'partner' ? 'partner' : ''}">${ic('check-circle', 14)}<div class="t"><b>${esc(x.title)}</b><span>${esc(x.actor_name || (x.actor_kind === 'staff' ? 'Encirco' : x.actor_kind === 'system' ? 'Encirco system' : 'Partner'))} · ${esc(dayTime(x.at))}</span>${x.detail ? `<p>${esc(x.detail)}</p>` : ''}</div></li>`).join('')}</ul>` : '<p class="note">Nothing logged yet.</p>'}
+          <form class="pp-fields" data-note-form style="margin-top:4px"><label><span>Add a note</span><textarea class="pp-in" name="note" rows="2" placeholder="Visible to the Encirco team"></textarea></label><p class="pp-msg"></p><button class="pp-sbtn line" type="submit">Add note</button></form>
+        </section>
+      </div>
+    </div>`;
+  bindDetail(h);
+}
+
+function actionCard(h, events) {
+  const d = D(h);
+  if (h.status === 'done') {
+    const a = d.account && typeof d.account === 'object' ? d.account : {};
+    return `<section class="pp-box"><div class="hd"><h2>Account opened</h2><span class="pp-pill ok">Done</span></div>
+      <dl class="pp-kv"><div><dt>Account number</dt><dd>${esc(a.number || DASH)}</dd></div><div><dt>Account name</dt><dd>${esc(a.name || DASH)}</dd></div><div><dt>Opened</dt><dd>${esc(day(a.opened_at || h.updated_at))}</dd></div></dl>
+      <p class="note">Encirco has been told and will let the customer know.</p></section>`;
+  }
+  if (h.status === 'declined') {
+    const why = events.find((x) => x.title === 'Request declined');
+    return `<section class="pp-box"><div class="hd"><h2>Declined</h2><span class="pp-pill">Declined</span></div><p class="note">${esc(why?.detail || 'This request was declined.')}</p>
+      <button class="pp-sbtn line" type="button" data-set="in_progress">Reopen request</button><p class="pp-msg" data-act-msg></p></section>`;
+  }
+  const next = h.status === 'sent' ? `<button class="pp-sbtn line" type="button" data-set="opened">Mark as opened</button>` : h.status !== 'in_progress' ? `<button class="pp-sbtn line" type="button" data-set="in_progress">Mark in progress</button>` : '';
+  return `<section class="pp-box faint"><div class="hd"><h2>Account opened?</h2>${pill(h.status)}</div>
+    <p class="note">Enter the details and Encirco will let the customer know.</p>
+    <form class="pp-fields" data-done-form novalidate>
+      <label><span>Account number</span><input class="pp-in" name="number" inputmode="numeric" maxlength="10" placeholder="10-digit NUBAN" autocomplete="off"></label>
+      <label><span>Account name</span><input class="pp-in" name="name" value="${esc(d.registered_name || d.company_name || '')}" autocomplete="off"></label>
+      <label><span>Note <span class="pp-c3" style="font-weight:400">(optional)</span></span><textarea class="pp-in" name="note" rows="2" placeholder="e.g. Debit card ready for pickup at the branch"></textarea></label>
+      <p class="pp-msg" data-act-msg></p>
+      <button class="pp-btn pp-btn-acc pp-btn-full" type="submit">Mark as done</button>
+    </form>
+    <div class="pp-row">${next}<button class="pp-sbtn line" type="button" data-ask="needs_info">Need more info</button><button class="pp-sbtn ghost" type="button" data-ask="declined">Decline</button></div>
+    <form class="pp-fields" data-ask-form hidden novalidate>
+      <label><span data-ask-label>What do you need?</span><textarea class="pp-in" name="note" rows="3"></textarea></label>
+      <p class="pp-msg"></p>
+      <div class="pp-row"><button class="pp-sbtn acc" type="submit" data-ask-go>Send</button><button class="pp-sbtn ghost" type="button" data-ask-cancel>Cancel</button></div>
+    </form></section>`;
+}
+
+async function setStatus(h, status, title, detail, dataPatch) {
+  const patch = { status, updated_at: new Date().toISOString() };
+  if (dataPatch) patch.data = { ...D(h), ...dataPatch };
+  const { data, error } = await sb.from('enc_handoffs').update(patch).eq('id', h.id).select('id');
+  if (error) return friendly(error);
+  if (!data?.length) return 'You don’t have permission to change this request. Ask your Encirco contact.';
+  const ev = await sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'partner', actor_name: actor(), title, detail: detail || null });
+  delete S.cache.handoffs;
+  if (ev.error) return `Status saved, but the activity note didn’t save: ${friendly(ev.error)}`;
+  return null;
+}
+
+function bindDetail(h) {
+  const v = view();
+  const again = () => bankDetail(h.ref);
+  $('[data-kyc]', v)?.addEventListener('click', () => { sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'partner', actor_name: actor(), title: 'KYC pack downloaded' }).then(() => {}); });
+  $$('[data-set]', v).forEach((b) => b.addEventListener('click', async () => {
+    const m = $('[data-act-msg]', v);
+    b.disabled = true;
+    const to = b.dataset.set;
+    const err = await setStatus(h, to, to === 'opened' ? 'Request opened' : h.status === 'declined' ? 'Request reopened' : 'Marked in progress');
+    b.disabled = false;
+    if (err) return say(m, err);
+    again();
+  }));
+  const df = $('[data-done-form]', v);
+  df?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('[data-act-msg]', df);
+    const num = df.elements.number.value.replace(/\s/g, '');
+    if (!/^\d{10}$/.test(num)) { df.elements.number.focus(); return say(m, 'Enter the 10-digit account number.'); }
+    const name = df.elements.name.value.trim();
+    const note = df.elements.note.value.trim();
+    const btn = $('button[type=submit]', df);
+    busy(btn, true, 'Saving…');
+    const err = await setStatus(h, 'done', 'Account opened', [`Account ${num}${name ? ` · ${name}` : ''}`, note].filter(Boolean).join('\n'), { account: { number: num, name: name || null, opened_at: new Date().toISOString() } });
+    busy(btn, false, 'Mark as done');
+    if (err) return say(m, err);
+    again();
+  });
+  const af = $('[data-ask-form]', v);
+  let askTo = null;
+  $$('[data-ask]', v).forEach((b) => b.addEventListener('click', () => {
+    askTo = b.dataset.ask;
+    af.hidden = false;
+    $('[data-ask-label]', af).textContent = askTo === 'declined' ? 'Why are you declining? Encirco shares this with the customer.' : 'What do you need from the customer?';
+    $('[data-ask-go]', af).textContent = askTo === 'declined' ? 'Decline request' : 'Ask for info';
+    af.elements.note.focus();
+  }));
+  $('[data-ask-cancel]', v)?.addEventListener('click', () => { af.hidden = true; askTo = null; });
+  af?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('.pp-msg', af);
+    const note = af.elements.note.value.trim();
+    if (!note) { af.elements.note.focus(); return say(m, askTo === 'declined' ? 'Add a reason so Encirco can tell the customer.' : 'Say what you need so Encirco can ask the customer.'); }
+    if (askTo === 'declined' && !confirm(`Decline ${company(h)}’s request? Encirco will tell the customer.`)) return;
+    const btn = $('[data-ask-go]', af);
+    const label = btn.textContent;
+    busy(btn, true, 'Saving…');
+    const err = await setStatus(h, askTo, askTo === 'declined' ? 'Request declined' : 'Asked for more information', note);
+    busy(btn, false, label);
+    if (err) return say(m, err);
+    again();
+  });
+  const nf = $('[data-note-form]', v);
+  nf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('.pp-msg', nf);
+    const note = nf.elements.note.value.trim();
+    if (!note) { nf.elements.note.focus(); return say(m, 'Write a note first.'); }
+    const btn = $('button[type=submit]', nf);
+    busy(btn, true, 'Adding…');
+    const { error } = await sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'partner', actor_name: actor(), title: 'Note', detail: note });
+    busy(btn, false, 'Add note');
+    if (error) return say(m, friendly(error));
+    again();
+  });
+}
+
+// ---------- Bank · other pages ----------
+async function bankOpened() {
+  crumb([['Accounts opened']]);
+  loading();
+  const { data: rows, error } = await handoffs();
+  const done = rows.filter((h) => h.status === 'done');
+  view().innerHTML = `${head('Accounts opened', 'Every request you marked as done, with the account you opened.')}
+    <div class="pp-card">${error ? failed(error) : !done.length ? empty('check-circle', 'No accounts opened yet', 'Requests you mark as done show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Account number</th><th>Account name</th><th>Opened</th><th>Ref</th></tr></thead><tbody>
+      ${done.map((h) => { const a = D(h).account || {}; return `<tr data-href="${BASE}requests/${encodeURIComponent(h.ref)}/"><td>${esc(company(h))}</td><td>${esc(a.number || DASH)}</td><td>${esc(a.name || DASH)}</td><td>${esc(day(a.opened_at || h.updated_at))}</td><td>${esc(h.ref)}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</div>`;
+  rowLinks();
+}
+async function bankKyc() {
+  crumb([['KYC packs']]);
+  loading();
+  const { data: rows, error } = await handoffs();
+  view().innerHTML = `${head('KYC packs', 'The KYC pack Encirco attached to each request. Downloads are logged on the request.')}
+    <div class="pp-card">${error ? failed(error) : !rows.length ? empty('shield', 'No KYC packs yet', 'Each account request comes with a KYC pack once Encirco attaches it.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Ref</th><th>Sent</th><th>Status</th><th class="r">KYC pack</th></tr></thead><tbody>
+      ${rows.map((h) => { const u = safeUrl(D(h).kyc_pack_url); return `<tr data-href="${BASE}requests/${encodeURIComponent(h.ref)}/"><td>${esc(company(h))}</td><td>${esc(h.ref)}</td><td>${esc(day(h.created_at))}</td><td>${pill(h.status)}</td><td class="act">${u ? `<a class="pp-sbtn line" href="${esc(u)}" target="_blank" rel="noopener" data-kyc-id="${esc(h.id)}">${ic('download', 14)}Download</a>` : '<span class="pp-c3">Not attached</span>'}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</div>`;
+  $$('[data-kyc-id]', view()).forEach((a) => a.addEventListener('click', () => { sb.from('enc_handoff_events').insert({ handoff_id: a.dataset.kycId, actor_kind: 'partner', actor_name: actor(), title: 'KYC pack downloaded' }).then(() => {}); }));
+  rowLinks();
+}
+function rowLinks() { $$('tr[data-href]', view()).forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a,button')) go(tr.dataset.href); })); }
+function soon(title, text) {
+  crumb([[title]]);
+  view().innerHTML = `${head(title)}<div class="pp-card">${empty('clock', 'Not available yet', esc(text))}</div>`;
+}
+
+// ======================================================================
+// Reseller · PP4 Dashboard
+// ======================================================================
+const CSTATUS = { pending: ['Pending', 'warn'], approved: ['Approved', 'info'], paid: ['Paid', 'ok'] };
+const cpill = (s) => { const [t, c] = CSTATUS[s] || [s, '']; return `<span class="pp-pill ${c}">${esc(t)}</span>`; };
+async function resellerDash() {
+  crumb([['Dashboard']]);
+  loading();
+  const [c, r] = await Promise.all([commissions(), handoffs()]);
+  const rows = c.data;
+  const has = !c.error && rows.length;
+  const sum = (list) => list.reduce((a, x) => a + (Number(x.amount_ngn) || 0), 0);
+  const v = view();
+  v.innerHTML = `${pausedBanner()}
+    ${head('Dashboard', `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
+    <div class="pp-kpis">
+      ${kpi('Clients referred', !r.error && r.data.length ? r.data.length : DASH, !r.error && r.data.length ? `${r.data.filter((h) => sameMonth(h.created_at)).length} this month` : 'None yet')}
+      ${kpi('Earned this month', has ? ngn(sum(rows.filter((x) => sameMonth(x.created_at)))) : DASH, has ? `${rows.filter((x) => sameMonth(x.created_at)).length} filings` : '')}
+      ${kpi('Waiting for payout', has ? ngn(sum(rows.filter((x) => x.status !== 'paid'))) : DASH, has ? `${rows.filter((x) => x.status === 'approved').length} approved, ${rows.filter((x) => x.status === 'pending').length} in review` : '', 'pp-acc-t')}
+      ${kpi('Paid this year', has ? ngn(sum(rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at)))) : DASH, '', 'pp-ok-t')}
+    </div>
+    <div class="pp-cols">
+      <div class="l"><section class="pp-box"><div class="hd"><h2>Recent commission</h2><a class="pp-sbtn ghost" href="${BASE}commissions/">See all</a></div>
+        ${c.error ? failed(c.error) : !rows.length ? empty('wallet', 'No commission yet', 'Each filing Encirco completes for a client you referred earns commission. It shows up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Description</th><th>Date</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>
+          ${rows.slice(0, 8).map((x) => `<tr><td>${esc(x.description || 'Commission')}</td><td>${esc(day(x.created_at))}</td><td class="r">${ngn(x.amount_ngn)}</td><td>${cpill(x.status)}</td></tr>`).join('')}
+        </tbody></table></div>`}
+      </section></div>
+      <div class="r w320">
+        <section class="pp-box faint"><h2>Your referral link</h2><p class="note">Referral links aren’t switched on yet. Until then, send new clients to Encirco by email and we’ll credit ${esc(S.p.name)}.</p><a class="pp-sbtn line" href="${mailto(`${S.p.name} · referral`)}">${ic('mail', 14)}Refer a client by email</a></section>
+        <section class="pp-box"><div class="hd"><h2>White-label</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet — ask your Encirco contact.</p></section>
+      </div>
+    </div>`;
+}
+async function resellerClients() {
+  crumb([['Clients']]);
+  loading();
+  const { data: rows, error } = await handoffs();
+  view().innerHTML = `${head('Clients', 'Businesses you passed to Encirco.', `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
+    <div class="pp-card">${error ? failed(error) : !rows.length ? empty('users-blue', 'No clients yet', 'Clients you refer to Encirco show up here once we start their filing.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Ref</th><th>Sent</th><th>Last update</th></tr></thead><tbody>
+      ${rows.map((h) => `<tr><td>${esc(company(h))}</td><td>${esc(h.ref)}</td><td>${esc(day(h.created_at))}</td><td>${esc(ago(h.updated_at))}</td></tr>`).join('')}
+    </tbody></table></div>`}</div>`;
+}
+function resellerBranding() {
+  crumb([['White-label']]);
+  view().innerHTML = `${head('White-label', 'Put your firm’s name and logo on what your clients see.')}
+    <section class="pp-box"><div class="hd"><h2>Use my branding</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding" disabled></button></div>
+    <p class="note">Not available yet. Email ${DESK} if you’d like it switched on for ${esc(S.p.name)} when it’s ready.</p></section>`;
+}
+
+// ======================================================================
+// Reseller · PP5 Commissions
+// ======================================================================
+async function resellerCommissions() {
+  crumb([['Commissions']]);
+  loading();
+  const { data: rows, error } = await commissions();
+  const has = !error && rows.length;
+  const sum = (list) => list.reduce((a, x) => a + (Number(x.amount_ngn) || 0), 0);
+  const year = new Date().getFullYear();
+  const months = Array.from({ length: 12 }, (_, i) => sum(rows.filter((x) => { const d = new Date(x.created_at); return d.getFullYear() === year && d.getMonth() === i; })));
+  const max = Math.max(...months);
+  const paidYear = rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at));
+  const payouts = new Set(paidYear.map((x) => x.paid_at.slice(0, 10))).size;
+  const v = view();
+  v.innerHTML = `${head('Commissions', 'What you’ve earned from clients you referred, and when it was paid.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Download statement</button>`)}
+    <div class="pp-kpis">
+      ${kpi('Approved, not paid', has ? ngn(sum(rows.filter((x) => x.status === 'approved'))) : DASH, has ? 'Goes out with the next payout' : '', 'pp-acc-t')}
+      ${kpi('In review', has ? ngn(sum(rows.filter((x) => x.status === 'pending'))) : DASH, has ? `${rows.filter((x) => x.status === 'pending').length} filings` : '')}
+      ${kpi(`Paid in ${year}`, has ? ngn(sum(paidYear)) : DASH, has ? `${payouts} payout${payouts === 1 ? '' : 's'}` : '', 'pp-ok-t')}
+      ${kpi('Your rate', S.p.commission_pct != null ? `${esc(Number(S.p.commission_pct))}%` : DASH, S.p.commission_pct != null ? 'Of each filing fee' : 'Not set yet')}
+    </div>
+    <section class="pp-box"><div class="hd"><h2>Commission by month</h2><span class="pp-c2" style="font-size:13px">${year}</span></div>
+      ${has && max > 0 ? `<div class="pp-bars" role="img" aria-label="Commission by month in ${year}">${months.map((m, i) => `<i class="${m ? '' : 'z'}" style="height:${m ? Math.max(4, Math.round((m / max) * 100)) : 2}%" title="${new Date(year, i, 1).toLocaleString('en-GB', { month: 'short' })}: ${ngn(m)}"></i>`).join('')}</div>
+      <div class="pp-bars-x">${months.map((_, i) => `<span>${new Date(year, i, 1).toLocaleString('en-GB', { month: 'narrow' })}</span>`).join('')}</div>` : `<p class="note">Nothing earned in ${year} yet. Each month’s total shows here as commission comes in.</p>`}
+    </section>
+    <section class="pp-box"><div class="hd"><h2>All commission</h2></div>
+      ${error ? failed(error) : !rows.length ? empty('wallet', 'No commission yet', 'Each filing Encirco completes for a client you referred earns commission.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount</th><th>Status</th><th>Paid on</th></tr></thead><tbody>
+        ${rows.map((x) => `<tr><td>${esc(day(x.created_at))}</td><td>${esc(x.description || 'Commission')}</td><td class="r">${ngn(x.amount_ngn)}</td><td>${cpill(x.status)}</td><td>${esc(x.paid_at ? day(x.paid_at) : DASH)}</td></tr>`).join('')}
+      </tbody></table></div>`}
+    </section>`;
+  $('[data-export]', v).addEventListener('click', () => csv(`${S.p.slug || 'encirco'}-commission-statement.csv`, ['Date', 'Description', 'Amount (NGN)', 'Status', 'Paid on'],
+    rows.map((x) => [x.created_at.slice(0, 10), x.description || 'Commission', Number(x.amount_ngn) || 0, (CSTATUS[x.status] || [x.status])[0], x.paid_at ? x.paid_at.slice(0, 10) : ''])));
+}
+
+// ======================================================================
+// Developer · PP6 Overview, keys, MCP
+// ======================================================================
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function randomKey(env) {
+  let out = '';
+  while (out.length < 32) { for (const b of crypto.getRandomValues(new Uint8Array(48))) { if (b < 248 && out.length < 32) out += B62[b % 62]; } }
+  return `enc_${env}_${out}`;
+}
+async function sha256(text) { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+async function createKey({ name, env, scopes }) {
+  const key = randomKey(env);
+  const prefix = key.slice(0, `enc_${env}_`.length + 4);
+  const { data, error } = await sb.from('enc_api_keys').insert({ partner_id: S.p.id, name, prefix, key_hash: await sha256(key), env, scopes }).select('id').single();
+  if (error) return { error };
+  delete S.cache.keys;
+  return { key, id: data.id };
+}
+const MCP_URL = 'https://mcp.encir.co/mcp';
+const QUICK = `curl https://api.encir.co/v1/names/search \\
+  -H "Authorization: Bearer enc_test_…" \\
+  -d name="Lagos Bakehouse Ltd" \\
+  -d type=company
+
+{ "available": true, "likelihood": 0.94,
+  "similar": ["Lagos Bake House Ventures"] }`;
+let shownKey = null; // the full key is shown once, right after it's made, then forgotten
+
+function envToggle() {
+  return `<div class="pp-env" role="radiogroup" aria-label="Environment">${[['live', 'Live'], ['test', 'Test']].map(([k, t]) => `<button type="button" role="radio" data-env="${k}" aria-checked="${S.env === k}">${t}</button>`).join('')}</div>`;
+}
+function bindEnv(again) { $$('[data-env]', view()).forEach((b) => b.addEventListener('click', () => { if (S.env !== b.dataset.env) { S.env = b.dataset.env; shownKey = null; again(); } })); }
+
+function keysCard(rows, error) {
+  const list = rows.filter((k) => !k.revoked_at && k.env === S.env);
+  return `<section class="pp-box pp-keys" style="padding:4px 16px">
+    <div class="hd"><h2>API keys · ${S.env === 'live' ? 'Live' : 'Test'}</h2><button class="pp-sbtn line" type="button" data-newkey>${ic('plus', 14)}Create key</button></div>
+    ${shownKey ? `<div class="pp-newkey" role="status"><b style="font-size:13px;font-weight:500">Copy your new key now — you won’t see it again.</b><code>${esc(shownKey)}</code><div class="pp-row"><button class="pp-sbtn acc" type="button" data-copy-new>${ic('copy', 14)}Copy key</button><button class="pp-sbtn ghost" type="button" data-hide-new>I’ve saved it</button></div></div>` : ''}
+    <form class="pp-form-inline pp-fields" data-key-form hidden novalidate>
+      <label><span>Key name</span><input class="pp-in" name="name" maxlength="60" placeholder="e.g. Production server"></label>
+      <label><span>Access</span><select class="pp-in" name="scope"><option value="full">Full access</option><option value="read">Read only</option></select></label>
+      <p class="pp-msg"></p>
+      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Create ${S.env} key</button><button class="pp-sbtn ghost" type="button" data-key-cancel>Cancel</button></div>
+    </form>
+    ${error ? failed(error) : !list.length ? `<div style="border-top:1px solid var(--pp-border-s)">${empty('lock', `No ${S.env} keys yet`, `Create a key to call the Encirco API${S.env === 'test' ? ' without touching real filings' : ''}.`)}</div>` : list.map((k) => `<div class="pp-key" data-key="${esc(k.id)}">
+      <div class="t"><b>${esc(k.name)}</b><span>${(k.scopes || []).includes('read') && !(k.scopes || []).includes('full') ? 'Read only' : 'Full access'} · Created ${esc(day(k.created_at))} · ${k.last_used_at ? `Last used ${esc(ago(k.last_used_at))}` : 'Never used'}</span></div>
+      <span class="pp-kchip" title="Only the start of the key is kept"><span>${esc(k.prefix)}…</span></span>
+      <button class="pp-sbtn ghost" type="button" data-roll style="color:var(--pp-acc-t);font-weight:500">Roll</button>
+      <button class="pp-sbtn ghost danger" type="button" data-revoke>Revoke</button>
+    </div>`).join('')}
+    <p class="pp-msg" data-keys-msg style="padding-bottom:12px"></p>
+  </section>`;
+}
+function bindKeys(rows, again) {
+  const v = view();
+  const kf = $('[data-key-form]', v);
+  const m = $('[data-keys-msg]', v);
+  $('[data-newkey]', v)?.addEventListener('click', () => { kf.hidden = false; kf.elements.name.focus(); });
+  $('[data-key-cancel]', v)?.addEventListener('click', () => { kf.hidden = true; });
+  $('[data-copy-new]', v)?.addEventListener('click', async (e) => { if (await copy(shownKey)) e.currentTarget.textContent = 'Copied'; });
+  $('[data-hide-new]', v)?.addEventListener('click', () => { shownKey = null; again(); });
+  kf?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const km = $('.pp-msg', kf);
+    const name = kf.elements.name.value.trim();
+    if (!name) { kf.elements.name.focus(); return say(km, 'Give the key a name so you know where it’s used.'); }
+    const btn = $('button[type=submit]', kf);
+    const label = btn.textContent;
+    busy(btn, true, 'Creating…');
+    const r = await createKey({ name, env: S.env, scopes: [kf.elements.scope.value] });
+    busy(btn, false, label);
+    if (r.error) return say(km, friendly(r.error));
+    shownKey = r.key;
+    again();
+  });
+  $$('[data-key]', v).forEach((row) => {
+    const k = rows.find((x) => x.id === row.dataset.key);
+    $('[data-roll]', row).addEventListener('click', async (e) => {
+      if (!confirm(`Roll “${k.name}”? You get a new key and this one stops working straight away.`)) return;
+      e.currentTarget.disabled = true;
+      const r = await createKey({ name: k.name, env: k.env, scopes: k.scopes || [] });
+      if (r.error) { e.currentTarget.disabled = false; return say(m, friendly(r.error)); }
+      const { error } = await sb.from('enc_api_keys').update({ revoked_at: new Date().toISOString() }).eq('id', k.id);
+      delete S.cache.keys;
+      shownKey = r.key;
+      await again();
+      if (error) say($('[data-keys-msg]', view()), `New key created, but the old one is still active: ${friendly(error)}. Revoke it below.`);
+    });
+    $('[data-revoke]', row).addEventListener('click', async (e) => {
+      if (!confirm(`Revoke “${k.name}”? Anything using it stops working straight away.`)) return;
+      e.currentTarget.disabled = true;
+      const { error } = await sb.from('enc_api_keys').update({ revoked_at: new Date().toISOString() }).eq('id', k.id);
+      if (error) { e.currentTarget.disabled = false; return say(m, friendly(error)); }
+      delete S.cache.keys;
+      again();
+    });
+  });
+}
+const mcpCard = () => `<section class="pp-box"><div class="hd">${ic('bot', 15)}<h2>MCP server</h2><span class="pp-pill info">Remote</span></div>
+  <p class="note">Let an AI agent check names and file with Encirco. Add this server to your MCP client and sign in with an API key.</p>
+  <div class="pp-linkbox"><span class="pp-mono">${MCP_URL}</span><button class="pp-copy" type="button" aria-label="Copy MCP server address" title="Copy" data-copy="${MCP_URL}">${ic('copy', 14)}</button></div>
+  <a class="pp-linkbtn" style="font-size:13px" href="/docs/" target="_blank" rel="noopener">Read the docs →</a></section>`;
+const quickCard = () => `<section class="pp-box"><div class="hd"><h2>Check a company name</h2><button class="pp-copy" type="button" aria-label="Copy example" title="Copy" data-copy-quick>${ic('copy', 14)}</button></div><pre class="pp-pre">${esc(QUICK)}</pre></section>`;
+function bindCopies() {
+  $$('[data-copy]', view()).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b)));
+  $$('[data-copy-quick]', view()).forEach((b) => b.addEventListener('click', () => copy(QUICK.split('\n\n')[0], b)));
+}
+
+async function devOverview() {
+  crumb([['Overview']]);
+  loading();
+  const [k, w] = await Promise.all([apiKeys(), hooks()]);
+  const d = await deliveries((w.data || []).map((x) => x.id));
+  const since = Date.now() - 30 * 86400e3;
+  const recent = (d.data || []).filter((x) => new Date(x.at) > since);
+  const ok = recent.filter((x) => x.status_code >= 200 && x.status_code < 300).length;
+  const active = k.data.filter((x) => !x.revoked_at && x.env === S.env);
+  view().innerHTML = `${pausedBanner()}
+    ${head('Overview', 'Build on Encirco with the REST API and the MCP server.', envToggle())}
+    <div class="pp-kpis">
+      ${kpi('API requests · 30 days', DASH, 'Not reported yet')}
+      ${kpi('Error rate', DASH, 'Not reported yet')}
+      ${kpi(`Active ${S.env} keys`, k.error ? DASH : active.length, k.error ? '' : active.length ? `Newest ${esc(day(active[0].created_at))}` : 'Create one below')}
+      ${kpi('Webhook success · 30 days', recent.length ? `${Math.round((ok / recent.length) * 100)}%` : DASH, recent.length ? `${recent.length} deliveries` : 'No deliveries yet', recent.length && ok < recent.length ? 'pp-warn-t' : 'pp-ok-t')}
+    </div>
+    <div class="pp-cols">
+      <div class="l">${keysCard(k.data, k.error)}
+        <section class="pp-box"><div class="hd"><h2>Requests per day</h2><span class="pp-c2" style="font-size:13px">Last 30 days</span></div><p class="note">Usage reporting isn’t available in the portal yet. Email ${DESK} for a usage statement.</p></section>
+      </div>
+      <div class="r w380">${mcpCard()}${quickCard()}</div>
+    </div>`;
+  bindEnv(devOverview); bindKeys(k.data, devOverview); bindCopies();
+}
+async function devKeys() {
+  crumb([['API keys']]);
+  loading();
+  const k = await apiKeys();
+  view().innerHTML = `${head('API keys', 'Keys start with enc_live_ or enc_test_. We keep only the first characters and a fingerprint, so copy a new key when it’s shown.', envToggle())}${keysCard(k.data, k.error)}`;
+  bindEnv(devKeys); bindKeys(k.data, devKeys);
+}
+function devMcp() {
+  crumb([['MCP server']]);
+  view().innerHTML = `${head('MCP server', 'Connect Claude, ChatGPT or your own agent to Encirco.')}<div class="pp-cols"><div class="l">${mcpCard()}</div><div class="r w380">${quickCard()}</div></div>`;
+  bindCopies();
+}
+
+// ======================================================================
+// Developer · PP7 Webhooks & logs
+// ======================================================================
+const EVENTS = ['filing.approved', 'filing.query', 'name.checked'];
+let logQuery = '';
+let openDelivery = null;
+async function devWebhooks() {
+  crumb([['Webhooks & logs']]);
+  loading();
+  const w = await hooks();
+  const d = await deliveries((w.data || []).map((x) => x.id));
+  const rows = w.data;
+  const logs = d.data || [];
+  const since = Date.now() - 30 * 86400e3;
+  const health = (h) => {
+    const r = logs.filter((x) => x.webhook_id === h.id && new Date(x.at) > since);
+    if (!r.length) return '<span class="pp-pill">No deliveries</span>';
+    const pct = Math.round((r.filter((x) => x.status_code >= 200 && x.status_code < 300).length / r.length) * 100);
+    return `<span class="pp-pill ${pct >= 99 ? 'ok' : pct >= 90 ? 'warn' : 'bad'}">${pct}% delivered</span>`;
+  };
+  const host = (id) => { const h = rows.find((x) => x.id === id); try { return h ? new URL(h.url).host + new URL(h.url).pathname : DASH; } catch { return h?.url || DASH; } };
+  const code = (c) => `<span class="pp-pill ${c >= 200 && c < 300 ? 'ok' : c ? 'bad' : ''}">${c || 'No reply'}</span>`;
+  const v = view();
+  v.innerHTML = `${pausedBanner()}
+    ${head('Webhooks & logs', 'The endpoints Encirco calls when something changes, and every delivery we made.', `<button class="pp-sbtn line" type="button" data-add-hook>${ic('plus', 14)}Add endpoint</button><button class="pp-sbtn acc" type="button" disabled title="Test events aren’t available yet">Send test event</button>`)}
+    <section class="pp-box"><div class="hd"><h2>Endpoints</h2></div>
+      <form class="pp-form-inline pp-fields" data-hook-form hidden novalidate style="border-top:0;padding-top:0">
+        <label><span>Endpoint URL</span><input class="pp-in pp-mono" name="url" type="url" placeholder="https://example.com/encirco/webhooks" autocomplete="off"></label>
+        <fieldset style="border:0;margin:0;padding:0" class="pp-fields"><legend class="pp-strong" style="font-size:13px;margin-bottom:6px">Events</legend><div class="pp-checks">${EVENTS.map((e) => `<label><input type="checkbox" name="ev" value="${e}" checked><span class="pp-mono">${e}</span></label>`).join('')}</div></fieldset>
+        <p class="pp-msg"></p>
+        <div class="pp-row"><button class="pp-sbtn acc" type="submit">Add endpoint</button><button class="pp-sbtn ghost" type="button" data-hook-cancel>Cancel</button></div>
+      </form>
+      ${w.error ? failed(w.error) : !rows.length ? empty('link', 'No endpoints yet', 'Add an HTTPS endpoint and Encirco will POST to it when a filing is approved, queried or a name is checked.') : rows.map((h) => `<div class="pp-hook" data-hook="${esc(h.id)}">${ic('link', 15)}<div class="t"><span class="u">${esc(h.url)}</span><span class="e">${(h.events || []).map(esc).join(' · ') || 'No events'}</span></div>${health(h)}<button class="pp-toggle" type="button" role="switch" aria-checked="${!!h.active}" aria-label="${h.active ? 'Pause' : 'Turn on'} ${esc(h.url)}" data-active></button><button class="pp-sbtn ghost danger" type="button" data-remove>Remove</button></div>`).join('')}
+      <p class="pp-msg" data-hooks-msg></p>
+    </section>
+    <div class="pp-filters"><h2 style="font-weight:400;font-size:16px;line-height:24px;letter-spacing:-0.5px;flex:1">Delivery log</h2><label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search event, status or ID" aria-label="Search deliveries" value="${esc(logQuery)}" data-q></label></div>
+    <div class="pp-card" data-log></div>
+    <div data-payload></div>`;
+
+  const drawLog = () => {
+    const q = logQuery.trim().toLowerCase();
+    const list = logs.filter((x) => !q || [x.event, x.status_code, x.id, host(x.webhook_id)].some((y) => String(y ?? '').toLowerCase().includes(q)));
+    const t = $('[data-log]', v);
+    if (d.error) { t.innerHTML = failed(d.error); return; }
+    if (!logs.length) { t.innerHTML = empty('list', 'No deliveries yet', 'Every call Encirco makes to your endpoints is logged here with its response.'); return; }
+    if (!list.length) { t.innerHTML = empty('search', 'Nothing matches', 'Try another search.'); return; }
+    t.innerHTML = `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Time</th><th>Event</th><th>Endpoint</th><th>Status</th><th class="r">Latency</th><th>Delivery</th></tr></thead><tbody>
+      ${list.map((x) => `<tr data-del="${esc(x.id)}" aria-selected="${String(openDelivery === x.id)}" tabindex="0"><td title="${esc(dayTime(x.at))}">${esc(clock(x.at))}<span class="sub">${esc(day(x.at))}</span></td><td class="pp-mono">${esc(x.event)}</td><td class="pp-mono">${esc(host(x.webhook_id))}</td><td>${code(x.status_code)}</td><td class="r">${x.duration_ms != null ? `${esc(x.duration_ms)} ms` : DASH}</td><td class="pp-mono">#${esc(x.id)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+    $$('tr[data-del]', t).forEach((tr) => {
+      const openIt = () => { openDelivery = Number(tr.dataset.del); drawLog(); drawPayload(); };
+      tr.addEventListener('click', openIt);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openIt(); } });
+    });
+  };
+  const drawPayload = () => {
+    const x = logs.find((y) => y.id === openDelivery);
+    const el = $('[data-payload]', v);
+    if (!x) { el.innerHTML = ''; return; }
+    const okc = x.status_code >= 200 && x.status_code < 300;
+    el.innerHTML = `<section class="pp-box"><div class="hd">${code(x.status_code)}<h2>${esc(x.event)} · #${esc(x.id)}</h2><button class="pp-sbtn ghost" type="button" data-close-payload>Close</button></div>
+      <p class="note">${okc ? 'Delivered' : 'Your endpoint didn’t accept this delivery'} · ${esc(dayTime(x.at))}${x.duration_ms != null ? ` · ${esc(x.duration_ms)} ms` : ''} · ${esc(host(x.webhook_id))}</p>
+      <pre class="pp-pre wrap">${esc(x.payload == null ? 'No payload stored.' : JSON.stringify(x.payload, null, 2))}</pre></section>`;
+    $('[data-close-payload]', el).addEventListener('click', () => { openDelivery = null; drawLog(); drawPayload(); });
+  };
+  drawLog(); drawPayload();
+  $('[data-q]', v).addEventListener('input', (e) => { logQuery = e.target.value; drawLog(); });
+
+  const hf = $('[data-hook-form]', v);
+  $('[data-add-hook]', v).addEventListener('click', () => { hf.hidden = false; hf.elements.url.focus(); });
+  $('[data-hook-cancel]', v).addEventListener('click', () => { hf.hidden = true; });
+  hf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = $('.pp-msg', hf);
+    const url = hf.elements.url.value.trim();
+    let ok = false;
+    try { const u = new URL(url); ok = u.protocol === 'https:' && !!u.hostname; } catch { /* invalid */ }
+    if (!ok) { hf.elements.url.focus(); return say(m, 'Enter a full https:// address.'); }
+    const events = $$('input[name=ev]:checked', hf).map((x) => x.value);
+    if (!events.length) return say(m, 'Pick at least one event.');
+    const btn = $('button[type=submit]', hf);
+    busy(btn, true, 'Adding…');
+    const { error } = await sb.from('enc_webhooks').insert({ partner_id: S.p.id, url, events, active: true });
+    busy(btn, false, 'Add endpoint');
+    if (error) return say(m, friendly(error));
+    delete S.cache.hooks; delete S.cache.deliveries;
+    devWebhooks();
+  });
+  $$('[data-hook]', v).forEach((row) => {
+    const h = rows.find((x) => x.id === row.dataset.hook);
+    const m = $('[data-hooks-msg]', v);
+    $('[data-active]', row).addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      const { error } = await sb.from('enc_webhooks').update({ active: !h.active }).eq('id', h.id);
+      b.disabled = false;
+      if (error) return say(m, friendly(error));
+      h.active = !h.active;
+      b.setAttribute('aria-checked', String(h.active));
+      b.setAttribute('aria-label', `${h.active ? 'Pause' : 'Turn on'} ${h.url}`);
+      say(m, h.active ? 'Endpoint switched on.' : 'Endpoint paused. Encirco won’t call it until you switch it back on.', 'ok');
+    });
+    $('[data-remove]', row).addEventListener('click', async (e) => {
+      if (!confirm(`Remove ${h.url}? Encirco stops calling it and its delivery log is deleted.`)) return;
+      e.currentTarget.disabled = true;
+      const { error } = await sb.from('enc_webhooks').delete().eq('id', h.id);
+      if (error) { e.currentTarget.disabled = false; return say(m, friendly(error)); }
+      delete S.cache.hooks; delete S.cache.deliveries;
+      devWebhooks();
+    });
+  });
+}
+
+// ======================================================================
+// Shared · Team and Settings
+// ======================================================================
+function team() {
+  crumb([['Team']]);
+  view().innerHTML = `${head('Team', `People who can sign in to ${esc(S.p.name)}.`, `<a class="pp-sbtn line" href="${mailto(`${S.p.name} · team change`)}">${ic('mail', 14)}Ask to add someone</a>`)}
+    <div class="pp-card"><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead><tbody>
+      <tr><td>${esc(S.m.name || DASH)} <span class="pp-c3" style="font-weight:400">(you)</span></td><td>${esc(S.user.email)}</td><td>${S.m.role === 'owner' ? 'Owner' : 'Member'}</td></tr>
+    </tbody></table></div><div class="pp-tbl-foot">Only your own access shows here. Encirco adds and removes people — email ${DESK}.</div></div>`;
+}
+function settings() {
+  crumb([['Settings']]);
+  const p = S.p;
+  const rows = [['Workspace', p.name], ['Type', `${KINDS[p.kind].label} partner`], ['Status', { invited: 'Invited', active: 'Active', paused: 'Paused' }[p.status] || p.status], ['Contact email', p.contact_email]];
+  if (p.kind === 'bank') rows.push(['Time to open target', `${Number(p.sla_hours) || 48} hours`]);
+  if (p.kind === 'reseller') rows.push(['Commission rate', p.commission_pct != null ? `${Number(p.commission_pct)}%` : null]);
+  view().innerHTML = `${head('Settings')}
+    <div class="pp-cols"><div class="l">
+      <section class="pp-box"><h2>Workspace</h2><dl class="pp-kv">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x || DASH)}</dd></div>`).join('')}</dl><p class="note">To change any of these, email ${DESK}.</p></section>
+      <section class="pp-box"><h2>Your account</h2><dl class="pp-kv"><div><dt>Name</dt><dd>${esc(S.m.name || DASH)}</dd></div><div><dt>Email</dt><dd>${esc(S.user.email)}</dd></div><div><dt>Role</dt><dd>${S.m.role === 'owner' ? 'Owner' : 'Member'}</dd></div></dl>
+        <div class="pp-row"><a class="pp-sbtn line" href="/reset/">Change password</a><button class="pp-sbtn ghost" type="button" data-signout>Sign out</button></div></section>
+    </div><div class="r w320">
+      <section class="pp-box"><h2>Appearance</h2><p class="note">Saved on this device.</p>${themeSeg()}</section>
+    </div></div>`;
+}
+
+// ---------- boot ----------
+async function boot() {
+  if (!configured) { showAuth(); return; }
+  const { data } = await sb.auth.getSession();
+  if (data.session) start(data.session); else showAuth();
+  sb.auth.onAuthStateChange((event, session) => {
+    // A sign-in link opened from email lands here with the session in the URL.
+    if (event === 'SIGNED_IN' && session && !S.p && !S.starting) start(session);
+    if (event === 'SIGNED_OUT' && S.p) { S.session = S.user = S.p = S.m = null; S.members = []; S.cache = {}; showAuth(); }
+  });
+}
+boot();

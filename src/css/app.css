@@ -193,6 +193,21 @@ a.ob-topr:hover{color:var(--color-text-primary)}
 .ob-sheet-body li{display:flex;gap:8px;font-size:15px;line-height:22px;color:var(--color-text-secondary)}
 .ob-sheet-body li::before{content:"";flex:none;width:14px;height:14px;margin-top:4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='m3 7.3 2.6 2.6L11 4.2' fill='none' stroke='%2316a34a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
 .ob .form-msg{margin:0}
+/* Foot bar under every sign-up and log-in step (Figma S1–S6, L1–L2 "Foot") */
+.ob-foot{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 28px;border-top:1px solid var(--color-border-subtle);font-size:13px;line-height:18px;letter-spacing:-0.013px;color:var(--color-text-tertiary);white-space:nowrap;overflow:hidden}
+.ob-foot svg{flex:none}
+.ob-foot nav{display:flex;align-items:center;gap:6px}
+.ob-foot nav a{color:inherit;text-decoration:none}.ob-foot nav a:hover{color:var(--color-text-secondary)}
+.ob-foot nav i{font-style:normal}
+/* Log in (Figma L1 · Log in, L2 · Two-step code): wider column and the larger heading */
+@media (min-width:761px){
+  .ob:has([data-ob="login"]) .ob-content{width:480px}
+  [data-ob="login"] .ob-step,[data-ob="login"] .ob-form{gap:24px}
+  [data-ob="login"] .ob-head{gap:10px}
+  [data-ob="login"] .ob-head h1{font-size:36px;line-height:1.15;letter-spacing:-0.9px}
+  [data-ob="login"] .ob-head p{font-size:16px;line-height:1.5;letter-spacing:-0.048px;max-width:420px}
+  [data-ob="login"] .ob-otp{gap:10px}
+}
 @media (max-width:1100px){.ob-bento{width:44%}}
-@media (max-width:860px){.ob-bento{display:none}.ob-top{padding:0 16px}.ob-body{justify-content:flex-start;padding-top:24px}}
+@media (max-width:860px){.ob-bento{display:none}.ob-top{padding:0 16px}.ob-foot{padding:0 16px}.ob-body{justify-content:flex-start;padding-top:24px}}
 @media (max-width:420px){.ob-grid{grid-template-columns:1fr}.ob-row{flex-direction:column}.ob-otp{gap:6px}.ob-otp input{width:100%;min-width:0}}

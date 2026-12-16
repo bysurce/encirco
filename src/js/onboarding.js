@@ -73,7 +73,12 @@ if (mode === 'signup') {
   $('[data-fine-email]').remove();
   $('[data-top-auth]').innerHTML = '<span class="lg">New to Encirco? </span><a href="/signup/">Sign up</a>';
   $('[data-switch]').innerHTML = 'New to Encirco? <a href="/signup/">Create an account</a>';
+  // Figma "L2 · Two-step code": the login code step
+  $('[data-h-code]').textContent = 'Enter your login code';
+  $('[data-p-code]').innerHTML = 'We sent a <span data-otp-len>6</span>-digit code to <span data-sent-to></span>.';
+  $('[data-code-btn]').textContent = 'Log in';
 }
+const CODE_BTN = mode === 'login' ? 'Log in' : 'Verify';
 
 function needsConfig(m) {
   if (configured) return false;
@@ -189,9 +194,9 @@ form('code').addEventListener('submit', async (e) => {
   const token = otpValue();
   if (token.length !== OTP_LEN) return;
   const btn = $('button[type=submit]', form('code'));
-  busy(btn, true, 'Verifying…');
+  busy(btn, true, mode === 'login' ? 'Logging in…' : 'Verifying…');
   const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
-  busy(btn, false, 'Verify');
+  busy(btn, false, CODE_BTN);
   if (error) {
     setMsg(msg('code'), authError(error));
     otpInputs().forEach((c) => { c.value = ''; });

@@ -17,11 +17,11 @@
 </section>
 
 <section class="ob-step" data-step="code" aria-labelledby="h-code" hidden>
-  <div class="ob-head"><h1 id="h-code">Check your inbox</h1><p>Enter the <span data-otp-len>6</span>-digit code we sent to <span data-sent-to></span></p></div>
+  <div class="ob-head"><h1 id="h-code" data-h-code>Check your inbox</h1><p data-p-code>Enter the <span data-otp-len>6</span>-digit code we sent to <span data-sent-to></span></p></div>
   <form class="ob-form" data-form="code" novalidate>
     <div class="ob-otp" data-otp role="group" aria-label="Verification code"></div>
-    <p class="ob-resend"><span>Didn’t get it?</span> <button type="button" data-resend disabled>Resend in 0:60</button></p>
     <p class="form-msg" role="status" aria-live="polite"></p>
-    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit" disabled>Verify</button></div>
+    <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit" data-code-btn disabled>Verify</button></div>
+    <p class="ob-resend"><span>Didn’t get it?</span> <button type="button" data-resend disabled>Resend in 0:60</button></p>
   </form>
 </section>

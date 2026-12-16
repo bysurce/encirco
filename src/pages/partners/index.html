@@ -1,0 +1,44 @@
+<!--@head title="Partners — Encirco" desc="Sign in to Encirco Partners: account requests for banks, commissions for resellers, API keys and webhooks for developers." body="pp" noindex-->
+<!-- Flow 11 · Partner portal (Figma PP1–PP7). partners.encir.co points here later; until then it lives at /partners/. -->
+<main id="main" class="pp-auth" data-auth hidden>
+  <div class="pp-auth-l" aria-hidden="true"><img src="/assets/img/ec-autopilot.png" alt="" width="616" height="876"></div>
+  <div class="pp-auth-r">
+    <div class="pp-auth-c">
+      <div class="pp-brand lg"><a href="/" aria-label="Encirco home"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="98" height="22"></a><span class="pp-tag">Partners</span></div>
+
+      <section data-step="password" aria-labelledby="pp-h1">
+        <h1 id="pp-h1">Sign in to Encirco Partners</h1>
+        <p class="pp-lead">For banks, resellers and developers who work with Encirco.</p>
+        <div class="pp-type" role="radiogroup" aria-label="I work with Encirco as a">
+          <button type="button" role="radio" aria-checked="true" data-kind="bank"><i class="i i-15" style="--i:url(/assets/icons/building.svg)" aria-hidden="true"></i>Bank</button>
+          <button type="button" role="radio" aria-checked="false" data-kind="reseller"><i class="i i-15" style="--i:url(/assets/icons/briefcase.svg)" aria-hidden="true"></i>Reseller</button>
+          <button type="button" role="radio" aria-checked="false" data-kind="developer"><i class="i i-15" style="--i:url(/assets/icons/terminal.svg)" aria-hidden="true"></i>Developer</button>
+        </div>
+        <form class="pp-form" data-form="password" novalidate>
+          <label class="pp-field"><span>Work email</span><input class="pp-input" type="email" name="email" autocomplete="username" placeholder="you@yourbank.com" required></label>
+          <label class="pp-field"><span>Password</span><input class="pp-input" type="password" name="password" autocomplete="current-password" required></label>
+          <p class="pp-msg" role="status" aria-live="polite"></p>
+          <button class="pp-btn pp-btn-acc" type="submit">Sign in</button>
+          <button class="pp-btn pp-btn-line" type="button" data-send-code>Email me a sign-in code instead</button>
+          <p class="pp-fine">Forgot your password? <a href="/reset/">Reset it</a>. Not a partner yet? Write to <a href="mailto:hello@encir.co?subject=Becoming%20an%20Encirco%20partner">hello@encir.co</a> · Access is invite-only.</p>
+        </form>
+      </section>
+
+      <section data-step="code" aria-labelledby="pp-h2" hidden>
+        <h1 id="pp-h2">Check your inbox</h1>
+        <p class="pp-lead">Enter the 6-digit code we sent to <b data-sent-to></b>, or open the link in that email.</p>
+        <form class="pp-form" data-form="code" novalidate>
+          <label class="pp-field"><span>Sign-in code</span><input class="pp-input pp-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+          <p class="pp-msg" role="status" aria-live="polite"></p>
+          <button class="pp-btn pp-btn-acc" type="submit">Verify</button>
+          <button class="pp-btn pp-btn-line" type="button" data-back-pw>Use my password instead</button>
+          <p class="pp-fine"><button type="button" class="pp-linkbtn" data-resend disabled>Resend in 0:60</button></p>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="pp-app" data-app hidden></div>
+<p class="pp-boot" data-boot>Loading…</p>
+<script type="module" src="/js/partners.js"></script>

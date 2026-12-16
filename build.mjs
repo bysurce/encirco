@@ -91,7 +91,7 @@ function themeable(css) {
   }
   return out + css.slice(last);
 }
-for (const f of ['appm.css', 'desk.css']) { const file = join(OUT, 'css', f); if (existsSync(file)) writeFileSync(file, themeable(readFileSync(file, 'utf8'))); }
+for (const f of ['appm.css', 'desk.css', 'partners.css']) { const file = join(OUT, 'css', f); if (existsSync(file)) writeFileSync(file, themeable(readFileSync(file, 'utf8'))); }
 
 // Cache busting: Cloudflare tells browsers to keep CSS/JS for hours, so every link to them carries a
 // version that changes whenever any stylesheet or script changes (?v=…), including imports between modules.
@@ -145,11 +145,11 @@ ${article ? `<meta property="article:published_time" content="${article.publishe
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-${body === 'ob-page' || body === 'app' ? '<script>try{var t=localStorage.getItem("enc-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>\n' : ''}<link rel="stylesheet" href="/css/styles.css">
+${body === 'ob-page' || body === 'app' || body === 'pp' ? '<script>try{var t=localStorage.getItem("enc-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>\n' : ''}<link rel="stylesheet" href="/css/styles.css">
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/web.css">
 <link rel="stylesheet" href="/css/motion.css">
-${body === 'ob-page' || body === 'app' ? '<link rel="stylesheet" href="/css/appm.css">\n' + (body === 'app' ? '<link rel="stylesheet" href="/css/desk.css">\n' : '') : ''}${jsonld.map(ld).join('')}${live ? '<script type="module" src="/js/live.js"></script>\n' : ''}</head>
+${body === 'ob-page' || body === 'app' ? '<link rel="stylesheet" href="/css/appm.css">\n' + (body === 'app' ? '<link rel="stylesheet" href="/css/desk.css">\n' : '') : ''}${body === 'pp' ? '<link rel="stylesheet" href="/css/partners.css">\n' : ''}${jsonld.map(ld).join('')}${live ? '<script type="module" src="/js/live.js"></script>\n' : ''}</head>
 <body${body ? ` class="${body}"` : ''}>
 `; };
 
@@ -245,7 +245,7 @@ const sitePages = pages.filter((p) => !p.path.startsWith('/blog/')).sort(byPath)
 const maps = [['sitemap-pages.xml', sitePages], ['sitemap-blog.xml', blogPages]];
 for (const [name, list] of maps) writeFileSync(join(OUT, name), urlset(list));
 writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${maps.map(([name, list]) => { const lm = list.map((p) => p.lastmod).filter(Boolean).sort().pop(); return `  <sitemap>\n    <loc>${SITE}/${name}</loc>${lm ? `\n    <lastmod>${lm}</lastmod>` : ''}\n  </sitemap>`; }).join('\n')}\n</sitemapindex>\n`);
-writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /dashboard/\nDisallow: /blog/_post/\nDisallow: /404/\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync(join(OUT, 'robots.txt'), `User-agent: *\nDisallow: /dashboard/\nDisallow: /partners/\nDisallow: /blog/_post/\nDisallow: /404/\nSitemap: ${SITE}/sitemap.xml\n`);
 // Plain-text summary for AI assistants and answer engines (llmstxt.org)
 writeFileSync(join(OUT, 'llms.txt'), `# Encirco
 

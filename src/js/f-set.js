@@ -1,6 +1,7 @@
 // Flow 09 · Settings (Figma ST1…ST9) with its own settings sidebar on desktop and a section list on the phone.
 // Real today: workspace name/URL, default business, profile, invoice details, billing history, export, sign-out.
 // Saved for later and labelled as such: team invitations, approval rules, Autopilot choices.
+// Also here: the Autopilot page (Web App 08) and Settings › Wallet & usage (Web App 13), both on the same saved settings and real filings.
 import { kit, FLOW_ROUTES, fHref } from './flows.js';
 import { facts, shortCo, rcTxt } from './f-biz.js';
 import { themeSeg } from './sb.js';
@@ -55,7 +56,7 @@ const CSS = `.st{display:flex;flex-direction:column;gap:12px;width:640px;max-wid
 .st-list>:first-child{border-top:0}.st-thm{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px 0 16px;border-top:1px solid var(--ln2);font-size:15px;color:var(--k)}.st-thm>span{flex:1}.st-thm .dk-i{color:var(--k2)}.st-list .dk-i{color:var(--k2)}.st-list>a>span,.st-list>button>span{flex:1}
 @media (max-width:899px){.st,.st.w820,.st.w760,.st.w700{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.st-row{flex-wrap:wrap}.st-row .r,.st-in,.st-in.lg{flex:1 1 100%;width:100%}.st-row .r.tg{flex:none;width:auto}
 .st-plans{grid-template-columns:1fr}.st-tbl .hm{display:none}.st-p b,.st-p small{max-width:170px;overflow:hidden;text-overflow:ellipsis}.st-tbl td,.st-tbl th{padding:0 10px}}`;
-function css() { if (!document.getElementById('st-css')) { const s = document.createElement('style'); s.id = 'st-css'; s.textContent = CSS; document.head.append(s); } }
+function css() { if (!document.getElementById('st-css')) { const s = document.createElement('style'); s.id = 'st-css'; s.textContent = CSS + AP_CSS; document.head.append(s); } }
 
 // ---------- Data ----------
 const S = { data: {}, row: false, inv: [], plans: [], invset: null, nextInv: 1, loaded: false };
@@ -85,12 +86,13 @@ const SECTIONS = [
   ['personal', [['preferences', 'Preferences', 'users'], ['connections', 'Connections', 'link']]],
   ['org', [['general', 'General', 'gear'], ['members', 'Members', 'users'], ['billing', 'Billing', 'card'], ['invoices', 'Invoices', 'invoices'], ['compliance', 'Compliance', 'shield'], ['reminders', 'Reminders', 'clock'], ['api', 'API keys', 'lock']]],
 ];
-const LABEL = Object.fromEntries(SECTIONS.flatMap(([, xs]) => xs.map(([k, t]) => [k, t])));
+const LABEL = { ...Object.fromEntries(SECTIONS.flatMap(([, xs]) => xs.map(([k, t]) => [k, t]))), usage: 'Wallet & usage' };
 const ws = () => C().D.profile.workspace_name || shortCo(C().D.biz?.name || C().D.businesses?.[0]?.name || '') || 'Your workspace';
 function nav(cur) {
   const el = $('[data-dside]'); if (!el || !desk()) return;
   const q = (W.stq || '').toLowerCase();
-  const item = ([k, t, i], sub) => (!q || t.toLowerCase().includes(q) ? `<a class="${sub ? 'sub' : ''}" href="${B()}settings/${k}/" data-link${k === cur ? ' aria-current="page"' : ''}>${di(i, 16)}<span>${t}</span></a>` : '');
+  const on = cur === 'usage' ? 'billing' : cur; // Wallet & usage sits under Billing
+  const item = ([k, t, i], sub) => (!q || t.toLowerCase().includes(q) ? `<a class="${sub ? 'sub' : ''}" href="${B()}settings/${k}/" data-link${k === on ? ' aria-current="page"' : ''}>${di(i, 16)}<span>${t}</span></a>` : '');
   el.innerHTML = `<div class="dk-side-top st-nav"><a class="st-back" href="${B()}" data-link>${di('arrowl', 16)}<span style="flex:1">Back to app</span></a>
     <label class="st-q">${di('search', 14)}<input type="search" data-stq value="${esc(W.stq || '')}" placeholder="Search settings…" aria-label="Search settings"></label>
     <div class="dk-label"><span>Personal</span></div><nav class="dk-nav" aria-label="Personal settings">${SECTIONS[0][1].map((x) => item(x)).join('')}</nav>
@@ -242,6 +244,7 @@ async function billing() {
     ${sec('Payment')}<div class="st-card">
       ${row('Pay with', 'Card and transfer at checkout on each filing', `<span class="v">Per filing</span>`)}
       ${row('Encirco wallet', 'Fund once, pay filings and plan fees from it', soon)}
+      ${row('Wallet & usage', 'What you’ve spent, payments and monthly statements', `<a class="b b-ghost b-sm" href="${B()}settings/usage/" data-link>Open</a>`)}
       ${row('Billing email', 'Receipts go here', `<label class="st-in lg"><input type="email" data-stk="billing_email" value="${esc(get('billing_email', D.user.email))}" maxlength="160" aria-label="Billing email"></label>`)}</div>
     ${sec('Billing history')}
     <div class="st-tbl">${rows.length ? `<table><thead><tr><th>Date</th><th>Description</th><th>Amount</th><th></th></tr></thead><tbody>${rows.map((f) => `<tr><td class="k">${f.paid_at ? short(f.paid_at) : '—'}</td><td>${esc(svc(f))}${f.business_id ? ` · ${esc(shortCo(D.businesses.find((b) => b.id === f.business_id)?.name || ''))}` : ''}</td><td>${f.amount_ngn != null ? money(f.amount_ngn) : '—'}</td><td style="text-align:right"><a class="b b-ghost b-sm" href="${fHref(f)}" data-link>View</a></td></tr>`).join('')}</tbody></table>` : '<p style="margin:0;padding:28px 16px;text-align:center;font-size:14px;color:var(--m)">No payments yet. Filings you pay for show up here.</p>'}</div></div>`);
@@ -272,18 +275,19 @@ function invoices() {
 
 // ---------- ST7 · Compliance (and Reminders) ----------
 const OBL = [['ar', 'Annual returns (CAC)', (b) => b.kind === 'company' || b.kind === 'business_name'], ['vat', 'VAT returns (monthly, NRS)', () => true], ['scuml', 'SCUML reporting', () => true], ['tm', 'Trademark watch', (b) => (C().D.filings || []).some((f) => f.business_id === b.id && f.filing_slug === 'trademark')], ['permits', 'Permit & licence renewals', () => true], ['cac', 'CAC register changes', (b) => b.kind === 'company']];
-function compliance(focus) {
-  const biz = C().D.businesses || [];
-  shell(focus ? 'reminders' : 'compliance', `<div class="st w760">${head(focus ? 'Reminders' : 'Compliance', focus ? 'When work starts and who hears about deadlines.' : 'Choose what Autopilot files for each business, and when you hear about it.')}
-    <div class="st-note">${di('info', 16)}<span>Autopilot is arriving soon. Your choices are saved and used when it switches on; until then, due dates show in <a href="${B()}vault/expiring/" data-link>Vault › Expiring & renewals</a>.</span></div>
-    ${focus ? '' : biz.length ? `<div class="st-tbl"><table><thead><tr><th>Obligation</th>${biz.map((b) => `<th>${esc(shortCo(b.name))}</th>`).join('')}</tr></thead><tbody>${OBL.map(([k, t, ok]) => `<tr><td class="k">${t}</td>${biz.map((b) => `<td>${ok(b) ? tog(`auto.${b.id}.${k}`, get(`auto.${b.id}.${k}`, k !== 'scuml')) : '<span class="no">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="st-card"><p style="margin:0;padding:24px 16px;font-size:14px;color:var(--m)">Add a business to choose what Autopilot handles.</p></div>'}
-    <div id="when"></div>${sec('When Autopilot starts')}<div class="st-card">
+const whenCards = () => `${sec('When Autopilot starts')}<div class="st-card">
       ${row('Start work', 'Before each deadline', selk('auto_start', [['60', '60 days before'], ['30', '30 days before'], ['14', '14 days before']], get('auto_start', '30')))}
       ${row('Ask for approval', 'Before paying or filing', selk('auto_ask', [['always', 'Always ask'], ['over', 'Only above the payment threshold']], get('auto_ask', 'always')))}</div>
     ${sec('Who hears about it')}<div class="st-card">
       ${row('Deadline reminders', '', selk('notify.deadlines', [['owner', 'Owner'], ['owner_acc', 'Owner + Accountant'], ['all', 'Everyone']], get('notify.deadlines', 'owner_acc')))}
       ${row('CAC or NRS queries', '', selk('notify.queries', [['owner', 'Owner'], ['owner_admins', 'Owner + Admins']], get('notify.queries', 'owner_admins')))}
-      ${row('Weekly summary', 'Every Monday 8am by email', soon)}</div></div>`);
+      ${row('Weekly summary', 'Every Monday 8am by email', soon)}</div>`;
+function compliance(focus) {
+  const biz = C().D.businesses || [];
+  shell(focus ? 'reminders' : 'compliance', `<div class="st w760">${head(focus ? 'Reminders' : 'Compliance', focus ? 'When work starts and who hears about deadlines.' : 'Choose what Autopilot files for each business, and when you hear about it.')}
+    <div class="st-note">${di('info', 16)}<span>Autopilot is arriving soon. Your choices are saved and used when it switches on; until then, due dates show in <a href="${B()}vault/expiring/" data-link>Vault › Expiring & renewals</a>.</span></div>
+    ${focus ? '' : biz.length ? `<div class="st-tbl"><table><thead><tr><th>Obligation</th>${biz.map((b) => `<th>${esc(shortCo(b.name))}</th>`).join('')}</tr></thead><tbody>${OBL.map(([k, t, ok]) => `<tr><td class="k">${t}</td>${biz.map((b) => `<td>${ok(b) ? tog(`auto.${b.id}.${k}`, get(`auto.${b.id}.${k}`, k !== 'scuml')) : '<span class="no">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="st-card"><p style="margin:0;padding:24px 16px;font-size:14px;color:var(--m)">Add a business to choose what Autopilot handles.</p></div>'}
+    <div id="when"></div>${whenCards()}</div>`);
   if (focus) $('#when')?.scrollIntoView();
 }
 
@@ -297,16 +301,218 @@ function api() {
     ${sec('Recent events')}<div class="st-card"><div class="st-log"><span>No events yet.</span></div></div></div>`);
 }
 
+// ---------- Web App 08 · Autopilot ----------
+// What Autopilot handles is the same per-business choice as Settings › Compliance (enc_settings.data.auto).
+// Autopilot itself isn't running yet, so nothing here claims a run, a result or a date it can't know.
+const AP_NAME = { ar: 'Annual returns', vat: 'VAT returns', scuml: 'SCUML reporting', tm: 'Trademark watch', permits: 'Permit & licence renewals', cac: 'CAC register changes' };
+const AP_WHEN = { ar: 'Every year, before the CAC deadline', vat: 'Monthly, by the 21st', scuml: 'When SCUML reporting is due', tm: 'Watches for renewals and objections', permits: 'Before each permit or licence expires', cac: 'When your CAC register changes' };
+const AP_DUE = ['ar', 'vat', 'scuml', 'permits'];
+const apDays = () => get('auto_start', '30');
+const FEATURED = () => [
+  ['calendar', 'Annual returns on autopilot', 'Prepares and files your CAC annual returns before the deadline, then sends the receipt to your Vault.', ['ar']],
+  ['invoices', 'Monthly VAT filing', 'Pulls last month’s invoices, works out VAT and files with NRS by the 21st — you just approve.', ['vat']],
+  ['shield', 'Licence renewal watch', `Tracks SCUML, permit and trademark expiry dates and starts renewals ${apDays()} days early.`, ['scuml', 'tm', 'permits']],
+];
+const MORE_EX = () => [
+  ['shield', 'SCUML reporting', 'Keeps your SCUML reporting up to date for each business.', ['scuml']],
+  ['spark', 'Trademark watch', 'Watches your registered marks for renewal dates and objections.', ['tm']],
+  ['file', 'Permit & licence renewals', `Starts each permit or licence renewal ${apDays()} days before it expires.`, ['permits']],
+  ['users', 'CAC register changes', 'Files director, share and address changes with CAC after you approve them.', ['cac']],
+];
+const apOn = (b, k) => get(`auto.${b.id}.${k}`, k !== 'scuml');
+function apRows() {
+  const biz = C().D.businesses || [];
+  const out = [];
+  for (const b of biz) for (const [k, , ok] of OBL) {
+    if (!ok(b)) continue;
+    const v = get(`auto.${b.id}.${k}`);
+    if (v === undefined && k === 'scuml') continue; // SCUML is off unless chosen, as in Compliance
+    out.push({ b, k, on: apOn(b, k) });
+  }
+  return out;
+}
+function apListHtml() {
+  const biz = C().D.businesses || [];
+  if (!biz.length) return `<div class="apx-empty"><p>Add a business to choose what Autopilot handles.</p><a class="b b-line b-sm" href="${B()}new/" data-link>${di('plus', 14)}Add or register a business</a></div>`;
+  const rows = apRows();
+  if (!rows.length) return '<div class="apx-empty"><p>Nothing on Autopilot yet. Add one of the featured autopilots above.</p></div>';
+  return rows.map(({ b, k, on }) => `<div class="apx-row"><span class="t"><b>${esc(AP_NAME[k])} — ${esc(shortCo(b.name))}</b><small>${on ? `${esc(AP_WHEN[k])}${AP_DUE.includes(k) ? ` · starts ${esc(apDays())} days before` : ''}` : 'Paused'}</small></span>${tog(`auto.${b.id}.${k}`, on)}<a class="dk-icb" href="${B()}settings/compliance/" data-link aria-label="Autopilot settings">${di('more', 16)}</a></div>`).join('');
+}
+const exRow = ([i, t, d, ks]) => `<div class="apx-ex">${di(i, 16)}<span class="t"><b>${esc(t)}</b><small>${esc(d)}</small></span><button class="dk-icb" type="button" data-apx="add" data-k="${ks.join(',')}" aria-label="Add ${esc(t)}">${di('plus', 18)}</button></div>`;
+function autopilot() {
+  if (!/\/dashboard\/autopilot\/?$/.test(location.pathname)) return;
+  const p = C().plan(), tab = W.apTab || 'list';
+  const note = p.slug === 'starter'
+    ? `<div class="st-note">${di('info', 16)}<span>Autopilot comes with Growth and is arriving soon. You can choose what it handles now; it starts once it switches on. <button class="apx-lnk" type="button" data-act="locked">Upgrade</button></span></div>`
+    : `<div class="st-note">${di('info', 16)}<span>Autopilot is arriving soon. Your choices are saved and used when it switches on; until then, due dates show in <a href="${B()}vault/expiring/" data-link>Vault › Expiring & renewals</a>.</span></div>`;
+  C().view.innerHTML = `${kit.top([['Autopilot']])}${ph('Autopilot', B())}<div class="apx">
+    <h1>Autopilot</h1>
+    <div class="apx-box"><form class="apx-comp" data-apxform novalidate><label class="sr" for="apx-q">Describe an autopilot</label><textarea id="apx-q" name="q" rows="2" maxlength="300" placeholder="Files my annual returns with CAC every June"></textarea><div class="bar"><span class="msg" data-apxmsg role="status" aria-live="polite"></span><button class="go" type="submit" aria-label="Create autopilot">${di('arrowup', 16)}</button></div></form>
+      <div class="apx-feat"><div class="h"><span>Featured autopilots</span><button type="button" data-apx="more" aria-expanded="${!!W.apMore}">${W.apMore ? 'Show fewer' : 'View all examples'}</button></div>${FEATURED().map(exRow).join('')}${W.apMore ? MORE_EX().map(exRow).join('') : ''}</div></div>
+    ${note}
+    <div class="apx-tabs" role="tablist" aria-label="Autopilot"><button type="button" role="tab" data-apx="tab" data-t="list" aria-selected="${tab === 'list'}">Autopilots</button><button type="button" role="tab" data-apx="tab" data-t="rem" aria-selected="${tab === 'rem'}">Reminders</button><span class="sp"></span><button class="b b-dark" type="button" data-apx="create">${di('plus', 16)}Create autopilot</button></div>
+    ${tab === 'list' ? `<div class="apx-list" data-aplist>${apListHtml()}</div>` : `<div class="apx-rem">${whenCards()}<p class="apx-foot">Due dates for every business are in <a href="${B()}vault/expiring/" data-link>Vault › Expiring & renewals</a>.</p></div>`}
+  </div>`;
+}
+function apView() {
+  css();
+  queueMicrotask(async () => { try { await load(); autopilot(); } catch (err) { C().view.innerHTML = `${kit.top([['Autopilot']])}${ph('Autopilot', B())}<div class="apx"><p>${esc(friendly(err))}</p></div>`; } });
+  return `${kit.top([['Autopilot']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+}
+// Turn obligations on for the businesses they apply to (one business if the text names it).
+function apAdd(keys, only) {
+  const biz = (C().D.businesses || []).filter((b) => !only || b.id === only.id);
+  const done = [];
+  for (const k of keys) { const ok = OBL.find((o) => o[0] === k)?.[2]; for (const b of biz) if (ok?.(b)) { put(`auto.${b.id}.${k}`, true); done.push([k, b]); } }
+  return done;
+}
+function apParse(q) {
+  const t = q.toLowerCase();
+  const keys = [[/annual return/, 'ar'], [/\bvat\b/, 'vat'], [/scuml/, 'scuml'], [/trade ?mark/, 'tm'], [/permit|licen[cs]e|nafdac|renewal/, 'permits'], [/director|shareholder|share capital|registered address|change of address|register change/, 'cac']].filter(([re]) => re.test(t)).map(([, k]) => k);
+  const b = (C().D.businesses || []).find((x) => { const n = shortCo(x.name).toLowerCase(); return n && t.includes(n); });
+  return { keys: [...new Set(keys)], biz: b || null };
+}
+
+// ---------- Web App 13 · Settings › Wallet & usage ----------
+// Spend comes from paid filings (amount and payment date); the wallet isn't open yet, so its balance shows as not open.
+const UX_CAT = { company: 'reg', 'business-name': 'reg', 'annual-returns': 'comp', 'change-of-directors': 'comp', 'share-capital': 'comp', 'change-of-address': 'comp', 'certified-true-copy': 'comp', scuml: 'lic', trademark: 'lic' };
+const UX_CATS = [['reg', 'Registrations', 'var(--bl)'], ['comp', 'Compliance & changes', 'var(--gr)'], ['lic', 'Licences', 'var(--amb)'], ['other', 'Other', 'var(--ic)']];
+const UX_COL = ['var(--bl)', 'var(--gr)', 'var(--amb)', 'var(--pu)', '#ec4899', '#14b8a6'];
+const mdy = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function uxRange(k) {
+  const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+  const r = k === 'last' ? [new Date(y, m - 1, 1), new Date(y, m, 1)] : k === 'q' ? [new Date(y, m - 2, 1), new Date(y, m + 1, 1)] : k === 'year' ? [new Date(y, 0, 1), new Date(y + 1, 0, 1)] : [new Date(y, m, 1), new Date(y, m + 1, 1)];
+  const span = `${mdy(r[0])} – ${mdy(new Date(r[1] - 864e5))}`;
+  return { from: r[0], to: r[1], label: `${{ this: 'This month', last: 'Last month', q: 'Last 3 months', year: 'This year' }[k] || 'This month'} (${span})`, word: { this: 'this month', last: 'last month', q: 'in the last 3 months', year: 'this year' }[k] || 'this month' };
+}
+const uxIn = (d, r) => d && new Date(d) >= r.from && new Date(d) < r.to;
+const uxSvc = (f) => ((C().D.filings || []).find((x) => x.id === f.id)?.filing_prices?.service || f.title || f.filing_slug);
+const uxBiz = (id) => shortCo((C().D.businesses || []).find((b) => b.id === id)?.name || '') || 'No business';
+const kfmt = (v) => (v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : `${+(v / 1e3).toFixed(1)}k`);
+function niceTop(max) { if (max <= 0) return 0; const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)); const step = [1, 1.5, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw); return step * 4; }
+function uxBuckets(r, grain) {
+  const out = [];
+  let d = new Date(r.from);
+  if (grain === 'week') { const dow = (d.getDay() + 6) % 7; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow); }
+  while (d < r.to) {
+    const next = grain === 'month' ? new Date(d.getFullYear(), d.getMonth() + 1, 1) : new Date(d.getFullYear(), d.getMonth(), d.getDate() + (grain === 'week' ? 7 : 1));
+    out.push({ from: d, to: next, label: grain === 'month' ? d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : grain === 'week' ? `Week of ${mdy(d < r.from ? r.from : d)}` : mdy(d) });
+    d = next;
+  }
+  return out;
+}
+function uxChart(paid, r) {
+  const by = W.uxBy || 'service', grain = W.uxGrain || 'day';
+  const groups = by === 'biz'
+    ? [...(C().D.businesses || []).map((b, i) => [b.id, shortCo(b.name), UX_COL[i % UX_COL.length]]), ['', 'No business', 'var(--ic)']]
+    : UX_CATS;
+  const key = (f) => (by === 'biz' ? f.business_id || '' : UX_CAT[f.filing_slug] || 'other');
+  const bks = uxBuckets(r, grain).map((b) => { const rows = paid.filter((f) => new Date(f.paid_at) >= b.from && new Date(f.paid_at) < b.to); const parts = groups.map(([g]) => rows.filter((f) => key(f) === g).reduce((s, f) => s + Number(f.amount_ngn || 0), 0)); return { ...b, parts, total: parts.reduce((s, x) => s + x, 0) }; });
+  const top = niceTop(Math.max(0, ...bks.map((b) => b.total)));
+  const used = groups.filter((g, i) => bks.some((b) => b.parts[i] > 0));
+  const legend = (used.length ? used : by === 'biz' ? groups.filter(([g]) => g) : UX_CATS.slice(0, 3)).map(([, t, c]) => `<li><i style="background:${c}"></i>${esc(t)}</li>`).join('');
+  const ticks = [4, 3, 2, 1, 0].map((i) => `<span style="top:${(4 - i) * 25}%">${top ? kfmt((top / 4) * i) : i ? '' : '0'}</span>`).join('');
+  const bars = bks.map((b) => `<div class="c"${b.total ? ` title="${esc(b.label)} · ${esc(money(b.total))}"` : ''}>${b.total ? `<div class="s" style="height:${(b.total / top) * 100}%">${b.parts.map((v, i) => (v ? `<i style="flex:${v};background:${groups[i][2]}"></i>` : '')).join('')}</div>` : ''}</div>`).join('');
+  return `<div class="ux-plot"><div class="ux-y" aria-hidden="true">${ticks}</div><div class="ux-area"><div class="ux-grid" aria-hidden="true">${[0, 1, 2, 3, 4].map((i) => `<i style="top:${i * 25}%"></i>`).join('')}</div><div class="ux-bars${bks.length > 40 ? ' dense' : ''}" role="img" aria-label="Spend ${esc(r.word)}: ${esc(money(bks.reduce((s, b) => s + b.total, 0)))}">${bars}</div>${top ? '' : '<p class="ux-none">No spend in this period</p>'}<div class="ux-x" aria-hidden="true"><span>${esc(bks[0]?.label || '')}</span><span>${esc(bks.at(-1)?.label || '')}</span></div></div><ul class="ux-leg">${legend}</ul></div>`;
+}
+const uxSel = (k, opts, v, w) => `<label class="ux-sel" style="width:${w}px"><select data-uxsel="${k}" aria-label="${esc(opts.find((o) => o[0] === v)?.[1] || '')}">${opts.map(([val, t]) => `<option value="${val}"${val === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${di('updown', 14)}</label>`;
+async function usage() {
+  if (!S.ux || Date.now() - S.ux.at > 60000) {
+    const { data, error } = await sb.from('enc_filings').select('id, business_id, filing_slug, title, mode, status, amount_ngn, payment_status, paid_at, submitted_at').order('paid_at', { ascending: false, nullsFirst: false }).limit(2000);
+    if (error) throw error;
+    S.ux = { at: Date.now(), rows: data || [] };
+  }
+  drawUsage();
+}
+function drawUsage() {
+  if (!/settings\/usage/.test(location.pathname)) return;
+  const tab = W.uxTab || 'usage', sub = W.uxSub || 'all', per = W.uxPer || 'this', r = uxRange(per);
+  const rows = S.ux.rows, paid = rows.filter((f) => f.payment_status === 'paid' && f.paid_at);
+  const inR = paid.filter((f) => uxIn(f.paid_at, r));
+  const spent = inR.reduce((s, f) => s + Number(f.amount_ngn || 0), 0);
+  const filed = rows.filter((f) => uxIn(f.submitted_at, r));
+  const tabs = [['usage', 'Usage'], ['tx', 'Transactions'], ['st', 'Statements']].map(([k, t]) => `<button type="button" role="tab" data-ux="tab" data-t="${k}" aria-selected="${k === tab}">${t}</button>`).join('');
+  const bar = `<div class="ux-bar"><div class="ux-tabs" role="tablist" aria-label="Wallet & usage">${tabs}</div><span class="sp"></span>${tab === 'st' ? '' : uxSel('per', ['this', 'last', 'q', 'year'].map((k) => [k, uxRange(k).label]), per, 250)}</div>`;
+  let body;
+  if (tab === 'usage') {
+    const bizRows = [...(C().D.businesses || []).map((b) => b.id), ''].map((id) => ({ id, spent: inR.filter((f) => (f.business_id || '') === id).reduce((s, f) => s + Number(f.amount_ngn || 0), 0), filed: filed.filter((f) => (f.business_id || '') === id).length })).filter((x) => x.id || x.spent || x.filed);
+    body = `<div class="ux-subtabs" role="tablist" aria-label="View"><button type="button" role="tab" data-ux="sub" data-t="all" aria-selected="${sub === 'all'}">Overall</button><button type="button" role="tab" data-ux="sub" data-t="biz" aria-selected="${sub === 'biz'}">By business</button></div>
+      <div class="ux-h"><h2>Wallet</h2><span class="ux-info" tabindex="0" role="img" aria-label="About the wallet" title="Your Encirco wallet will hold funds for filing fees and plan payments. It isn’t open yet, so filings are paid at checkout.">${di('info', 15)}</span><span class="sp"></span><button class="b b-blue" type="button" data-act="soon" data-what="Wallet funding">Fund wallet</button></div>
+      ${sub === 'all' ? `<div class="ux-stats"><div><small>Wallet balance</small><b>—</b><em>Not open yet</em></div><div><small>Spent ${esc(r.word)}</small><b>${esc(money(spent))}</b></div><div><small>Filings ${esc(r.word)}</small><b>${filed.length}</b></div></div>`
+        : `<div class="st-tbl"><table><thead><tr><th>Business</th><th>Spent ${esc(r.word)}</th><th>Filings ${esc(r.word)}</th></tr></thead><tbody>${bizRows.length ? bizRows.map((x) => `<tr><td class="k">${esc(uxBiz(x.id))}</td><td>${esc(money(x.spent))}</td><td>${x.filed}</td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center">No businesses yet.</td></tr>'}</tbody></table></div>`}
+      <div class="ux-card"><div class="ux-ch"><h2>Spend over time</h2>${uxSel('by', [['service', 'By service'], ['biz', 'By business']], W.uxBy || 'service', 140)}${uxSel('grain', [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']], W.uxGrain || 'day', 120)}</div>${uxChart(paid, r)}</div>`;
+  } else if (tab === 'tx') {
+    body = `<div class="st-tbl">${inR.length ? `<table><thead><tr><th>Date</th><th>Description</th><th class="hm">Business</th><th>Amount</th><th></th></tr></thead><tbody>${inR.map((f) => `<tr><td class="k">${short(f.paid_at)}</td><td>${esc(uxSvc(f))}</td><td class="hm">${esc(uxBiz(f.business_id))}</td><td>${f.amount_ngn != null ? esc(money(f.amount_ngn)) : '—'}</td><td style="text-align:right"><a class="b b-ghost b-sm" href="${fHref(f)}" data-link>View</a></td></tr>`).join('')}</tbody></table>` : `<p class="ux-empty">No payments ${esc(r.word)}. Filings you pay for show here.</p>`}</div>`;
+  } else {
+    const months = {};
+    for (const f of paid) { const d = new Date(f.paid_at), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; (months[k] ||= []).push(f); }
+    const ks = Object.keys(months).sort().reverse();
+    body = `<div class="st-tbl">${ks.length ? `<table><thead><tr><th>Month</th><th>Payments</th><th>Total</th><th></th></tr></thead><tbody>${ks.map((k) => { const [y, m] = k.split('-').map(Number); return `<tr><td class="k">${new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</td><td>${months[k].length}</td><td>${esc(money(months[k].reduce((s, f) => s + Number(f.amount_ngn || 0), 0)))}</td><td style="text-align:right"><button class="b b-ghost b-sm" type="button" data-ux="csv" data-m="${k}">${di('download', 14)}Download CSV</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="ux-empty">No statements yet. A statement appears for each month you pay for a filing.</p>'}</div>`;
+    S.uxMonths = months;
+  }
+  shell('usage', `${bar}<div class="ux"><a class="ux-back" href="${B()}settings/billing/" data-link>${di('back', 15)}Back to organization</a>${body}</div>`);
+}
+function uxCsv(k) {
+  const rows = S.uxMonths?.[k] || [];
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = ['Date,Description,Business,Amount (NGN),Reference', ...rows.map((f) => [new Date(f.paid_at).toISOString().slice(0, 10), uxSvc(f), uxBiz(f.business_id), f.amount_ngn ?? '', `ENC-${f.id.slice(0, 8).toUpperCase()}`].map(q).join(','))].join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const l = document.createElement('a'); l.href = url; l.download = `encirco-statement-${k}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+const AP_CSS = `@media (min-width:900px){.ap-main>.apx{width:660px!important;max-width:calc(100% - 64px)!important;margin:24px auto 64px!important}.ap-main>.ux-bar{width:auto!important;max-width:none!important;margin:0!important}.ap-main>.ux{width:866px!important;max-width:calc(100% - 64px)!important;margin:4px auto 64px!important}}
+.apx{display:flex;flex-direction:column;gap:16px}.apx h1{margin:0;font-size:18px;line-height:26px;font-weight:500;letter-spacing:-.144px;color:var(--k)}
+.apx-box{border:1px solid var(--ln);border-radius:16px;background:var(--mu);overflow:hidden}
+.apx-comp{display:flex;flex-direction:column;margin:-1px;padding:14px 12px 12px 16px;border:1px solid var(--ln);border-radius:16px;background:var(--cd)}
+.apx-comp textarea{min-height:44px;padding:0;border:0;outline:0;resize:none;background:none;font:inherit;font-size:15px;line-height:22px;letter-spacing:-.045px;color:var(--k)}.apx-comp textarea::placeholder{color:var(--f)}
+.apx-comp .bar{display:flex;align-items:center;gap:8px;margin-top:22px}.apx-comp .msg{flex:1;font-size:13px;line-height:18px;color:var(--m)}
+.apx-comp .go{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:14px;background:var(--dark);color:var(--onDark);cursor:pointer}.apx-comp:has(textarea:placeholder-shown) .go{background:var(--f);color:#fff}
+.apx-comp:focus-within{border-color:var(--ln3)}.apx-comp .go:focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+.apx-feat{display:flex;flex-direction:column;gap:4px;padding:12px 16px 10px}
+.apx-feat .h{display:flex;align-items:center;font-size:14px;line-height:20px;color:var(--m)}.apx-feat .h span{flex:1}.apx-feat .h button,.apx-lnk{padding:0;border:0;background:none;font:inherit;color:var(--m);cursor:pointer}.apx-feat .h button:hover{color:var(--k)}.apx-lnk{color:var(--bl)}
+.apx-ex{display:flex;align-items:flex-start;gap:10px;padding:7px 0}.apx-ex>.dk-i{margin-top:3px;color:var(--k2)}
+.apx-ex .t,.apx-row .t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.apx-ex b{font-size:15px;line-height:22px;font-weight:500;letter-spacing:-.045px;color:var(--k)}
+.apx-ex small,.apx-row small{font-size:14px;line-height:20px;letter-spacing:-.028px;color:var(--m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apx-ex .dk-icb{flex:none;width:24px;height:24px;margin:-1px -3px 0 0;color:var(--ic)}
+.apx-tabs,.ux-tabs,.ux-subtabs{display:flex;align-items:center;gap:4px}.apx-tabs{margin-top:20px}.apx-tabs .sp,.ux-bar .sp,.ux-h .sp{flex:1}
+.apx-tabs [role=tab],.ux-tabs [role=tab],.ux-subtabs [role=tab]{height:30px;padding:0 12px;border:0;border-radius:6px;background:none;font:inherit;font-size:14px;line-height:20px;color:var(--m);cursor:pointer}
+.apx-tabs [aria-selected=true],.ux-tabs [aria-selected=true],.ux-subtabs [aria-selected=true]{background:var(--mu);color:var(--k)}
+.apx-list{display:flex;flex-direction:column;border:1px solid var(--ln);border-radius:10px;background:var(--cd);overflow:hidden}
+.apx-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--ln2)}.apx-row:first-child{border-top:0}
+.apx-row b{font-size:15px;line-height:22px;font-weight:400;letter-spacing:-.045px;color:var(--k);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apx-row .dk-icb{width:24px;height:24px;color:var(--ic)}
+.apx-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:28px 16px;text-align:center}.apx-empty p{margin:0;font-size:14px;line-height:20px;color:var(--m)}
+.apx-rem{display:flex;flex-direction:column;gap:12px}.apx-foot{margin:0;font-size:13px;line-height:18px;color:var(--m)}.apx-foot a,.st-note a{color:var(--bl)}
+.ux-bar{display:flex;align-items:center;gap:4px;height:52px;padding:0 16px;border-bottom:1px solid var(--ln)}
+.ux-sel{position:relative;display:inline-flex;align-items:center;flex:none;height:32px;box-sizing:border-box;border:1px solid var(--ln);border-radius:6px;background:var(--cd)}
+.ux-sel select{appearance:none;-webkit-appearance:none;width:100%;height:100%;padding:0 30px 0 12px;border:0;outline:0;background:none;font:inherit;font-size:14px;line-height:20px;color:var(--k);cursor:pointer;text-overflow:ellipsis}.ux-sel .dk-i{position:absolute;right:8px;color:var(--ic);pointer-events:none}.ux-sel:focus-within{border-color:var(--bl)}
+.ux{display:flex;flex-direction:column;align-items:flex-start;gap:14px}.ux>*{align-self:stretch}.ux>.ux-back,.ux>.ux-subtabs{align-self:flex-start}
+.ux-back{display:inline-flex;align-items:center;gap:6px;font-size:14px;line-height:20px;color:var(--m);text-decoration:none}.ux-back:hover{color:var(--k)}
+.ux-h,.ux-ch{display:flex;align-items:center;gap:8px}.ux-h h2,.ux-ch h2{margin:0;font-size:16px;line-height:24px;font-weight:500;letter-spacing:-.08px;color:var(--k)}.ux-ch h2{flex:1}.ux-info{display:inline-grid;color:var(--ic);cursor:help}
+.ux-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ux-stats>div{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--ln);border-radius:10px;background:var(--cd)}
+.ux-stats small{font-size:14px;line-height:20px;color:var(--m)}.ux-stats b{font-size:18px;line-height:26px;font-weight:400;letter-spacing:-.144px;color:var(--k)}.ux-stats em{font-style:normal;font-size:13px;line-height:18px;color:var(--f)}
+.ux-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--ln);border-radius:10px;background:var(--cd)}
+.ux-plot{position:relative;display:flex;gap:0;height:260px;font-size:12px;line-height:16px;color:var(--f)}
+.ux-y{position:relative;flex:none;width:44px;margin:30px 0}.ux-y span{position:absolute;left:0;transform:translateY(-50%)}
+.ux-area{position:relative;flex:1;min-width:0;margin:30px 0}.ux-grid i{position:absolute;left:0;right:0;height:1px;background:var(--ln2)}
+.ux-bars{position:absolute;inset:0;display:flex;align-items:flex-end}.ux-bars .c{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.ux-bars .s{display:flex;flex-direction:column-reverse;width:14px;max-width:70%}.ux-bars.dense .s{width:100%;max-width:6px}.ux-bars .s i{display:block;min-height:1px}
+.ux-none{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:14px;color:var(--m)}
+.ux-x{position:absolute;left:0;right:0;top:calc(100% + 8px);display:flex;justify-content:space-between}
+.ux-leg{display:flex;flex-direction:column;justify-content:center;gap:8px;flex:none;width:120px;margin:0;padding:0 0 0 26px;list-style:none;color:var(--m)}.ux-leg li{display:flex;align-items:center;gap:6px;white-space:nowrap}.ux-leg i{flex:none;width:12px;height:12px;border-radius:2px}
+.ux-empty{margin:0;padding:28px 16px;text-align:center;font-size:14px;line-height:20px;color:var(--m)}
+@media (max-width:899px){.apx,.ux{margin:0 16px;padding:12px 0 120px}.ux-bar{flex-wrap:wrap;height:auto;padding:8px 16px;gap:8px}.ux-bar .ux-sel{width:100%!important}.ux-stats{grid-template-columns:1fr}.ux-plot{height:220px}.ux-leg{display:none}.apx-row small{white-space:normal}}`;
+
 // ---------- Routes ----------
-const PAGES = { general, preferences, connections, members, approvals, billing, invoices, compliance: () => compliance(false), reminders: () => compliance(true), api };
+const PAGES = { general, preferences, connections, members, approvals, billing, invoices, compliance: () => compliance(false), reminders: () => compliance(true), api, usage: () => usage().catch((err) => shell('usage', `<div class="st"><p>${esc(friendly(err))}</p></div>`)) };
 FLOW_ROUTES.unshift(
+  [/^\/dashboard\/autopilot\/?$/, apView, 'autopilot'],
   [/^\/dashboard\/more\/?$/, indexView, 'more'],
   [/^\/dashboard\/settings\/?$/, () => { queueMicrotask(() => C().go(`${B()}${desk() ? 'settings/general/' : 'more/'}`)); return ''; }, 'more'],
   [/^\/dashboard\/settings\/([a-z]+)\/?$/, (k) => (PAGES[k] ? view(k === 'approvals' ? 'members' : k, PAGES[k]) : view('general', general)), 'more'],
 );
 
 // ---------- Events ----------
-const onS = () => /\/dashboard\/(settings|more)\b/.test(location.pathname);
+const onS = () => /\/dashboard\/(settings|more|autopilot)\b/.test(location.pathname);
 const repaint = () => { const k = location.pathname.match(/settings\/([a-z]+)/)?.[1]; (PAGES[k] || general)(); };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-st]');
@@ -339,6 +545,7 @@ document.addEventListener('change', async (e) => {
     put(k, v);
     if (k === 'default_biz') { const D = C().D; D.biz = D.businesses.find((x) => x.id === v) || D.biz; try { localStorage.setItem('enc-biz', v); } catch {} }
     if (k.startsWith('rules.')) approvals();
+    if (/\/autopilot\/?$/.test(location.pathname) && (k.startsWith('auto.') || k === 'auto_start') && $('[data-aplist]')) { $('[data-aplist]').innerHTML = apListHtml(); $(`[data-stk="${k}"]`)?.focus(); }
     return;
   }
   if (t.matches('[data-stp]')) {
@@ -378,6 +585,48 @@ document.addEventListener('submit', async (e) => {
   if (error) { btn.disabled = false; m.textContent = friendly(error); return; }
   S.inv = [...(data || []), ...S.inv]; $('[data-stov]')?.remove();
   C().toast(`${list.length} invitation${list.length === 1 ? '' : 's'} saved.`); members();
+});
+// Autopilot page and Wallet & usage
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-apx]');
+  if (a) {
+    const k = a.dataset.apx;
+    if (k === 'tab') { W.apTab = a.dataset.t; return autopilot(); }
+    if (k === 'more') { W.apMore = !W.apMore; return autopilot(); }
+    if (k === 'create') { W.apTab = 'list'; if (!$('[data-aplist]')) autopilot(); return $('#apx-q')?.focus(); }
+    if (k === 'add') {
+      if (!(C().D.businesses || []).length) return C().toast('Add a business first.');
+      const done = apAdd(a.dataset.k.split(','));
+      if (!done.length) return C().toast('That doesn’t apply to your businesses yet.');
+      W.apTab = 'list'; autopilot();
+      const m = $('[data-apxmsg]'); if (m) m.textContent = `Added ${[...new Set(done.map(([x]) => AP_NAME[x]))].join(', ')}.`;
+    }
+    return;
+  }
+  const u = e.target.closest('[data-ux]');
+  if (!u) return;
+  if (u.dataset.ux === 'tab') { W.uxTab = u.dataset.t; return drawUsage(); }
+  if (u.dataset.ux === 'sub') { W.uxSub = u.dataset.t; return drawUsage(); }
+  if (u.dataset.ux === 'csv') uxCsv(u.dataset.m);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; if (!t.matches?.('[data-uxsel]')) return;
+  W[{ per: 'uxPer', by: 'uxBy', grain: 'uxGrain' }[t.dataset.uxsel]] = t.value;
+  if (t.dataset.uxsel === 'per' && t.value === 'year' && (W.uxGrain || 'day') === 'day') W.uxGrain = 'month';
+  drawUsage();
+});
+document.addEventListener('submit', (e) => {
+  const fm = e.target; if (!fm.matches('[data-apxform]')) return;
+  e.preventDefault();
+  const q = fm.elements.q.value.trim(), m = $('[data-apxmsg]', fm);
+  if (!q) return fm.elements.q.focus();
+  if (!(C().D.businesses || []).length) { m.textContent = 'Add a business first, then choose what Autopilot handles.'; return; }
+  const { keys, biz } = apParse(q);
+  if (!keys.length) { m.textContent = 'Autopilot can take on annual returns, VAT, SCUML, trademark watch, permit renewals and CAC register changes. Name one of those.'; return; }
+  const done = apAdd(keys, biz);
+  if (!done.length) { m.textContent = `That doesn’t apply to ${biz ? shortCo(biz.name) : 'your businesses'} yet.`; return; }
+  W.apTab = 'list'; autopilot();
+  const m2 = $('[data-apxmsg]'); if (m2) m2.textContent = `Added ${[...new Set(done.map(([x]) => AP_NAME[x]))].join(', ')}${biz ? ` for ${shortCo(biz.name)}` : ''}.`;
 });
 // Keep the settings sidebar after anything redraws the app sidebar.
 let patched = false;

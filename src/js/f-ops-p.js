@@ -1,0 +1,388 @@
+// Flow 10 · Admin console, partners & platform (Figma AD18 Partner handoffs, AD19 Website & CMS, AD20 Partners & API).
+// Reads real rows only. Partner tables (enc_partners, enc_handoffs, enc_api_keys, …) are proposed in
+// supabase/migrations/20261216120000_ops_partners.sql and not applied yet, so those screens show honest empty states
+// until they are. Website edits go to the real content tables; saves that the database refuses keep the user's input.
+import { FLOW_ROUTES } from './flows.js';
+import { opsKit } from './f-ops.js';
+
+const { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, audit, isAdmin, short, age, N, big, ini } = opsKit;
+
+const CSS = `.opp .op-h h1{font-size:22px;line-height:28px;letter-spacing:-.22px}.opp .op-h p{font-size:13px;line-height:18px}.opp .op-h{align-items:center}
+.opp .op-kpi{gap:4px}.opp .op-kpi span{line-height:18px}.opp .op-kpi b{font-size:22px;line-height:28px;letter-spacing:-.22px}.opp .op-kpi small{font-size:13px;line-height:18px}
+.opp .op-tbl{border-radius:12px}.opp .op-tbl th{height:auto;padding:9px 14px;font-size:13px;line-height:18px}.opp .op-tbl td{height:auto;padding:10px 14px;font-size:13px;line-height:18px}.opp .op-tbl td.k{font-weight:500}.opp .op-tbl tr.on td{background:var(--blbg)}
+.opp .op-tbl tr[data-oppedit]{cursor:pointer}.opp .op-tbl tr[data-oppedit]:hover td{background:var(--mu2)}
+.opp-pl{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;line-height:18px;font-weight:500;letter-spacing:-.012px;white-space:nowrap;background:var(--mu);color:var(--m)}
+.opp-pl.g{background:var(--grbg2);color:var(--gr)}.opp-pl.b{background:var(--blpl);color:var(--bl)}.opp-pl.a{background:var(--ambg);color:var(--am)}.opp-pl.r{background:var(--rdbg);color:var(--rd)}
+.opp-row{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}.opp-row.cms{grid-template-columns:minmax(0,1fr) 360px}.opp-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.opp-det{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--ln);border-radius:12px;background:var(--cd)}
+.opp-dh{display:flex;align-items:center;gap:10px}.opp-dh>span:nth-child(2){display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.opp-dh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.028px;color:var(--k)}.opp-dh small{font-size:13px;line-height:18px;color:var(--m)}
+.opp-lg{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--mu);overflow:hidden;font-size:13px;font-weight:600;color:var(--k)}.opp-lg img{width:100%;height:100%;object-fit:cover}
+.opp-ev{display:flex;gap:10px;align-items:flex-start}.opp-ev>.dk-i{margin-top:1px;color:var(--gr)}.opp-ev.x>.dk-i{color:var(--f)}.opp-ev span{display:flex;flex-direction:column;gap:1px;min-width:0}.opp-ev b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.opp-ev small{font-size:12px;line-height:18px;color:var(--f);overflow-wrap:anywhere}
+.opp-ft{display:flex;gap:8px}.opp-ft .b{flex:1}
+.opp-ch{display:flex;align-items:center;gap:8px}.opp-ch h2{flex:1;margin:0;font-size:16px;line-height:24px;font-weight:400;letter-spacing:-.08px;color:var(--k)}
+.opp-card{gap:10px}.opp-card.s8{gap:8px}
+.opp-ann{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:9px 14px;border-radius:8px;background:#071731;box-sizing:border-box;color:#fff;font-size:12px;line-height:18px;font-weight:500;text-align:center}.opp-ann i{flex:none;padding:1px 6px;border-radius:5px;background:#0061fe;font-style:normal;font-size:11px;line-height:16px;letter-spacing:.22px}
+.opp-ann.blue{background:#0061fe}.opp-ann.blue i{background:#fff;color:#0061fe}.opp-ann.off{opacity:.45}.opp-ann.none{background:var(--mu2);color:var(--m);font-weight:400}.opp-ann.none i{display:none}
+.opp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.opp-f{display:flex;flex-direction:column;gap:4px;min-width:0}.opp-f>span{font-size:13px;line-height:18px;font-weight:500;color:var(--m)}
+.opp .op-in{min-height:34px;padding:0 10px}.opp .op-in input,.opp .op-in select,.opp .op-in textarea{font-size:13px}.opp .op-in.ro{color:var(--k);font-size:13px;line-height:18px;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opp-kvr{display:flex;align-items:center;gap:8px;min-height:30px;font-size:13px;line-height:18px;color:var(--m)}.opp-kvr>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.opp-kvr.k>span:first-child{color:var(--k)}
+.opp-v{display:inline-flex;align-items:center;max-width:180px;height:30px;padding:0 8px;border:1px solid var(--ln);border-radius:6px;background:var(--cd);box-sizing:border-box;font:inherit;font-size:13px;font-weight:500;color:var(--k);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}input.opp-v{width:120px;text-align:right;outline:0}input.opp-v.w{width:180px;text-align:left}input.opp-v:focus{border-color:var(--bl)}
+.opp-acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}.opp-acc div{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--ln);border-radius:12px;background:var(--mu2)}.opp-acc b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.opp-acc small{max-width:260px;font-size:12px;line-height:18px;color:var(--m)}
+.opp-msg{margin:0;font-size:12px;line-height:16px;color:var(--rd)}.opp-msg small{display:block;color:var(--f)}.opp-msg.ok{color:var(--gr)}
+.opp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}.opp-form .w2{grid-column:1/-1}.opp-acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}.opp-acts .opp-msg{flex:1;min-width:200px}
+.opp-chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--k)}
+.opp-key{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--cd)}.opp-key code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--k)}
+.opp-late{display:flex;flex-direction:column;gap:6px}.opp-late a{font-size:13px;color:var(--bl)}
+@media (prefers-color-scheme:dark){body.app .opp-ann:not(.blue):not(.none){background:#0c1b3a}}
+@media (max-width:899px){.opp-row,.opp-row.cms,.opp-fields,.opp-acc{grid-template-columns:1fr}.opp-det{padding:16px}}`;
+function css() { if (!document.getElementById('op-css-p')) { const s = document.createElement('style'); s.id = 'op-css-p'; s.textContent = CSS; document.head.append(s); } }
+
+// ---------- Helpers ----------
+const P = { cms: {}, ho: [], partners: [] };
+const sp = (c, t) => `<span class="opp-pl ${c}">${esc(t)}</span>`;
+const when = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '—');
+const hm = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const pl = (n, w) => `${N(n)} ${w}${n === 1 ? '' : 's'}`;
+const safeImg = (u) => (u && /^(https:\/\/|\/(?!\/))/.test(u) ? u : '');
+const KIND = { bank: 'Bank', reseller: 'Reseller', developer: 'Developer' };
+const HKIND = { bank_account: 'Business account', referral: 'Referral', api: 'API' };
+const HSTAT = { sent: 'Sent', opened: 'Opened', in_progress: 'In progress', needs_info: 'Needs info', done: 'Done', declined: 'Declined' };
+const MSG = { cms: 'Couldn’t save — editing the website from here needs the database update that’s waiting for approval.', partners: 'Couldn’t save — partners, handoffs and API keys need the database update that’s waiting for approval.' };
+// A read that may hit a table that doesn't exist yet: never throws, returns rows or the error.
+async function q(p) { try { const { data, error } = await p; return { rows: error ? [] : data || [], err: error || null }; } catch (err) { return { rows: [], err }; } }
+const local = (m) => Object.assign(new Error(m), { local: true });
+// Updates blocked by row security return no error and no rows, so ask for the row back and treat "none" as refused.
+async function must(p) { const { data, error } = await p; if (error) throw error; if (Array.isArray(data) && !data.length) throw new Error('Nothing was saved — the database refused the change.'); return data; }
+const missing = (err) => /PGRST205|42P01/.test(err?.code || '') || /could not find the table|does not exist|relationship/i.test(err?.message || '');
+const noTables = (err) => (!err ? '' : `<div class="op-ban grey">${di('info', 16)}<span>${missing(err) ? 'Partner data isn’t set up in the database yet. This screen fills in by itself once the database update waiting for approval is applied.' : `Couldn’t load partner data: ${esc(friendly(err))}`}</span></div>`);
+const msgEl = (fm) => $('[data-oppmsg]', fm);
+function showErr(fm, err, area) {
+  const el = msgEl(fm); if (!el) return C().toast(err.local ? err.message : MSG[area]);
+  el.className = 'opp-msg'; el.hidden = false;
+  el.innerHTML = err.local ? esc(err.message) : `${esc(MSG[area])}<small>${esc(friendly(err))}</small>`;
+}
+const rerender = () => C().render?.();
+
+// ---------- AD18 · Partner handoffs ----------
+const HSEL = 'id, ref, partner_id, business_id, filing_id, kind, status, summary, data, due_at, created_at, updated_at, partner:enc_partners(id, name, kind, logo_url, contact_email, sla_hours), business:enc_businesses(name)';
+const hDone = (h) => ['done', 'declined'].includes(h.status);
+const hLate = (h) => !hDone(h) && (h.due_at ? Date.now() > new Date(h.due_at) : (Date.now() - new Date(h.created_at)) / 36e5 > (h.partner?.sla_hours || 48));
+const hOpened = (h) => (h.ev || []).find((e) => e.actor_kind === 'partner');
+const hPill = (h) => (h.status === 'done' ? sp('g', 'Done') : h.status === 'declined' ? sp('r', 'Declined') : h.status === 'needs_info' ? sp('a', 'Needs info') : h.status === 'sent' ? (hLate(h) ? sp('r', 'Not opened') : sp('', 'Sent')) : hLate(h) ? sp('a', 'Late') : sp('b', HSTAT[h.status] || 'In progress'));
+const hCust = (h) => h.business?.name || h.data?.customer || 'Customer';
+const logo = (p) => { const u = safeImg(p?.logo_url); return `<span class="opp-lg">${u ? `<img src="${esc(u)}" alt="">` : ini(p?.name)}</span>`; };
+
+async function handoffs(id) {
+  const [h, p] = await Promise.all([q(sb.from('enc_handoffs').select(HSEL).order('created_at', { ascending: false }).limit(300)), q(sb.from('enc_partners').select('id, name, kind, status, contact_email, sla_hours').order('name'))]);
+  const rows = h.rows; P.ho = rows; P.partners = p.rows;
+  if (rows.length) {
+    const ev = await q(sb.from('enc_handoff_events').select('*').gte('at', rows.at(-1).created_at).order('at').limit(5000));
+    for (const x of rows) x.ev = ev.rows.filter((e) => e.handoff_id === x.id);
+  }
+  const wk = rows.filter((x) => Date.now() - new Date(x.created_at) < 7 * 864e5);
+  const opened = wk.filter((x) => x.status !== 'sent' || hOpened(x));
+  const mins = opened.map((x) => hOpened(x)).filter(Boolean).map((e) => (new Date(e.at) - new Date(rows.find((x) => x.id === e.handoff_id).created_at)) / 6e4);
+  const avg = mins.length ? mins.reduce((s, m) => s + m, 0) / mins.length : null;
+  const done = rows.filter((x) => x.status === 'done'), late = rows.filter(hLate);
+  const lateBy = Object.entries(late.reduce((m, x) => ((m[x.partner?.name || 'Partner'] = (m[x.partner?.name || 'Partner'] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+  const slaH = [...new Set(P.partners.map((x) => x.sla_hours || 48))];
+  const none = !rows.length;
+  const cur = rows.find((x) => x.id === id) || rows[0];
+  const right = `<button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-late"${late.length ? '' : ' disabled'}>Remind all late</button><button class="b b-blue b-sm" type="button" data-opp="toggle" data-t="opp-newho">New handoff</button>`;
+  const lateList = `<div class="op-card" id="opp-late" hidden><div class="opp-ch"><h2>Remind late partners</h2></div><p style="margin:0;font-size:13px;color:var(--m)">Opens an email to each partner in your mail app, listing only their own late requests.</p><div class="opp-late">${Object.values(late.reduce((m, x) => { const k = x.partner_id; (m[k] = m[k] || { p: x.partner, xs: [] }).xs.push(x); return m; }, {})).map(({ p: pt, xs }) => (pt?.contact_email ? `<a href="mailto:${esc(pt.contact_email)}?subject=${encodeURIComponent(`Encirco: ${xs.length} request${xs.length === 1 ? '' : 's'} waiting on you`)}&body=${encodeURIComponent(`Hello,\n\nThese Encirco requests are past the agreed turnaround:\n\n${xs.map((x) => `${x.ref} · ${hCust(x)} · sent ${when(x.created_at)}`).join('\n')}\n\nThank you.`)}">Email ${esc(pt.name)} · ${xs.length} late</a>` : `<span style="font-size:13px;color:var(--m)">${esc(pt?.name || 'Partner')} · ${xs.length} late · no contact email on file</span>`)).join('')}</div></div>`;
+  const newForm = `<div class="op-card" id="opp-newho" hidden><div class="opp-ch"><h2>New handoff</h2></div>${P.partners.length ? `<form class="opp-form" data-oppform="newho">
+      <label class="opp-f"><span>Partner</span><div class="op-in"><select name="partner" required>${P.partners.filter((x) => x.status !== 'paused').map((x) => `<option value="${x.id}">${esc(x.name)} · ${KIND[x.kind] || x.kind}</option>`).join('')}</select></div></label>
+      <label class="opp-f"><span>Customer business</span><div class="op-in"><select name="business" required data-oppbiz><option value="">Loading…</option></select></div></label>
+      <label class="opp-f"><span>Type</span><div class="op-in"><select name="kind">${Object.entries(HKIND).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div></label>
+      <label class="opp-f"><span>Due by (optional)</span><div class="op-in"><input type="date" name="due"></div></label>
+      <label class="opp-f w2"><span>What the partner needs to do</span><div class="op-in"><input name="summary" maxlength="300" required placeholder="e.g. Open a business current account; KYC pack in the case file"></div></label>
+      <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newho">Cancel</button><button class="b b-blue b-sm" type="submit">Create handoff</button></div></form>` : '<p class="op-empty" style="padding:8px 0;text-align:left">Add a partner first in Partners &amp; API — handoffs go to a bank, reseller or developer you’ve added.</p>'}</div>`;
+  const table = tbl([['Customer'], ['Partner'], ['Sent', 'hm'], ['Opened', 'hm'], ['Status']], rows.map((x) => { const o = hOpened(x); return `<tr data-href="${B()}handoffs/${x.id}/"${x === cur ? ' class="on"' : ''}>${td(esc(hCust(x)), 'k')}${td(esc(x.partner?.name || '—'))}${td(when(x.created_at), 'hm')}${td(o ? (sameDay(o.at, x.created_at) ? hm(o.at) : short(o.at).replace(/ \d{4}$/, '')) : '—', 'hm')}${td(hPill(x))}</tr>`; }), 'No handoffs yet. Bank account requests and referrals you send to partners will appear here.');
+  shell('handoffs', [['Partner handoffs']], `${head('Partner handoffs', 'Every request we send to a bank or partner — sent, opened, done.', right)}
+    ${noTables(h.err)}${lateList}${newForm}
+    <div class="op-kpis">${kpi('Sent this week', none ? '—' : N(wk.length), none ? 'Nothing sent yet' : pl(new Set(wk.map((x) => x.partner_id)).size, 'partner'))}${kpi('Opened', none ? '—' : N(opened.length), none || !wk.length ? '—' : `${Math.round((opened.length / wk.length) * 100)}%${avg != null ? ` · avg ${avg < 90 ? `${Math.round(avg)} min` : `${Math.round(avg / 60)}h`}` : ''}`, opened.length ? 'g' : '')}${kpi('Done', none ? '—' : N(done.length), none ? '—' : done.length && done.every((x) => x.kind === 'bank_account') ? 'Account numbers received' : 'Marked done by the partner', done.length ? 'g' : '')}${kpi(`Late (> ${slaH.length === 1 ? `${slaH[0]}h` : 'SLA'})`, none ? '—' : N(late.length), none ? '—' : lateBy[0] ? `${lateBy[0][1]} at ${esc(lateBy[0][0])}` : 'None late', late.length ? 'r' : '')}</div>
+    ${cur ? `<div class="opp-row">${table}${hDetail(cur)}</div>` : table}`, 'opp');
+  if (!P.partners.length) return;
+  const bz = await q(sb.from('enc_businesses').select('id, name').order('name').limit(1000));
+  const sel = $('[data-oppbiz]'); if (sel) sel.innerHTML = `<option value="">Choose a business</option>${bz.rows.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}`;
+}
+function hDetail(x) {
+  const p = x.partner || {}, d = x.data || {};
+  const evs = [[true, `Handed to ${p.name || 'partner'}`, [when(x.created_at), p.contact_email, d.kyc_pack ? 'KYC pack attached' : ''].filter(Boolean).join(' · ')], ...(x.ev || []).map((e) => [true, e.title, [when(e.at), e.actor_name ? `${e.actor_name}${e.actor_kind === 'partner' ? '' : e.actor_kind === 'system' ? '' : ' (Encirco)'}` : '', e.detail].filter(Boolean).join(' · ')])];
+  if (!hDone(x)) evs.push([false, hLate(x) ? 'Waiting on the partner · past the agreed time' : 'Waiting on the partner', x.due_at ? `Due ${when(x.due_at)}` : `Within ${p.sla_hours || 48}h of sending`]);
+  return `<div class="opp-det"><div class="opp-dh">${logo(p)}<span><b>${esc(x.ref)} · ${esc(hCust(x))}</b><small>${esc(p.name || 'Partner')} · ${esc(x.summary || HKIND[x.kind] || x.kind)}</small></span>${hPill(x)}</div>
+    ${evs.map(([ok, t, s]) => `<div class="opp-ev${ok ? '' : ' x'}">${di(ok ? 'checkc' : 'clock', 15)}<span><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></div>`).join('')}
+    <div class="opp-ft">${p.contact_email ? `<a class="b b-line" href="mailto:${esc(p.contact_email)}?subject=${encodeURIComponent(`${x.ref} · ${hCust(x)}`)}">Email partner</a>` : ''}${x.filing_id ? `<a class="b b-line" href="${B()}case/${x.filing_id}/" data-link>Open case</a>` : ''}</div>
+    <form class="op-form" data-oppform="hostatus" data-id="${x.id}"><label>Update status</label><div class="op-in"><select name="status">${Object.entries(HSTAT).map(([k, t]) => `<option value="${k}"${k === x.status ? ' selected' : ''}>${t}</option>`).join('')}</select>${di('down', 14)}</div><div class="op-in"><input name="note" maxlength="300" placeholder="Note for the timeline (optional)"></div><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="submit" style="align-self:flex-start">Save status</button></form></div>`;
+}
+
+// ---------- AD20 · Partners & API ----------
+async function partners() {
+  const [p, m, h, c, k] = await Promise.all([q(sb.from('enc_partners').select('*').order('kind').order('name')), q(sb.from('enc_partner_members').select('partner_id, user_id, name, role')), q(sb.from('enc_handoffs').select('id, partner_id, status, created_at, due_at, partner:enc_partners(sla_hours)').limit(5000)), q(sb.from('enc_partner_commissions').select('partner_id, business_id, amount_ngn, status').limit(5000)), q(sb.from('enc_api_keys').select('partner_id, env, revoked_at, last_used_at').limit(2000))]);
+  const ps = p.rows; P.partners = ps;
+  const of = (rows, id) => rows.filter((x) => x.partner_id === id);
+  const due = (id) => of(c.rows, id).filter((x) => x.status !== 'paid').reduce((s, x) => s + (x.amount_ngn || 0), 0);
+  const keys = (id) => of(k.rows, id).filter((x) => !x.revoked_at);
+  const lateN = (id) => of(h.rows, id).filter(hLate).length;
+  const by = (kd) => ps.filter((x) => x.kind === kd);
+  const none = !ps.length;
+  const banks = by('bank'), res = by('reseller'), devs = by('developer');
+  const liveKeys = k.rows.filter((x) => !x.revoked_at && x.env === 'live');
+  const activity = (x) => {
+    if (x.kind === 'bank') { const l = lateN(x.id); return l ? pl(l, 'late request') : `${pl(of(h.rows, x.id).filter((y) => Date.now() - new Date(y.created_at) < 7 * 864e5).length, 'request')} this week`; }
+    if (x.kind === 'reseller') { const cl = new Set(of(c.rows, x.id).map((y) => y.business_id).filter(Boolean)).size; return `${pl(cl, 'client')} · ${big(due(x.id))} due`; }
+    const ks = keys(x.id), live = ks.filter((y) => y.env === 'live'), last = ks.map((y) => y.last_used_at).filter(Boolean).sort().at(-1);
+    return live.length ? (last ? `Last call ${age(last)} ago` : 'No calls yet') : ks.length ? 'Sandbox only' : 'No keys yet';
+  };
+  const contact = (x) => { const own = of(m.rows, x.id).find((y) => y.role === 'owner'); const who = own?.name || x.contact_email || '—'; return x.kind === 'developer' ? `${who} · ${pl(keys(x.id).length, 'key')}` : `${who} · ${pl(of(m.rows, x.id).length, 'user')}`; };
+  const status = (x) => (x.status === 'paused' ? sp('', 'Paused') : x.status === 'invited' ? sp('b', 'Invited') : x.kind === 'bank' && lateN(x.id) ? sp('a', 'Needs nudge') : x.kind === 'developer' && keys(x.id).length ? (keys(x.id).some((y) => y.env === 'live') ? sp('g', 'Live') : sp('', 'Sandbox')) : sp('g', 'Active'));
+  const ad = isAdmin();
+  const right = `<a class="b b-line b-sm" href="/docs/" target="_blank" rel="noopener">API docs</a>${ad ? '<button class="b b-blue b-sm" type="button" data-opp="toggle" data-t="opp-invite">Invite partner</button>' : ''}`;
+  const invite = ad ? `<div class="op-card" id="opp-invite" hidden><div class="opp-ch"><h2>Invite partner</h2></div><p style="margin:0;font-size:13px;color:var(--m)">Adds them here as invited. No email goes out yet — the Partner portal isn’t live, so share access with them yourself.</p><form class="opp-form" data-oppform="partner">
+      <label class="opp-f"><span>Type</span><div class="op-in"><select name="kind">${Object.entries(KIND).map(([kk, t]) => `<option value="${kk}">${t}</option>`).join('')}</select></div></label>
+      <label class="opp-f"><span>Name</span><div class="op-in"><input name="name" required maxlength="120" placeholder="Organisation name"></div></label>
+      <label class="opp-f"><span>Contact email</span><div class="op-in"><input name="email" type="email" maxlength="200" placeholder="Who we deal with"></div></label>
+      <label class="opp-f"><span>Turnaround (banks, hours)</span><div class="op-in"><input name="sla" inputmode="numeric" value="48"></div></label>
+      <label class="opp-f"><span>Commission % (resellers)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 10"></div></label>
+      <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-invite">Cancel</button><button class="b b-blue b-sm" type="submit">Add partner</button></div></form></div>` : '';
+  shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}
+    ${noTables(p.err)}${invite}
+    <div class="op-kpis">${kpi('Banks', none ? '—' : N(banks.length), none ? 'None yet' : banks.some((x) => x.status !== 'active') ? `${banks.filter((x) => x.status !== 'active').length} not active` : banks.length ? 'All active' : 'None yet', !none && banks.length && banks.every((x) => x.status === 'active') ? 'g' : '')}${kpi('Resellers', none ? '—' : N(res.length), none || !res.length ? 'None yet' : `${big(res.reduce((s, x) => s + due(x.id), 0))} commission due`)}${kpi('Developers', none ? '—' : N(devs.length), none || !devs.length ? 'None yet' : pl(liveKeys.length, 'live API key'))}${kpi('Portal logins today', '—', 'Not tracked yet')}</div>
+    ${tbl([['Partner'], ['Type', 'hm'], ['Contact', 'hm'], ['Activity'], ['Access', 'hm'], ['Status']], ps.map((x) => `<tr data-href="${B()}partners/${x.id}/">${td(esc(x.name), 'k')}${td(KIND[x.kind] || esc(x.kind), 'hm')}${td(esc(contact(x)), 'hm')}${td(esc(activity(x)))}${td(x.kind === 'developer' ? 'API' : 'Portal', 'hm')}${td(status(x))}</tr>`), 'No partners yet. Banks, resellers and developers you add will appear here.')}
+    <div class="opp-acc"><div><b>Bank access</b><small>Request inbox, KYC pack download, mark done, account number</small></div><div><b>Reseller access</b><small>Clients, orders, commission &amp; payouts</small></div><div><b>Developer access</b><small>API keys, MCP server, webhooks, logs, usage</small></div></div>`, 'opp');
+}
+
+async function partner(id) {
+  const p = await q(sb.from('enc_partners').select('*').eq('id', id).maybeSingle());
+  const x = p.err ? null : p.rows && !Array.isArray(p.rows) ? p.rows : null;
+  if (!x) return shell('partners', [['Partners & API', `${B()}partners/`], ['Not found']], `${noTables(p.err)}<div class="op-tbl"><p class="op-empty">Partner not found.</p></div>`, 'opp');
+  const [m, k, w, c, h] = await Promise.all([q(sb.from('enc_partner_members').select('*').eq('partner_id', id).order('created_at')), q(sb.from('enc_api_keys').select('id, name, prefix, env, scopes, last_used_at, created_at, revoked_at').eq('partner_id', id).order('created_at', { ascending: false })), q(sb.from('enc_webhooks').select('*').eq('partner_id', id).order('created_at')), q(sb.from('enc_partner_commissions').select('*').eq('partner_id', id).order('created_at', { ascending: false }).limit(200)), q(sb.from('enc_handoffs').select(HSEL).eq('partner_id', id).order('created_at', { ascending: false }).limit(200))]);
+  const dl = w.rows.length ? await q(sb.from('enc_webhook_deliveries').select('*').in('webhook_id', w.rows.map((y) => y.id)).order('at', { ascending: false }).limit(20)) : { rows: [] };
+  if (!P.partners.some((y) => y.id === x.id)) P.partners = [...P.partners, x];
+  const ad = isAdmin(), ks = k.rows, live = ks.filter((y) => !y.revoked_at);
+  const dueC = c.rows.filter((y) => y.status !== 'paid').reduce((s, y) => s + (y.amount_ngn || 0), 0);
+  const nk = W.oppKey && W.oppKey.pid === id && Date.now() - W.oppKey.t < 6e5 ? W.oppKey : null; if (!nk) W.oppKey = null;
+  const st = x.status === 'paused' ? sp('', 'Paused') : x.status === 'invited' ? sp('b', 'Invited') : sp('g', 'Active');
+  const url = (u) => esc(String(u || '').replace(/^https?:\/\//, ''));
+  shell('partners', [['Partners & API', `${B()}partners/`], [x.name]], `${head(esc(x.name), `${KIND[x.kind] || esc(x.kind)}${x.contact_email ? ` · ${esc(x.contact_email)}` : ''} · added ${short(x.created_at)}${x.kind === 'reseller' && x.commission_pct != null ? ` · ${esc(x.commission_pct)}% commission` : ''}${x.kind === 'bank' ? ` · ${N(x.sla_hours || 48)}h turnaround` : ''}`, `${st}${ad ? `<button class="b b-line b-sm" type="button" data-opp="pstatus" data-id="${x.id}" data-v="${x.status === 'paused' ? 'active' : 'paused'}">${x.status === 'paused' ? 'Reactivate' : 'Pause access'}</button>` : ''}`)}
+    <p class="opp-msg" data-oppmsg-page hidden></p>
+    <div class="op-kpis">${kpi('Handoffs', N(h.rows.length), h.rows.length ? `${h.rows.filter((y) => !hDone(y)).length} open · ${h.rows.filter(hLate).length} late` : 'None yet', h.rows.some(hLate) ? 'r' : '')}${kpi('Commission due', c.rows.length ? money(dueC) : '—', c.rows.length ? `${pl(c.rows.length, 'line')}` : 'None yet')}${kpi('API keys', ks.length ? N(live.length) : '—', ks.length ? `${live.filter((y) => y.env === 'live').length} live · ${live.filter((y) => y.env === 'test').length} test` : 'None yet')}${kpi('Webhooks', w.rows.length ? N(w.rows.filter((y) => y.active).length) : '—', dl.rows[0] ? `Last delivery ${age(dl.rows[0].at)} ago` : 'No deliveries yet')}</div>
+    <h2 class="op-h2">People</h2>
+    ${tbl([['Name'], ['Role'], ['Added', 'hm']], m.rows.map((y) => `<tr>${td(`<span class="op-who"><span class="op-av">${ini(y.name)}</span>${esc(y.name || 'Member')}</span>`)}${td(y.role === 'owner' ? 'Owner' : 'Member')}${td(short(y.created_at), 'hm')}</tr>`), 'No one from this partner has portal access yet.')}
+    <div class="opp-ch"><h2 class="op-h2" style="flex:1">API keys</h2>${ad ? '<button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Generate key</button>' : ''}</div>
+    ${nk ? `<div class="op-ban">${di('lock', 16)}<span style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0"><b>Copy “${esc(nk.name)}” now — it won’t be shown again.</b><span class="opp-key"><code data-oppkey>${esc(nk.key)}</code><button class="b b-line b-sm" type="button" data-opp="copy">${di('copy', 14)}Copy</button></span><span>Only its prefix and a fingerprint are stored. <button class="b b-ghost b-sm" type="button" data-opp="keydone">I’ve copied it</button></span></span></div>` : ''}
+    ${ad ? `<div class="op-card" id="opp-newkey" hidden><form class="opp-form" data-oppform="key" data-id="${x.id}"><label class="opp-f"><span>Key name</span><div class="op-in"><input name="name" required maxlength="80" placeholder="e.g. Production server"></div></label><label class="opp-f"><span>Environment</span><div class="op-in"><select name="env"><option value="test">Test (sandbox)</option><option value="live">Live</option></select></div></label><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Cancel</button><button class="b b-blue b-sm" type="submit">Generate key</button></div></form></div>` : ''}
+    ${tbl([['Name'], ['Key'], ['Env', 'hm'], ['Last used', 'hm'], ['Created', 'hm'], ['Status'], ['']], ks.map((y) => `<tr>${td(esc(y.name), 'k')}${td(`${esc(y.prefix)}…`, 'mono')}${td(y.env === 'live' ? sp('g', 'Live') : sp('', 'Test'), 'hm')}${td(y.last_used_at ? `${age(y.last_used_at)} ago` : 'Never', 'hm')}${td(short(y.created_at), 'hm')}${td(y.revoked_at ? sp('r', 'Revoked') : sp('g', 'Active'))}${td(ad && !y.revoked_at ? `<button class="b b-ghost b-sm" type="button" data-opp="revoke" data-id="${y.id}" style="color:var(--rd)">${W.oppRev === y.id ? 'Click again to revoke' : 'Revoke'}</button>` : '', 'rt')}</tr>`), 'No API keys yet.')}
+    <h2 class="op-h2">Webhooks</h2>
+    ${tbl([['Endpoint'], ['Events', 'hm'], ['Last delivery', 'hm'], ['Status']], w.rows.map((y) => { const d = dl.rows.find((z) => z.webhook_id === y.id); return `<tr>${td(url(y.url), 'mono')}${td(esc((y.events || []).join(', ') || 'All'), 'hm')}${td(d ? `${esc(d.status_code ?? '—')} · ${age(d.at)} ago` : '—', 'hm')}${td(y.active ? sp('g', 'Active') : sp('', 'Off'))}</tr>`; }), 'No webhooks. The partner adds these from the Partner portal.')}
+    ${dl.rows.length ? `<h2 class="op-h2">Recent deliveries</h2>${tbl([['Event'], ['Endpoint', 'hm'], ['Response'], ['Time', 'hm'], ['When', 'hm']], dl.rows.map((d) => `<tr>${td(esc(d.event), 'mono')}${td(url(w.rows.find((y) => y.id === d.webhook_id)?.url), 'hm')}${td(d.status_code >= 200 && d.status_code < 300 ? sp('g', String(d.status_code)) : sp('r', String(d.status_code ?? 'No response')))}${td(d.duration_ms != null ? `${N(d.duration_ms)} ms` : '—', 'hm')}${td(when(d.at), 'hm')}</tr>`), '')}` : ''}
+    ${x.kind === 'reseller' || c.rows.length ? `<h2 class="op-h2">Commission</h2>${tbl([['For'], ['Amount'], ['Status'], ['Date', 'hm']], c.rows.map((y) => `<tr>${td(esc(y.description || '—'))}${td(money(y.amount_ngn || 0))}${td(y.status === 'paid' ? sp('g', 'Paid') : y.status === 'approved' ? sp('b', 'Approved') : sp('a', 'Pending'))}${td(short(y.paid_at || y.created_at), 'hm')}</tr>`), 'No commission yet.')}` : ''}
+    ${x.kind === 'bank' || h.rows.length ? `<h2 class="op-h2">Handoffs</h2>${tbl([['Ref'], ['Customer'], ['Sent', 'hm'], ['Status']], h.rows.map((y) => `<tr data-href="${B()}handoffs/${y.id}/">${td(esc(y.ref), 'mono')}${td(esc(hCust(y)), 'k')}${td(when(y.created_at), 'hm')}${td(hPill(y))}</tr>`), 'No handoffs to this partner yet.')}` : ''}`, 'opp');
+}
+
+// ---------- AD19 · Website & CMS ----------
+const ANN = ['announcement_on', 'announcement_text', 'announcement_link', 'announcement_style'];
+const human = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\burl\b/i, 'URL');
+async function cms(tab = 'posts') {
+  const [s, pl_, po, fq, rv] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('slug, title, excerpt, category, featured, published, published_at, created_at').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort'))]);
+  P.cms = { settings: s.rows, plans: pl_.rows, posts: po.rows, faqs: fq.rows, reviews: rv.rows };
+  const ad = isAdmin(), S = Object.fromEntries(s.rows.map((r) => [r.key, r.value]));
+  const annSet = ANN.some((k) => k in S), on = S.announcement_on === 'true', style = S.announcement_style === 'blue' ? 'blue' : 'navy';
+  const inp = (name, v, ph_ = '', extra = '') => (ad ? `<div class="op-in"><input name="${name}" value="${esc(v)}" placeholder="${esc(ph_)}" data-orig="${esc(v)}"${extra}></div>` : `<div class="op-in ro">${esc(v || '—')}</div>`);
+  const dirtyPill = '<span class="opp-pl a" data-oppdirty hidden>Unpublished</span>';
+  const annCard = `<form class="op-card opp-card" data-oppform="ann"><div class="opp-ch"><h2>Announcement bar</h2>${dirtyPill}${ad ? `<input class="dk-toggle" type="checkbox" name="on" aria-label="Show the announcement bar"${on ? ' checked' : ''}>` : sp(on ? 'g' : '', on ? 'On' : 'Off')}</div>
+      <div class="opp-ann ${S.announcement_text ? `${style}${on ? '' : ' off'}` : 'none'}" data-oppann><i>NEW</i><span data-oppanntxt>${esc(S.announcement_text || 'No announcement set here yet.')}</span></div>
+      <div class="opp-fields"><label class="opp-f"><span>Message</span>${inp('text', S.announcement_text || '', 'What’s new, in one line', ' maxlength="140"')}</label><label class="opp-f"><span>Link</span>${inp('link', S.announcement_link || '', '/pricing/#growth', ' maxlength="200"')}</label><label class="opp-f"><span>Style</span>${ad ? `<div class="op-in"><select name="style" data-orig="${style}"><option value="navy"${style === 'navy' ? ' selected' : ''}>Navy</option><option value="blue"${style === 'blue' ? ' selected' : ''}>Blue</option></select>${di('down', 14)}</div>` : `<div class="op-in ro">${style === 'blue' ? 'Blue' : 'Navy'}</div>`}</label></div>
+      ${annSet ? '' : '<p class="dk-hint">The bar on encir.co today is part of the site template. What you publish here is stored in site settings; the site starts showing it once it reads the bar from settings.</p>'}<p class="opp-msg" data-oppmsg hidden></p></form>`;
+  const tabs = [['posts', 'Posts', po.rows.length], ['faqs', 'FAQs', fq.rows.length], ['reviews', 'Reviews', rv.rows.length]];
+  const T = tabs.find((t) => t[0] === tab) ? tab : 'posts';
+  const status = (r) => (r.published ? sp('g', 'Live') : sp('', 'Draft'));
+  const body = T === 'faqs' ? tbl([['Question'], ['Page'], ['Order', 'hm'], ['Status']], fq.rows.map((r) => `<tr${ad ? ` data-oppedit="faq" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(r.question)}</span>`, 'k')}${td(`/${r.page === 'home' ? '' : esc(r.page) + '/'}`)}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), 'No FAQs yet.')
+    : T === 'reviews' ? tbl([['Review'], ['By'], ['Rating', 'hm'], ['Status']], rv.rows.map((r) => `<tr${ad ? ` data-oppedit="review" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(String(r.quote || '').slice(0, 90))}${String(r.quote || '').length > 90 ? '…' : ''}</span>`, 'k')}${td(`${esc(r.author_name)}${r.author_detail ? ` · ${esc(r.author_detail)}` : ''}`)}${td(r.rating ? `${N(r.rating)} / 5` : '—', 'hm')}${td(status(r))}</tr>`), 'No reviews on the site yet. Reviews you add show on the home page.')
+      : tbl([['Page'], ['URL'], ['Published', 'hm'], ['Status']], po.rows.map((r) => `<tr${ad ? ` data-oppedit="post" data-id="${esc(r.slug)}"` : ''}>${td(`Blog — “${esc(r.title)}”`, 'k')}${td(`/blog/${esc(r.slug)}/`)}${td(r.published_at ? short(r.published_at) : 'Not yet', 'hm')}${td(r.featured && r.published ? `${status(r)} ${sp('b', 'Featured')}` : status(r))}</tr>`), 'No posts yet.');
+  const plans = pl_.rows.flatMap((r) => (r.price_monthly_ngn != null || r.price_yearly_ngn != null ? [[`m:${r.slug}`, `${r.name} / month`, r.price_monthly_ngn], [`y:${r.slug}`, `${r.name} / month, yearly`, r.price_yearly_ngn]].filter((z) => z[2] != null) : [[`l:${r.slug}`, r.name, r.price_label || '']]));
+  const plansCard = `<form class="op-card opp-card s8" data-oppform="plans"><div class="opp-ch"><h2>Plan prices</h2>${dirtyPill}</div>
+      ${plans.map(([n, t, v]) => `<div class="opp-kvr"><span>${esc(t)}</span>${ad ? `<input class="opp-v" name="${esc(n)}" value="${esc(n[0] === 'l' ? v : N(v))}" data-orig="${esc(n[0] === 'l' ? v : N(v))}" ${n[0] === 'l' ? 'maxlength="30"' : 'inputmode="numeric"'} aria-label="${esc(t)}">` : `<span class="opp-v">${esc(n[0] === 'l' ? v || '—' : money(v))}</span>`}</div>`).join('') || '<p class="op-empty" style="padding:8px 0">No plans published.</p>'}<p class="opp-msg" data-oppmsg hidden></p></form>`;
+  const sets = s.rows.filter((r) => !ANN.includes(r.key));
+  const setCard = `<form class="op-card opp-card s8" data-oppform="settings"><div class="opp-ch"><h2>Site settings</h2>${dirtyPill}</div>
+      ${sets.map((r) => `<div class="opp-kvr k"><span title="${esc(r.key)}">${esc(human(r.key))}</span>${ad ? `<input class="opp-v w" name="${esc(r.key)}" value="${esc(r.value)}" data-orig="${esc(r.value)}" aria-label="${esc(human(r.key))}">` : `<span class="opp-v" title="${esc(r.value)}">${esc(r.value || '—')}</span>`}</div>`).join('') || '<p class="op-empty" style="padding:8px 0">No settings.</p>'}<p class="opp-msg" data-oppmsg hidden></p></form>`;
+  const right = `<a class="b b-line b-sm" href="/" target="_blank" rel="noopener">Preview site</a>${ad ? '<button class="b b-blue b-sm" type="button" data-opp="publish">Publish changes</button>' : ''}`;
+  shell('cms', [['Website & CMS']], `${head('Website &amp; CMS', 'Edit encir.co without a developer. Changes go live when you publish.', right)}
+    ${ad ? '' : `<div class="op-ban grey">${di('lock', 16)}<span>Only admins can edit the website. You can see what’s live.</span></div>`}
+    <div class="opp-row cms"><div class="opp-col">${annCard}
+      <div class="opp-ch"><nav class="op-tabs" style="flex:1">${tabs.map(([k, t, n]) => `<a href="${B()}cms/${k === 'posts' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${ad && T !== 'posts' ? `<button class="b b-line b-sm" type="button" data-opp="new" data-k="${T === 'faqs' ? 'faq' : 'review'}">${di('plus', 14)}${T === 'faqs' ? 'New FAQ' : 'New review'}</button>` : ''}</div>
+      <div data-oppeditor></div>${body}
+      ${po.err || fq.err || rv.err ? `<div class="op-ban grey">${di('info', 16)}<span>Some content couldn’t be read: ${esc(friendly(po.err || fq.err || rv.err))}</span></div>` : '<p class="dk-hint">Drafts and hidden rows show here once the database update waiting for approval lets staff read them; until then you see what’s live.</p>'}</div>
+    <div class="opp-col">${plansCard}${setCard}</div></div>`, 'opp');
+}
+function editor(kind, r) {
+  const nw = !r; r = r || {};
+  const tog = (name, v, t) => `<label class="opp-chk"><input class="dk-toggle" type="checkbox" name="${name}"${v ? ' checked' : ''}>${t}</label>`;
+  const f = (t, h, w2) => `<label class="opp-f${w2 ? ' w2' : ''}"><span>${t}</span>${h}</label>`;
+  const inp = (name, v, extra = '') => `<div class="op-in"><input name="${name}" value="${esc(v ?? '')}"${extra}></div>`;
+  const ta = (name, v, rows = 3, extra = '') => `<div class="op-in"><textarea name="${name}" rows="${rows}"${extra}>${esc(v ?? '')}</textarea></div>`;
+  const pages = [...new Set(['home', 'pricing', ...(P.cms.faqs || []).map((x) => x.page)])];
+  const fields = kind === 'faq' ? `${f('Question', inp('question', r.question, ' required maxlength="300"'), 1)}${f('Answer', ta('answer', r.answer, 4, ' required maxlength="3000"'), 1)}${f('Page', `<div class="op-in"><select name="page">${pages.map((pg) => `<option value="${esc(pg)}"${pg === (r.page || 'home') ? ' selected' : ''}>${esc(human(pg))}</option>`).join('')}</select></div>`)}${f('Order', inp('sort', r.sort ?? ((P.cms.faqs || []).length + 1), ' inputmode="numeric"'))}`
+    : kind === 'review' ? `${f('Review', ta('quote', r.quote, 3, ' required maxlength="1000"'), 1)}${f('Name', inp('author_name', r.author_name, ' required maxlength="120"'))}${f('Business or role', inp('author_detail', r.author_detail, ' maxlength="160"'))}${f('Rating (1–5)', inp('rating', r.rating ?? 5, ' inputmode="numeric"'))}${f('Order', inp('sort', r.sort ?? ((P.cms.reviews || []).length + 1), ' inputmode="numeric"'))}`
+      : `${f('Title', inp('title', r.title, ' required maxlength="200"'), 1)}${f('Summary', ta('excerpt', r.excerpt, 2, ' maxlength="400"'), 1)}<p class="dk-hint w2">The article body isn’t edited here yet.</p>`;
+  const flags = `${tog('published', nw ? false : r.published, 'Live on encir.co')}${kind === 'post' ? tog('featured', r.featured, 'Featured') : ''}`;
+  return `<form class="op-card opp-card" data-oppform="${kind}" data-id="${esc(nw ? '' : kind === 'post' ? r.slug : r.id)}" data-dirty="1"><div class="opp-ch"><h2>${nw ? (kind === 'faq' ? 'New FAQ' : 'New review') : kind === 'faq' ? 'Edit FAQ' : kind === 'review' ? 'Edit review' : 'Edit post'}</h2><span class="opp-pl a" data-oppdirty>Unpublished</span></div>
+    <div class="opp-form">${fields}<div class="w2" style="display:flex;gap:16px;flex-wrap:wrap">${flags}</div><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="close">Cancel</button><button class="b b-blue b-sm" type="submit">${nw ? 'Add' : 'Save'}</button></div></div></form>`;
+}
+
+// ---------- Saving ----------
+const int = (v) => { const n = Number(String(v ?? '').replace(/[^\d]/g, '')); return Number.isFinite(n) ? n : 0; };
+const changed = (fm) => $$('input[name][data-orig],select[name][data-orig]', fm).filter((i) => i.value !== i.dataset.orig);
+async function save(fm) {
+  const k = fm.dataset.oppform, fd = new FormData(fm), id = fm.dataset.id, now = new Date().toISOString();
+  if (k === 'ann') {
+    const text = String(fd.get('text') || '').trim();
+    if (fd.get('on') && !text) throw local('Write the message before turning the bar on.');
+    const rows = [['announcement_on', fd.get('on') ? 'true' : 'false'], ['announcement_text', text], ['announcement_link', String(fd.get('link') || '').trim()], ['announcement_style', String(fd.get('style') || 'navy')]].map(([key, value]) => ({ key, value, updated_at: now }));
+    await must(sb.from('enc_site_settings').upsert(rows, { onConflict: 'key' }).select('key'));
+    return audit(`Website · announcement bar ${fd.get('on') ? 'on' : 'off'}${text ? `: ${text.slice(0, 60)}` : ''}`, null, 'CMS');
+  }
+  if (k === 'settings') {
+    const ch = changed(fm); if (!ch.length) return;
+    await must(sb.from('enc_site_settings').upsert(ch.map((i) => ({ key: i.name, value: i.value.trim(), updated_at: now })), { onConflict: 'key' }).select('key'));
+    return audit(`Website · changed ${ch.map((i) => i.name).join(', ')}`, null, 'CMS');
+  }
+  if (k === 'plans') {
+    const by = {}; for (const i of changed(fm)) { const [t, slug] = i.name.split(':'); (by[slug] = by[slug] || {})[{ m: 'price_monthly_ngn', y: 'price_yearly_ngn', l: 'price_label' }[t]] = t === 'l' ? i.value.trim() : int(i.value); }
+    for (const [slug, patch] of Object.entries(by)) { if (Object.entries(patch).some(([c, v]) => c !== 'price_label' && !(v > 0))) throw local('Enter prices as whole naira amounts.'); await must(sb.from('enc_plans').update(patch).eq('slug', slug).select('slug')); }
+    if (Object.keys(by).length) return audit(`Website · plan prices changed (${Object.keys(by).join(', ')})`, null, 'CMS');
+    return;
+  }
+  const pub = !!fd.get('published');
+  if (k === 'faq') {
+    const row = { question: String(fd.get('question') || '').trim(), answer: String(fd.get('answer') || '').trim(), page: String(fd.get('page') || 'home'), sort: int(fd.get('sort')), published: pub };
+    if (!row.question || !row.answer) throw local('Write the question and the answer.');
+    if (id) await must(sb.from('enc_faqs').update(row).eq('id', id).select('id')); else await must(sb.from('enc_faqs').insert(row).select('id'));
+    return audit(`Website · ${id ? 'edited' : 'added'} FAQ “${row.question.slice(0, 60)}”${pub ? '' : ' (hidden)'}`, null, 'CMS');
+  }
+  if (k === 'review') {
+    const row = { quote: String(fd.get('quote') || '').trim(), author_name: String(fd.get('author_name') || '').trim(), author_detail: String(fd.get('author_detail') || '').trim() || null, rating: Math.min(5, Math.max(1, int(fd.get('rating')) || 5)), sort: int(fd.get('sort')), published: pub };
+    if (!row.quote || !row.author_name) throw local('Add the review and who wrote it.');
+    if (id) await must(sb.from('enc_reviews').update(row).eq('id', id).select('id')); else await must(sb.from('enc_reviews').insert(row).select('id'));
+    return audit(`Website · ${id ? 'edited' : 'added'} review by ${row.author_name}${pub ? '' : ' (hidden)'}`, null, 'CMS');
+  }
+  if (k === 'post') {
+    const row = { title: String(fd.get('title') || '').trim(), excerpt: String(fd.get('excerpt') || '').trim(), featured: !!fd.get('featured'), published: pub };
+    if (!row.title) throw local('The post needs a title.');
+    const was = (P.cms.posts || []).find((x) => x.slug === id); if (pub && !was?.published_at) row.published_at = now.slice(0, 10);
+    await must(sb.from('enc_posts').update(row).eq('slug', id).select('slug'));
+    return audit(`Website · edited post “${row.title.slice(0, 60)}”${pub ? '' : ' (unpublished)'}`, null, 'CMS');
+  }
+  if (k === 'newho') {
+    const pt = P.partners.find((x) => x.id === fd.get('partner')); if (!pt) throw local('Choose a partner.');
+    if (!fd.get('business')) throw local('Choose the customer’s business.');
+    const summary = String(fd.get('summary') || '').trim(); if (!summary) throw local('Say what the partner needs to do.');
+    const due = fd.get('due') ? new Date(`${fd.get('due')}T17:00:00+01:00`).toISOString() : null;
+    const [h] = await must(sb.from('enc_handoffs').insert({ partner_id: pt.id, business_id: fd.get('business'), kind: fd.get('kind') || 'bank_account', summary, due_at: due }).select('id, ref'));
+    const { error } = await sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'staff', actor_name: O.me?.name || null, title: `Created for ${pt.name}`, detail: summary }); if (error) throw error;
+    await audit(`Handoff ${h.ref} created for ${pt.name}`, null, h.ref);
+    W.oppGo = `${B()}handoffs/${h.id}/`; return;
+  }
+  if (k === 'hostatus') {
+    const h = P.ho.find((x) => x.id === id); const st = String(fd.get('status')); const note = String(fd.get('note') || '').trim();
+    if (st === h.status && !note) throw local('Change the status or add a note.');
+    if (st !== h.status) await must(sb.from('enc_handoffs').update({ status: st, updated_at: now }).eq('id', id).select('id'));
+    const { error } = await sb.from('enc_handoff_events').insert({ handoff_id: id, actor_kind: 'staff', actor_name: O.me?.name || null, title: st !== h.status ? `Status: ${HSTAT[st]}` : 'Note', detail: note || null }); if (error) throw error;
+    return audit(`Handoff ${h.ref} · ${st !== h.status ? HSTAT[st] : 'note added'}`, null, h.ref);
+  }
+  if (k === 'partner') {
+    const name = String(fd.get('name') || '').trim(); if (!name) throw local('Add the partner’s name.');
+    const kind = String(fd.get('kind')); const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'partner'}-${crypto.getRandomValues(new Uint16Array(1))[0].toString(36)}`;
+    const pct = String(fd.get('pct') || '').trim();
+    const row = { kind, name, slug, status: 'invited', contact_email: String(fd.get('email') || '').trim() || null, sla_hours: kind === 'bank' ? int(fd.get('sla')) || 48 : null, commission_pct: kind === 'reseller' && pct ? Number(pct) : null };
+    if (row.commission_pct != null && !(row.commission_pct >= 0 && row.commission_pct <= 100)) throw local('Commission is a percentage from 0 to 100.');
+    const [p] = await must(sb.from('enc_partners').insert(row).select('id'));
+    await audit(`Partner added · ${name} (${KIND[kind]})`, null, 'Partners');
+    W.oppGo = `${B()}partners/${p.id}/`; return;
+  }
+  if (k === 'key') {
+    const name = String(fd.get('name') || '').trim(); if (!name) throw local('Name the key so you know where it’s used.');
+    const env = fd.get('env') === 'live' ? 'live' : 'test';
+    const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const key = `enc_${env}_${hex(crypto.getRandomValues(new Uint8Array(24)))}`;
+    const prefix = key.slice(0, `enc_${env}_`.length + 6);
+    const key_hash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+    await must(sb.from('enc_api_keys').insert({ partner_id: id, name, prefix, key_hash, env }).select('id'));
+    W.oppKey = { pid: id, key, name, t: Date.now() };
+    return audit(`API key ${prefix}… created (${env}) for ${P.partners.find((x) => x.id === id)?.name || 'partner'}`, null, 'Partners');
+  }
+}
+const AREA = { ann: 'cms', settings: 'cms', plans: 'cms', faq: 'cms', review: 'cms', post: 'cms' };
+async function submitForms(forms, btn) {
+  let ok = 0, bad = 0;
+  if (btn) btn.disabled = true;
+  for (const fm of forms) {
+    const sb_ = $('button[type=submit]', fm); if (sb_) sb_.disabled = true;
+    const m = msgEl(fm); if (m) m.hidden = true;
+    try { await save(fm); ok++; delete fm.dataset.dirty; } catch (err) { bad++; showErr(fm, err, AREA[fm.dataset.oppform] || 'partners'); } finally { if (sb_) sb_.disabled = false; }
+  }
+  if (btn) btn.disabled = false;
+  if (!bad && ok) {
+    C().toast(forms.some((f) => AREA[f.dataset.oppform]) ? 'Published. encir.co shows it on the next page load.' : 'Saved.');
+    O.loaded = 0;
+    if (W.oppGo) { const g = W.oppGo; W.oppGo = null; return C().go(g); }
+    rerender();
+  }
+}
+
+// ---------- Routes ----------
+const pv = (cur, fn) => () => { css(); return view(cur, fn); };
+FLOW_ROUTES.unshift(
+  [/^\/dashboard\/ops\/handoffs\/?$/, pv('handoffs', () => handoffs()), 'more'],
+  [/^\/dashboard\/ops\/handoffs\/([0-9a-f-]{36})\/?$/, (id) => pv('handoffs', () => handoffs(id))(), 'more'],
+  [/^\/dashboard\/ops\/partners\/?$/, pv('partners', partners), 'more'],
+  [/^\/dashboard\/ops\/partners\/([0-9a-f-]{36})\/?$/, (id) => pv('partners', () => partner(id))(), 'more'],
+  [/^\/dashboard\/ops\/cms\/?$/, pv('cms', () => cms('posts')), 'more'],
+  [/^\/dashboard\/ops\/cms\/(faqs|reviews)\/?$/, (t) => pv('cms', () => cms(t))(), 'more'],
+);
+
+// ---------- Events ----------
+const onP = () => /\/dashboard\/ops\/(handoffs|partners|cms)\b/.test(location.pathname);
+function markDirty(fm) { if (!fm || !['ann', 'settings', 'plans'].includes(fm.dataset.oppform)) return; fm.dataset.dirty = '1'; const p = $('[data-oppdirty]', fm); if (p) p.hidden = !changed(fm).length && fm.dataset.oppform !== 'ann'; }
+document.addEventListener('click', async (e) => {
+  if (!onP()) return;
+  const row = e.target.closest('tr[data-oppedit]');
+  if (row && !e.target.closest('a,button,input,select,label')) { const kd = row.dataset.oppedit, r = (P.cms[{ faq: 'faqs', review: 'reviews', post: 'posts' }[kd]] || []).find((x) => String(kd === 'post' ? x.slug : x.id) === row.dataset.id); const slot = $('[data-oppeditor]'); if (slot && r) { slot.innerHTML = editor(kd, r); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('input,textarea', slot)?.focus(); } return; }
+  const b = e.target.closest('[data-opp]'); if (!b) return;
+  const a = b.dataset.opp;
+  if (a === 'toggle') { const el = document.getElementById(b.dataset.t); if (el) { el.hidden = !el.hidden; if (!el.hidden) $('input:not([type=hidden]),select', el)?.focus(); } return; }
+  if (a === 'new') { const slot = $('[data-oppeditor]'); if (slot) { slot.innerHTML = editor(b.dataset.k, null); $('input,textarea', slot)?.focus(); } return; }
+  if (a === 'close') { const slot = $('[data-oppeditor]'); if (slot) slot.innerHTML = ''; return; }
+  if (a === 'publish') { const forms = $$('form[data-oppform][data-dirty]'); if (!forms.length) return C().toast('Nothing to publish — no changes yet.'); return submitForms(forms, b); }
+  if (a === 'copy') { const k = $('[data-oppkey]')?.textContent || ''; try { await navigator.clipboard.writeText(k); C().toast('Key copied.'); } catch { C().toast('Select the key and copy it.'); } return; }
+  if (a === 'keydone') { W.oppKey = null; return rerender(); }
+  const pageMsg = (err) => { const el = $('[data-oppmsg-page]'); if (el) { el.hidden = false; el.innerHTML = `${esc(MSG.partners)}<small>${esc(friendly(err))}</small>`; } else C().toast(MSG.partners); };
+  if (a === 'revoke') {
+    if (W.oppRev !== b.dataset.id) { W.oppRev = b.dataset.id; b.textContent = 'Click again to revoke'; return; }
+    W.oppRev = null; b.disabled = true;
+    try { const [kk] = await must(sb.from('enc_api_keys').update({ revoked_at: new Date().toISOString() }).eq('id', b.dataset.id).select('prefix')); await audit(`API key ${kk.prefix}… revoked`, null, 'Partners'); C().toast('Key revoked.'); rerender(); } catch (err) { b.disabled = false; b.textContent = 'Revoke'; pageMsg(err); }
+    return;
+  }
+  if (a === 'pstatus') {
+    b.disabled = true;
+    try { const [p] = await must(sb.from('enc_partners').update({ status: b.dataset.v }).eq('id', b.dataset.id).select('name')); await audit(`Partner ${p.name} ${b.dataset.v === 'paused' ? 'paused' : 'reactivated'}`, null, 'Partners'); C().toast(b.dataset.v === 'paused' ? 'Access paused.' : 'Reactivated.'); rerender(); } catch (err) { b.disabled = false; pageMsg(err); }
+  }
+});
+document.addEventListener('input', (e) => {
+  if (!onP()) return;
+  const fm = e.target.closest('form[data-oppform]'); if (!fm) return;
+  markDirty(fm);
+  if (fm.dataset.oppform === 'ann') {
+    const fd = new FormData(fm), box = $('[data-oppann]', fm), txt = String(fd.get('text') || '').trim();
+    if (box) { box.className = `opp-ann ${txt ? `${fd.get('style') === 'blue' ? 'blue' : 'navy'}${fd.get('on') ? '' : ' off'}` : 'none'}`; $('[data-oppanntxt]', box).textContent = txt || 'No announcement set here yet.'; }
+  }
+});
+document.addEventListener('change', (e) => { if (onP() && e.target.closest('form[data-oppform]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+document.addEventListener('submit', (e) => {
+  const fm = e.target; if (!fm.matches?.('form[data-oppform]')) return;
+  e.preventDefault();
+  submitForms([fm]);
+});
+// Keep an unsaved edit from being lost by accident.
+window.addEventListener('beforeunload', (e) => { if (onP() && $$('form[data-oppform][data-dirty]').length) { e.preventDefault(); e.returnValue = ''; } });

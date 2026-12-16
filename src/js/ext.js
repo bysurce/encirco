@@ -10,3 +10,4 @@ import './f-inv.js';
 import './f-vault.js';
 import './f-set.js';
 import './f-ops.js';
+import './f-ops-p.js';

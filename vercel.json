@@ -14,7 +14,7 @@
       ]
     },
     {
-      "source": "/(dashboard|login|signup|reset)/(.*)",
+      "source": "/(dashboard|login|signup|reset|partners)/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -31,6 +31,10 @@
     {
       "source": "/dashboard/:path+/",
       "destination": "/dashboard/"
+    },
+    {
+      "source": "/partners/:path+/",
+      "destination": "/partners/"
     }
   ]
 }

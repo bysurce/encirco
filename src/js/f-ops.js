@@ -59,6 +59,34 @@ const CSS = `.op{display:flex;flex-direction:column;gap:20px;width:1116px;max-wi
 .op-nav .op-ws{display:flex;align-items:center;gap:10px;padding:6px 6px 10px}.op-nav .op-logo{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#262626;color:#fff}.op-nav .op-ws>span:nth-child(2){display:flex;flex-direction:column;flex:1}.op-nav .op-ws b{font-size:14px;font-weight:500;color:var(--k)}.op-nav .op-ws small{font-size:12px;color:var(--f)}
 .op-nav .dk-nav a .c{margin-left:auto;font-size:13px;color:var(--f)}.op-nav .dk-nav a.off{color:var(--f)}.op-nav .dk-nav a.off .dk-i{color:var(--f)}
 .op-me{display:flex;align-items:center;gap:10px;margin:8px 9px;padding:10px;border:1px solid var(--ln);border-radius:10px;background:var(--cd)}.op-me>span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0}.op-me b{font-size:14px;font-weight:500;color:var(--k)}.op-me small{font-size:12px;color:var(--gr)}.op-me small.off{color:var(--f)}
+.op-ct{margin:0;font-size:16px;line-height:24px;font-weight:400;color:var(--k)}.op-ch{display:flex;align-items:center;gap:8px}.op-ch .sp{flex:1}.op-ch a{font-size:13px;font-weight:500;color:var(--bl);text-decoration:none}
+.op-pl{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;background:var(--mu);font-size:12px;line-height:18px;font-weight:500;color:var(--m);white-space:nowrap}.op-pl.g{background:var(--grbg2);color:var(--gr)}.op-pl.b{background:var(--blpl);color:var(--bl)}.op-pl.a{background:var(--ambg);color:var(--am)}.op-pl.r{background:var(--rdbg);color:var(--rd)}
+.op-none{display:flex;flex-direction:column;align-items:center;gap:4px;padding:24px 16px;text-align:center}.op-none>.dk-i{margin-bottom:4px;color:var(--f)}.op-none b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-none small{max-width:360px;font-size:12px;line-height:18px;color:var(--f)}
+.op-cc{display:grid;grid-template-columns:380px minmax(0,1fr);gap:16px;align-items:start}.op-cc>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+.op-sw{display:flex;flex-direction:column;padding:6px 16px;border:1px solid var(--ln);border-radius:12px;background:var(--cd)}.op-sw .op-ct{padding:8px 0}
+.op-swr{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln2)}.op-swr>span{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.op-swr b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-swr small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--f)}.op-swr .dk-toggle:disabled{opacity:.55;cursor:not-allowed}
+.op-err{margin:0;padding:8px 0 4px;font-size:12px;line-height:18px;color:var(--rd)}
+.op-feed{display:flex;flex-direction:column}.op-feed>a,.op-feed>div{display:flex;align-items:center;gap:10px;padding:7px 0;color:inherit;text-decoration:none}.op-feed>a:hover b{text-decoration:underline}.op-feed span.c{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.op-feed b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-feed small,.op-feed time{font-size:12px;line-height:18px;color:var(--f)}
+.op-ic{flex:none;color:var(--m)}.op-ic.b{color:var(--bl)}.op-ic.g{color:var(--gr)}.op-ic.a{color:var(--amb,var(--am))}.op-ic.r{color:var(--rd)}
+.op-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.op-quick a{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--ln);border-radius:12px;background:var(--cd);color:inherit;text-decoration:none}.op-quick a:hover{border-color:var(--ln3)}.op-quick .dk-i{color:var(--bl)}.op-quick b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-quick small{font-size:12px;line-height:18px;color:var(--f)}
+.op-kpi b.x{font-size:22px;line-height:28px}
+.op-split{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}.op-split.n{grid-template-columns:minmax(0,1fr) 400px}
+.op-tbl.sm th{height:36px;font-size:13px}.op-tbl.sm td{height:38px;padding:6px 14px;font-size:13px;line-height:18px}.op-tbl.sm td.k{font-weight:500}.op-tbl.sm tr[data-op]{cursor:pointer}.op-tbl.sm tr[data-op]:hover td{background:var(--mu2)}.op-tbl.sm tr.on td{background:var(--blbg)}
+.op-pv{display:flex;flex-direction:column;gap:10px;padding:16px 14px;border:1px solid var(--ln);border-radius:12px;background:var(--cd)}
+.op-meta{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:8px;background:var(--mu2)}.op-meta b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-meta small{font-size:12px;line-height:18px;color:var(--m);overflow-wrap:anywhere}
+.op-mail{border:1px solid var(--ln2);border-radius:10px;overflow:hidden}.op-mail .hd{display:flex;flex-direction:column;gap:4px;padding:18px 22px;background:var(--dark);color:var(--onDark)}.op-mail .hd small{font-size:12px;opacity:.7}.op-mail .hd b{font-size:18px;line-height:26px;font-weight:600}.op-mail .bd{padding:18px 22px;background:var(--cd);font-size:13px;line-height:18px;color:var(--m)}
+.op-vars{display:flex;flex-wrap:wrap;gap:6px}.op-vars code{padding:2px 6px;border-radius:5px;background:var(--mu);font:12px/18px 'JetBrains Mono',ui-monospace,monospace;color:var(--m)}
+.op-autos{display:flex;flex-direction:column;gap:8px;min-width:0}.op-auto{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--cd);font:inherit;text-align:left;color:inherit;cursor:pointer;box-sizing:border-box}.op-auto[aria-pressed=true]{border-color:var(--bl2);background:var(--blbg)}
+.op-auto .ic,.op-step .ic{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:var(--mu);color:var(--k2)}.op-auto>span.c{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.op-auto b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-auto small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:18px;color:var(--f)}.op-auto em{font-style:normal;font-size:12px;line-height:18px;color:var(--m);white-space:nowrap}
+.op-bld{display:flex;flex-direction:column;padding:18px;border:1px solid var(--ln);border-radius:12px;background:var(--cd)}.op-bld .op-ch{padding-bottom:14px}
+.op-step{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ln2);border-radius:10px;background:var(--mu2)}.op-step>.dk-i{flex:none;color:var(--k2)}.op-step>span.c{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.op-step b{font-size:13px;line-height:18px;font-weight:500;color:var(--k)}.op-step small{font-size:12px;line-height:18px;color:var(--f)}
+.op-step .k{flex:none;padding:1px 5px;border-radius:4px;background:var(--mu);font-size:11px;line-height:16px;font-weight:500;letter-spacing:.22px;color:var(--m)}.op-step .k.w{background:var(--bl);color:#fff}.op-ln{height:12px;margin-left:28px;border-left:2px solid var(--ln)}.op-bld .ft{padding-top:14px;font-size:12px;line-height:18px;color:var(--f)}
+.op-fun{display:flex;flex-direction:column;gap:10px}.op-fun div{display:flex;align-items:center;gap:10px}.op-fun span{flex:none;width:130px;font-size:13px;line-height:18px;color:var(--m)}.op-fun i{flex:none;display:block;width:min(420px,45%);height:20px;border-radius:4px;background:var(--mu);overflow:hidden}.op-fun i s{display:block;height:100%;border-radius:4px;background:var(--bl)}.op-fun i s.lo{background:var(--ambg);box-shadow:inset 0 0 0 1px var(--amb,var(--am))}.op-fun b{font-size:13px;line-height:18px;font-weight:500;color:var(--k);white-space:nowrap}
+.op-iss{display:flex;flex-direction:column;gap:8px}.op-iss div{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px;color:var(--k)}.op-iss div span{flex:1;min-width:0}
+.op-fb{display:flex;flex-direction:column;gap:10px}.op-fb div{display:flex;align-items:flex-start;gap:10px}.op-fb span.c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:13px;line-height:18px}.op-fb b{font-weight:500;color:var(--k)}.op-fb q{color:var(--m)}
+.op-tg{position:relative;flex:none;width:34px;height:20px;border-radius:10px;background:var(--ln3);opacity:.85}.op-tg::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003}.op-tg.on{background:var(--bl)}.op-tg.on::after{left:16px}
+.op-sheet-note{margin:0;font-size:13px;line-height:18px;color:var(--m)}
+@media (max-width:1180px){.op-cc,.op-split,.op-split.n{grid-template-columns:1fr}.op-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:899px){.op{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.op-row2,.op-case,.op-kyc,.op-names{grid-template-columns:1fr}.op-tbl .hm{display:none}.op-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.op-search{width:100%;margin:0}.op-h{flex-wrap:wrap}.op-h .t{flex-basis:100%}}`;
 function css() { if (!document.getElementById('op-css')) { const s = document.createElement('style'); s.id = 'op-css'; s.textContent = CSS; document.head.append(s); } }
 
@@ -89,12 +117,12 @@ async function upd(f, patch, action) { const { data, error } = await sb.from('en
 
 // ---------- Chrome ----------
 const NAV = [
-  [null, [['', 'Overview', 'home']]],
+  [null, [['command', 'Command centre', 'spark'], ['', 'Overview', 'home']]],
   ['Operations', [['queue', 'Filings queue', 'list', (o) => o.f.filter((f) => f.status === 'submitted' || f.status === 'in_review').length], ['workbench', 'Filing workbench', 'edit'], ['names', 'Name desk', 'clock', () => W.opNames], ['queries', 'Queries', 'alert', (o) => o.f.filter((f) => f.status === 'query').length], ['kyc', 'KYC reviews', 'shield', () => W.opKyc]]],
-  ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb', null, 1], ['inbox', 'Inbox', 'message', null, 1]]],
-  ['Communications', [['emails', 'Emails', 'message', null, 1], ['automations', 'Automations', 'refresh', null, 1]]],
-  ['Partners', [['handoffs', 'Partner handoffs', 'arrowne', null, 1], ['partners', 'Partners & API', 'link', null, 1]]],
-  ['Platform', [['cms', 'Website & CMS', 'globe', null, 1], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['audit', 'Audit log', 'clock']]],
+  ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', null, 1]]],
+  ['Communications', [['emails', 'Emails', 'message'], ['automations', 'Automations', 'refresh']]],
+  ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],
+  ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['audit', 'Audit log', 'clock']]],
 ];
 function nav(cur) {
   const el = $('[data-dside]'); if (!el) return;
@@ -120,7 +148,7 @@ function view(cur, paint) {
 }
 const head = (t, sub, right = '') => `<div class="op-h"><div class="t"><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;
 const kpi = (k, v, s, c = '') => `<div class="op-kpi"><span>${k}</span><b>${v}</b><small class="${c}">${s}</small></div>`;
-const tbl = (cols, rows, empty) => (rows.length ? `<div class="op-tbl"><table><thead><tr>${cols.map(([h, c]) => `<th${c ? ` class="${c}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<div class="op-tbl"><p class="op-empty">${empty}</p></div>`);
+const tbl = (cols, rows, empty, cls = '') => (rows.length ? `<div class="op-tbl${cls ? ' ' + cls : ''}"><table><thead><tr>${cols.map(([h, c]) => `<th${c ? ` class="${c}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : `<div class="op-tbl${cls ? ' ' + cls : ''}"><p class="op-empty">${empty}</p></div>`);
 const td = (v, c) => `<td${c ? ` class="${c}"` : ''}>${v}</td>`;
 const pill = (cls, icon, t) => `<span class="pl ${cls}">${di(icon, 14)}${esc(t)}</span>`;
 const stPill = (f) => (f.status === 'query' ? pill('p', 'alert', 'Query') : f.status === 'approved' ? pill('g', 'checkc', 'Approved') : f.status === 'rejected' ? pill('r', 'close', 'Rejected') : f.payment_status !== 'paid' ? pill('a', 'clock', 'Awaiting payment') : f.status === 'in_review' ? pill('b', 'clock', `With ${agency(f)}`) : pill('', 'checkc', 'Ready'));
@@ -347,8 +375,167 @@ async function names(id) {
   W.opTick = setInterval(() => { if (!/\/ops\/names/.test(location.pathname)) return clearInterval(W.opTick); for (const el of $$('[data-opt]')) { const c = O.nameRows.find((x) => x.id === el.dataset.opt); if (c) { const l = left(c); el.textContent = mmss(l); el.classList.toggle('u', l < 60); } } }, 1000);
 }
 
-// ---------- Not built yet (Flow 10, second part) ----------
-const SOON = { insights: ['CX insights', 'Trends in what customers ask, where they drop off and how they rate us.'], inbox: ['Inbox', 'Customer messages from email and the AI thread in one place.'], emails: ['Emails', 'Every email Encirco sends, with templates and delivery status.'], automations: ['Automations', 'Rules that move cases, send reminders and assign agents.'], handoffs: ['Partner handoffs', 'Cases passed to banks, lawyers and accountants, and their status.'], partners: ['Partners & API', 'Partner accounts, API keys and usage.'], cms: ['Website & CMS', 'Edit encir.co pages, posts and announcement bars.'] };
+// ---------- Flow 10 second part: AD12 Command centre, AD15 Email centre, AD16 Automations, AD17 CX insights ----------
+// Tables proposed in supabase/migrations/20261216120000_ops_partners.sql (enc_email_log, enc_automations, enc_feedback,
+// enc_partners, enc_handoffs) may not exist yet: q() returns null when a read fails, and the screen shows an honest empty state.
+const q = async (p) => { try { const { data, error } = await p; return error ? null : data || []; } catch { return null; } };
+const opPl = (cls, t) => `<span class="op-pl ${cls}">${esc(t)}</span>`;
+const none = (icon, t, s) => `<div class="op-none">${di(icon, 20)}<b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10}%` : '—');
+const since = (d) => Date.now() - 864e5 * d;
+const nps = (xs) => { const s = xs.filter((x) => x.score != null); if (!s.length) return null; return Math.round(((s.filter((x) => x.score >= 9).length - s.filter((x) => x.score <= 6).length) / s.length) * 100); };
+async function custList() { if (!O.cust) { const { data } = await sb.rpc('enc_admin_customers'); O.cust = data || []; } return O.cust; }
+async function settings() { const xs = await q(sb.from('enc_site_settings').select('key, value')); O.set = Object.fromEntries((xs || []).map((r) => [r.key, r.value])); return O.set; }
+const SAVE_ERR = 'Couldn’t save — switches need the database update that’s waiting for approval.';
+async function setSettings(rows) {
+  const at = new Date().toISOString();
+  const { data, error } = await sb.from('enc_site_settings').upsert(rows.map(([key, value]) => ({ key, value, updated_at: at })), { onConflict: 'key' }).select('key');
+  if (error) throw (error.code === '42501' || /row-level security|permission denied/i.test(error.message || '') ? new Error(SAVE_ERR) : error);
+  if (!data || data.length !== rows.length) throw new Error(SAVE_ERR);
+  for (const [k, v] of rows) (O.set ||= {})[k] = v;
+}
+
+// ---------- AD12 · Command centre ----------
+const SWITCHES = [
+  ['site_live', 'Website live', () => 'encir.co — public pages', true],
+  ['signups_open', 'New sign-ups', () => 'Accept new accounts', true],
+  ['announcement_on', 'Announcement bar', (s) => (s.announcement ? `“${s.announcement}”` : 'No message yet — use Broadcast'), false],
+  ['compass_ai', 'Compass AI', () => 'AI answers in the Encirco app', true],
+  ['autopilot_filings', 'Autopilot filings', () => 'Auto-submit approved filings', true],
+  ['maintenance_mode', 'Maintenance mode', () => 'Shows status page to customers', false],
+  ['birthday_messages', 'Birthday messages', () => '9:00 WAT, email', false],
+];
+const swOn = (s, k, def) => (s[k] == null ? def : /^(on|true|1|yes)$/i.test(String(s[k])));
+async function command() {
+  const [cs, set, ev, au, mail, ho, fb, pt] = await Promise.all([custList(), settings(), q(sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').order('created_at', { ascending: false }).limit(15)), q(sb.from('enc_audit').select('*').order('at', { ascending: false }).limit(15)), q(sb.from('enc_email_log').select('status, at').gte('at', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).limit(5000)), q(sb.from('enc_handoffs').select('status, kind')), q(sb.from('enc_feedback').select('score, created_at').gte('created_at', new Date(since(60)).toISOString())), q(sb.from('enc_partners').select('kind, status'))]);
+  const op = O.f.filter(open), wk = cs.filter((u) => new Date(u.created_at) > since(7)).length;
+  const hoOpen = ho && ho.filter((h) => !['done', 'declined'].includes(h.status)), hoBank = hoOpen && hoOpen.filter((h) => h.kind === 'bank_account' && ['sent', 'opened'].includes(h.status)).length;
+  const fb30 = fb && fb.filter((x) => new Date(x.created_at) > since(30)), fb60 = fb && fb.filter((x) => new Date(x.created_at) <= since(30));
+  const n30 = fb30 && nps(fb30), n60 = fb60 && nps(fb60);
+  const delivered = mail ? mail.filter((m) => ['delivered', 'opened', 'clicked'].includes(m.status)).length : 0;
+  const kpis = [
+    kpi('Customers', N(cs.length), `+${wk} this week`, wk ? 'g' : ''),
+    kpi('Filings in flight', N(op.length), `${op.filter(late).length} at SLA risk`, op.some(late) ? 'a' : ''),
+    mail && mail.length ? kpi('Emails sent today', N(mail.length), `${pct(delivered, mail.length)} delivered`) : kpi('Emails sent today', '—', mail ? 'None logged today' : 'Email logging not on yet'),
+    hoOpen ? kpi('Partner handoffs', N(hoOpen.length), hoBank ? `${hoBank} waiting on banks` : 'None waiting on banks', hoBank ? 'a' : '') : kpi('Partner handoffs', '—', 'Not set up yet'),
+    n30 != null ? kpi('NPS (30 days)', n30, n60 != null ? `${n30 - n60 >= 0 ? '+' : ''}${n30 - n60} vs last month` : `${fb30.length} repl${fb30.length === 1 ? 'y' : 'ies'}`, n60 != null ? (n30 >= n60 ? 'g' : 'r') : '') : kpi('NPS (30 days)', '—', fb ? 'No replies yet' : 'Surveys not on yet'),
+  ].join('');
+  const ad = isAdmin();
+  const sw = SWITCHES.map(([k, t, sub, def]) => `<label class="op-swr"><span><b>${t}</b><small title="${esc(sub(set))}">${esc(sub(set))}</small></span><input class="dk-toggle" type="checkbox" data-opsw="${k}" data-l="${esc(t)}"${swOn(set, k, def) ? ' checked' : ''}${ad ? '' : ' disabled title="Only admins can flip switches"'} aria-label="${esc(t)}"></label>`).join('');
+  const fOf = (id) => O.f.find((f) => f.id === id);
+  const EVI = { payment: ['card', ''], approved: ['checkc', 'g'], query: ['alert', 'a'], name: ['clock', 'b'], submitted: ['arrowne', 'b'], rejected: ['closec', 'r'], review: ['eye', 'b'] };
+  const items = [
+    ...(ev || []).map((e) => { const f = fOf(e.filing_id); const [i, c] = EVI[e.kind] || ['file', '']; return { at: e.created_at, href: `${B()}case/${e.filing_id}/`, i, c, t: `${e.title}${f ? ` — ${cust(f)}` : ''}`, s: `Filing${f ? ` · ${ref(f)}` : ''}${e.actor ? ` · ${e.actor}` : ''}` }; }),
+    ...(au || []).map((a) => ({ at: a.at, href: a.filing_id ? `${B()}case/${a.filing_id}/` : '', i: a.actor_kind === 'system' ? 'gear' : a.actor_kind === 'customer' ? 'users' : 'shield', c: '', t: `${a.action}${a.ref ? ` · ${a.ref}` : ''}`, s: `Audit · ${a.actor_name || (a.actor_kind === 'system' ? 'System' : a.actor_kind === 'customer' ? 'Customer' : 'Staff')}` })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
+  const feed = items.map((x) => { const inner = `${di(x.i, 16, `op-ic ${x.c}`)}<span class="c"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span><time datetime="${esc(x.at)}">${age(x.at)}</time>`; return x.href ? `<a href="${x.href}" data-link>${inner}</a>` : `<div>${inner}</div>`; }).join('');
+  const mine = O.f.filter((f) => f.assignee === O.me.user_id && open(f)).length;
+  const banks = pt && pt.filter((p) => p.kind === 'bank').length, resellers = pt && pt.filter((p) => p.kind === 'reseller').length;
+  shell('command', [['Command centre']], `${head('Command centre', 'Everything on encir.co, live. Flip a switch here and it changes everywhere.', `<a class="b b-line b-sm" href="${B()}audit/" data-link>Audit log</a><button class="b b-blue b-sm" type="button" data-op="broadcast"${ad ? '' : ' disabled title="Only admins can broadcast"'}>Broadcast</button>`)}
+    <div class="op-kpis">${kpis}</div>
+    <div class="op-cc"><div><div class="op-sw"><h2 class="op-ct">Platform switches</h2>${sw}<p class="op-err" data-opswerr role="alert" hidden></p>${ad ? '' : '<p class="op-err" style="color:var(--f)">Only admins can flip switches.</p>'}</div></div>
+      <div><div class="op-card" style="gap:10px"><div class="op-ch"><h2 class="op-ct">Live across everything</h2><span class="sp"></span><a href="${B()}audit/" data-link>View all</a></div>${feed ? `<div class="op-feed">${feed}</div>` : none('clock', 'Nothing has happened yet', 'Filing updates and staff actions show here as they happen.')}</div>
+        <div class="op-quick"><a href="${B()}workbench/" data-link>${di('edit', 18)}<b>Filing workbench</b><small>${mine ? `${mine} open case${mine === 1 ? '' : 's'} for you` : 'Your open cases'}</small></a><a href="${B()}emails/" data-link>${di('message', 18)}<b>Email centre</b><small>${EMAILS.length} automatic emails</small></a><a href="${B()}cms/" data-link>${di('globe', 18)}<b>Website &amp; CMS</b><small>Edit pages &amp; pricing</small></a><a href="${B()}partners/" data-link>${di('link', 18)}<b>Partner portal</b><small>${pt && pt.length ? `${banks} bank${banks === 1 ? '' : 's'} · ${resellers} reseller${resellers === 1 ? '' : 's'}` : 'No partners yet'}</small></a></div></div></div>`);
+}
+function broadcastSheet() {
+  const s = O.set || {};
+  kit.openSheet(`<form class="dk-sheet" data-opform="broadcast" novalidate><div class="h"><h2>Broadcast</h2><button class="dk-icb" type="button" data-w="closesheet" aria-label="Close">${di('close', 20)}</button></div>
+    <p class="op-sheet-note">Draft the announcement bar shown across encir.co. This saves the message only; it doesn’t send any email.</p>
+    <div class="op-form"><label for="op-bc">Message</label><div class="op-in"><textarea id="op-bc" name="msg" rows="3" maxlength="160" required placeholder="e.g. CAC portal maintenance this Saturday — filings resume Monday.">${esc(s.announcement || '')}</textarea></div><small style="font-size:12px;color:var(--f)">Up to 160 characters.</small></div>
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--k)"><input class="dk-toggle" type="checkbox" name="show"${swOn(s, 'announcement_on', false) ? ' checked' : ''}>Show the announcement bar</label>
+    <p class="op-err" data-opbcerr role="alert" hidden></p>
+    <div class="ft"><button class="b b-line" type="button" data-w="closesheet">Cancel</button><button class="b b-blue" type="submit">Save announcement</button></div></form>`);
+}
+
+// ---------- AD15 · Email centre ----------
+// The emails Encirco sends today: the enc_notify database trigger posts each of these to the encirco-email function.
+const EMAILS = [
+  ['filing_submitted', 'Filing received', 'A filing is started (new filing row)', 'Customer', ['full_name', 'service', 'business', 'total_ngn', 'typical_time']],
+  ['filing_status', 'Filing status update', 'A filing’s status changes', 'Customer', ['full_name', 'service', 'business', 'typical_time']],
+  ['contact_request', 'Contact request', 'Someone sends the contact form', 'Team', ['name', 'email', 'company', 'topic', 'message']],
+  ['newsletter_welcome', 'Newsletter welcome', 'Someone subscribes to the newsletter', 'Subscriber', ['email', 'source']],
+];
+async function emails() {
+  const [set, log] = await Promise.all([settings(), q(sb.from('enc_email_log').select('template, status, at').gte('at', new Date(since(14)).toISOString()).limit(20000))]);
+  const l7 = (log || []).filter((m) => new Date(m.at) > since(7)), p7 = (log || []).filter((m) => new Date(m.at) <= since(7));
+  const ok = (m) => ['delivered', 'opened', 'clicked'].includes(m.status), op_ = (m) => ['opened', 'clicked'].includes(m.status);
+  const top = Object.entries(l7.filter((m) => m.status === 'clicked').reduce((a, m) => ((a[m.template] = (a[m.template] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0];
+  const name = (k) => EMAILS.find((e) => e[0] === k)?.[1] || k;
+  const kp = l7.length ? [
+    kpi('Sent (7 days)', N(l7.length), p7.length ? `${l7.length >= p7.length ? '+' : ''}${Math.round(((l7.length - p7.length) / p7.length) * 100)}% vs last week` : 'First week logged', p7.length && l7.length >= p7.length ? 'g' : ''),
+    kpi('Delivered', pct(l7.filter(ok).length, l7.length), `${pct(l7.filter((m) => m.status === 'bounced').length, l7.length)} bounced`),
+    kpi('Opened', pct(l7.filter(op_).length, l7.length), 'Of emails sent'),
+    kpi('Clicked', pct(l7.filter((m) => m.status === 'clicked').length, l7.length), top ? `Top: ${esc(name(top[0]))}` : 'No clicks yet'),
+  ] : [kpi('Sent (7 days)', '—', 'No email log yet'), kpi('Delivered', '—', '—'), kpi('Opened', '—', '—'), kpi('Clicked', '—', '—')];
+  const cur = EMAILS.find((e) => e[0] === W.opTpl) || EMAILS[0];
+  const rows = EMAILS.map(([k, t, trig]) => { const xs = l7.filter((m) => m.template === k); return `<tr data-op="tpl" data-v="${k}"${k === cur[0] ? ' class="on"' : ''}>${td(esc(t), 'k')}${td(esc(trig))}${td(log && xs.length ? N(xs.length) : '—', 'hm')}${td(log && xs.length ? pct(xs.filter(op_).length, xs.length) : '—', 'hm')}${td(opPl('g', 'Live'))}</tr>`; });
+  const from = set.email_from || 'Encirco', to = cur[3] === 'Team' ? set.team_notify_email : null;
+  shell('emails', [['Emails']], `${head('Email centre', `${EMAILS.length} automatic emails · sent from ${esc(from)}`, `<button class="b b-line b-sm" type="button" disabled title="Test sends need the email log switched on">Send test</button><button class="b b-blue b-sm" type="button" disabled title="Email wording lives in the encirco-email function for now">New template</button>`)}
+    <div class="op-kpis">${kp.join('')}</div>
+    ${l7.length ? '' : `<div class="op-ban grey">${di('info', 16)}<span>No emails logged yet. Sends from encir.co will appear here once email logging is switched on.</span></div>`}
+    <div class="op-split"><div>${tbl([['Template'], ['Trigger'], ['Sent 7d', 'hm'], ['Open', 'hm'], ['Status']], rows, '', 'sm')}</div>
+      <div class="op-pv"><div class="op-ch"><h2 class="op-ct">${esc(cur[1])}</h2>${opPl('g', 'Live')}</div>
+        <div class="op-meta"><b>Goes to: ${esc(cur[3] === 'Team' ? `Encirco team${to ? ` <${to}>` : ''}` : cur[3] === 'Customer' ? 'The filing’s owner' : 'The new subscriber')}</b><small>From: ${esc(from)}${set.email_reply_to ? ` · Reply-to ${esc(set.email_reply_to)}` : ''} · Email</small></div>
+        <div class="op-mail"><div class="hd"><small>encirco</small><b>${esc(cur[1])}</b></div><div class="bd">Sent automatically when: ${esc(cur[2].toLowerCase())}. The wording lives in the encirco-email function, so it can’t be previewed or edited here yet.</div></div>
+        <div class="op-vars">${cur[4].map((v) => `<code>{{${esc(v)}}}</code>`).join('')}</div></div></div>`);
+}
+
+// ---------- AD16 · Automations ----------
+// Encirco's built-in automations are database triggers (read from the live schema); they can't be switched off here.
+const AUTOS = [
+  ['paid', 'Payment received', 'Filing marked paid · timeline · name desk', 'card', [['WHEN', 'card', 'A filing’s payment is marked paid', 'By finance or the customer’s checkout'], ['DO', 'clock', 'Stamp the payment time', 'Kept on the filing'], ['DO', 'clock', 'Start the 5-minute name desk timer', 'Only if a name check was waiting for payment'], ['THEN', 'list', 'Add “Payment received” to the customer’s timeline', 'With the method and amount']]],
+  ['femail', 'Filing emails', 'Filing started or status changes · Email', 'message', [['WHEN', 'filings', 'A filing is started or its status changes', 'Status changes only — edits don’t send'], ['DO', 'message', 'Email the customer', 'Filing received / Filing status update'], ['THEN', 'external', 'Hand off to the encirco-email function', 'Failures are logged, the filing still saves']]],
+  ['approved', 'Approval registers the business', 'Company or business name approved', 'checkc', [['WHEN', 'checkc', 'A filing is approved', 'Company or business-name filings'], ['IF', 'building', 'It’s linked to a business', 'Skipped otherwise'], ['DO', 'building', 'Mark the business registered', 'Saves the RC or BN number and the reserved name']]],
+  ['name', 'Name decisions', 'Name desk reserves or queries a name', 'clock', [['WHEN', 'clock', 'The name desk reserves or queries a name', 'From Name desk'], ['DO', 'edit', 'Save the reserved name on the filing', 'Only when reserved'], ['THEN', 'list', 'Add the decision to the customer’s timeline', '“Name reserved” or “Name not available”']]],
+  ['audit', 'Audit trail', 'Status or payment changes · Audit log', 'shield', [['WHEN', 'shield', 'A filing’s status or payment changes', 'By anyone'], ['DO', 'users', 'Work out who did it', 'Staff, customer or system'], ['THEN', 'list', 'Write it to the audit log', 'Shows in Audit log and here']]],
+  ['contact', 'Contact form alert', 'New contact request · Email to team', 'users', [['WHEN', 'message', 'Someone sends the contact form', 'encir.co/contact'], ['DO', 'message', 'Email the Encirco team', 'Contact request']]],
+  ['news', 'Newsletter welcome', 'New subscriber · Email', 'spark', [['WHEN', 'spark', 'Someone subscribes to the newsletter', 'From the website'], ['DO', 'message', 'Send the welcome email', 'Newsletter welcome']]],
+];
+async function automations() {
+  const custom = await q(sb.from('enc_automations').select('*').order('created_at'));
+  const all = [...AUTOS.map((a) => ({ id: a[0], t: a[1], s: a[2], i: a[3], steps: a[4], built: true })), ...(custom || []).map((a) => ({ id: a.id, t: a.name, s: `${a.trigger} · ${a.channel === 'email' ? 'Email' : a.channel}`, i: 'refresh', steps: [['WHEN', 'clock', a.trigger, ''], ['DO', a.channel === 'email' ? 'message' : 'refresh', a.action, a.channel === 'email' ? 'Email' : a.channel]], on: a.active, runs: a.runs, last: a.last_run_at }))];
+  const cur = all.find((a) => a.id === W.opAuto) || all[0];
+  const list = all.map((a) => `<button class="op-auto" type="button" data-op="auto" data-v="${esc(a.id)}" aria-pressed="${a === cur}"><span class="ic">${di(a.i, 15)}</span><span class="c"><b>${esc(a.t)}</b><small>${esc(a.s)}</small></span><em>${a.built ? 'Built in' : a.on ? `${N(a.runs)} run${a.runs === 1 ? '' : 's'}` : 'Draft'}</em><span class="op-tg${a.built || a.on ? ' on' : ''}" role="img" aria-label="${a.built || a.on ? 'On' : 'Off'}"></span></button>`).join('');
+  const steps = cur.steps.map(([k, i, t, s]) => `<div class="op-step"><span class="k${k === 'WHEN' ? ' w' : ''}">${k}</span>${di(i, 15)}<span class="c"><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></div>`).join('<div class="op-ln"></div>');
+  const live = all.filter((a) => a.built || a.on).length;
+  shell('automations', [['Automations']], `${head('Automations', `Messages and actions that run on their own. ${live} live${custom && custom.length ? ` · ${custom.length} custom` : ''}`, `<a class="b b-line b-sm" href="${B()}emails/" data-link>Templates</a><button class="b b-blue b-sm" type="button" disabled title="${custom ? 'Building automations here is coming next' : 'Needs the automations table that’s waiting for approval'}">New automation</button>`)}
+    <div class="op-split n"><div class="op-autos">${list}${custom && custom.length ? '' : `<div class="op-ban grey">${di('info', 16)}<span>${custom ? 'No custom automations yet.' : 'Custom automations (reminders, birthday wishes, NPS surveys) need the database update that’s waiting for approval.'} The ones above are built into Encirco and always run.</span></div>`}</div>
+      <div class="op-bld"><div class="op-ch"><h2 class="op-ct">${esc(cur.t)}</h2><span class="sp"></span>${cur.built || cur.on ? opPl('g', 'Live') : opPl('a', 'Draft')}</div>${steps}<div class="ft">${cur.built ? 'Built into the Encirco database. Changing it needs a code change, not a switch.' : cur.last ? `Last run ${dt(cur.last)}` : 'Hasn’t run yet.'}</div></div></div>`);
+}
+
+// ---------- AD17 · CX insights ----------
+async function insights() {
+  const [cs, prof, starts, fb] = await Promise.all([custList(), q(sb.from('enc_profiles').select('id, onboarded_at, plan')), q(sb.from('enc_filings').select('owner_id').limit(20000)), q(sb.from('enc_feedback').select('*').order('created_at', { ascending: false }).limit(500))]);
+  O.fb = fb || [];
+  const fb30 = (fb || []).filter((x) => new Date(x.created_at) > since(30)), fbPrev = (fb || []).filter((x) => new Date(x.created_at) <= since(30) && new Date(x.created_at) > since(60));
+  const n = nps(fb30), np = nps(fbPrev);
+  const appr = O.f.filter((f) => f.filing_slug === 'company' && f.status === 'approved' && f.submitted_at && new Date(f.updated_at) > since(30));
+  const avg = appr.length ? appr.reduce((s, f) => s + (new Date(f.updated_at) - new Date(f.submitted_at)) / 864e5, 0) / appr.length : null;
+  const kp = [
+    n != null ? kpi('NPS', n, `${np != null ? `${n - np >= 0 ? '+' : ''}${n - np} · ` : ''}${fb30.length} repl${fb30.length === 1 ? 'y' : 'ies'}`, 'g') : kpi('NPS', '—', fb ? 'No replies yet' : 'Surveys not on yet'),
+    kpi('CSAT', '—', 'Not measured yet'),
+    kpi('First reply', '—', 'Needs the inbox'),
+    kpi('Avg filing time', avg != null ? `${avg.toFixed(1)} days` : '—', avg != null ? `CAC incorporation · ${appr.length} approved` : 'No incorporations approved in 30 days'),
+    kpi('Churn risk', '—', 'No churn signal yet'),
+  ].join('');
+  const ids = new Set(cs.map((u) => u.user_id)), P = new Map((prof || []).map((p) => [p.id, p]));
+  const started = new Set((starts || []).map((x) => x.owner_id)), paidO = new Set(O.f.filter((f) => f.payment_status === 'paid').map((f) => f.owner_id));
+  const cnt = (fn) => [...ids].filter(fn).length, total = ids.size;
+  const steps = [['Created account', total], ['Finished onboarding', prof ? cnt((id) => P.get(id)?.onboarded_at) : null], ['Started a filing', starts ? cnt((id) => started.has(id)) : null], ['On a paid plan', prof ? cnt((id) => ['growth', 'firms'].includes(P.get(id)?.plan)) : null], ['First filing paid', cnt((id) => paidO.has(id))]];
+  const fun = total ? `<div class="op-fun">${steps.map(([t, v]) => { const p = v == null ? null : Math.round((v / total) * 100); return `<div><span>${t}</span><i>${p == null ? '' : `<s class="${p < 40 ? 'lo' : ''}" style="width:${Math.max(p, 1)}%"></s>`}</i><b>${p == null ? '—' : `${N(v)} · ${p}%`}</b></div>`; }).join('')}</div>` : none('users', 'No sign-ups yet', 'The funnel fills in as people create accounts.');
+  const topics = Object.entries((fb30.length ? fb30 : fb || []).filter((x) => x.topic && (x.score == null || x.score <= 6)).reduce((a, x) => ((a[x.topic] = (a[x.topic] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const latest = (fb || []).filter((x) => x.comment).slice(0, 3);
+  const bzName = (x) => O.biz?.find((b) => b.id === x.business_id)?.name || O.cust?.find((u) => u.user_id === x.user_id)?.workspace_name || O.cust?.find((u) => u.user_id === x.user_id)?.full_name || 'Customer';
+  if (latest.some((x) => x.business_id) && !O.biz) O.biz = (await q(sb.from('enc_businesses').select('id, owner_id, name, kind, status, rc_number'))) || [];
+  shell('insights', [['CX insights']], `${head('Customer experience', 'How customers feel, where they get stuck, and who needs a call — last 30 days', `<button class="b b-line b-sm" type="button" data-op="fbcsv"${fb && fb.length ? '' : ' disabled'}>Export</button><button class="b b-blue b-sm" type="button" disabled title="Surveys need email sending, which isn’t switched on yet">Send NPS survey</button>`)}
+    <div class="op-kpis">${kp}</div>
+    <div class="op-split"><div class="op-card" style="gap:10px"><h2 class="op-ct">Sign-up funnel · where people drop off</h2><small style="margin-top:-6px;font-size:12px;color:var(--f)">All accounts to date</small>${fun}</div>
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0"><div class="op-card" style="gap:8px"><h2 class="op-ct">What customers complain about</h2>${topics.length ? `<div class="op-iss">${topics.map(([t, c], i) => `<div><span>${esc(t)}</span>${opPl(i === 0 ? 'r' : i < 3 ? 'a' : '', `${c} mention${c === 1 ? '' : 's'}`)}</div>`).join('')}</div>` : none('alert', 'No complaints logged', fb ? 'Topics from low scores show here.' : 'Feedback collection needs the database update that’s waiting for approval.')}</div>
+        <div class="op-card" style="gap:10px"><h2 class="op-ct">Latest feedback</h2>${latest.length ? `<div class="op-fb">${latest.map((x) => `<div>${opPl(x.score == null ? '' : x.score >= 9 ? 'g' : x.score >= 7 ? 'a' : 'r', x.score == null ? '–' : String(x.score))}<span class="c"><b>${esc(shortCo(bzName(x)))}</b><q>${esc(x.comment)}</q></span></div>`).join('')}</div>` : none('message', 'No feedback yet', 'Replies to the NPS survey will appear here.')}</div></div></div>`);
+}
+
+// ---------- Not built yet (Inbox) ----------
+const SOON = { inbox: ['Inbox', 'Customer messages from email and the AI thread in one place.'] };
 function soon(k) { const [t, s] = SOON[k]; shell(k, [[t]], `${head(t, s)}<div class="op-ban">${di('clock', 16)}<span>This part of the console is being built next. Everything above it in the sidebar works today.</span></div>`); }
 
 // ---------- Routes ----------
@@ -371,7 +558,11 @@ FLOW_ROUTES.unshift(
   [/^\/dashboard\/ops\/audit\/?$/, () => view('audit', auditView), 'more'],
   [/^\/dashboard\/ops\/names\/?$/, () => view('names', () => names()), 'more'],
   [/^\/dashboard\/ops\/names\/([0-9a-f-]{36})\/?$/, (id) => view('names', () => names(id)), 'more'],
-  [/^\/dashboard\/ops\/(insights|inbox|emails|automations|handoffs|partners|cms)\/?$/, (k) => view(k, () => soon(k)), 'more'],
+  [/^\/dashboard\/ops\/command\/?$/, () => view('command', command), 'more'],
+  [/^\/dashboard\/ops\/emails\/?$/, () => view('emails', emails), 'more'],
+  [/^\/dashboard\/ops\/automations\/?$/, () => view('automations', automations), 'more'],
+  [/^\/dashboard\/ops\/insights\/?$/, () => view('insights', insights), 'more'],
+  [/^\/dashboard\/ops\/(inbox)\/?$/, (k) => view(k, () => soon(k)), 'more'],
 );
 
 // ---------- Events ----------
@@ -385,6 +576,10 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-op]'); if (!b || b.tagName === 'SELECT' || b.type === 'checkbox') return;
   const a = b.dataset.op, f = W.opCase;
   const run = async (fn, ok) => { b.disabled = true; try { await fn(); if (ok) C().toast(ok); O.loaded = 0; rerender(); } catch (err) { b.disabled = false; C().toast(friendly(err)); } };
+  if (a === 'tpl') { W.opTpl = b.dataset.v; return rerender(); }
+  if (a === 'auto') { W.opAuto = b.dataset.v; return rerender(); }
+  if (a === 'broadcast') return isAdmin() && broadcastSheet();
+  if (a === 'fbcsv') return csv(`encirco-feedback-${today()}.csv`, [['Date', 'Score', 'Topic', 'Comment', 'Status'], ...(O.fb || []).map((x) => [x.created_at, x.score, x.topic, x.comment, x.status])]);
   if (a === 'svc') { W.opSvc = b.dataset.v; return rerender(); }
   if (a === 'cf') { W.opCf = b.dataset.v; return rerender(); }
   if (a === 'ak') { W.opAk = b.dataset.v; return rerender(); }
@@ -418,6 +613,15 @@ document.addEventListener('change', async (e) => {
   if (!onO()) return;
   const t = e.target;
   if (t.matches('select[data-op=assign]') && W.opCase) { try { await upd(W.opCase, { assignee: t.value || null }, t.value ? `Assigned to ${staffName(t.value)}` : 'Unassigned'); C().toast('Assigned.'); rerender(); } catch (err) { C().toast(friendly(err)); } }
+  if (t.matches('[data-opsw]')) {
+    const err = $('[data-opswerr]'), k = t.dataset.opsw, v = t.checked;
+    if (err) err.hidden = true;
+    t.disabled = true;
+    try { if (!isAdmin()) throw new Error('Only admins can flip switches.'); await setSettings([[k, v ? 'on' : 'off']]); await audit(`Switched ${t.dataset.l} ${v ? 'on' : 'off'}`); C().toast(`${t.dataset.l} ${v ? 'on' : 'off'}.`); }
+    catch (er) { t.checked = !v; if (err) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save — ${friendly(er)}`; err.hidden = false; } }
+    t.disabled = !isAdmin();
+    return;
+  }
   if (t.matches('[data-op=shift]')) { const { error } = await sb.from('enc_staff').update({ on_shift: t.checked }).eq('user_id', O.me.user_id); if (error) return C().toast(friendly(error)); O.me.on_shift = t.checked; rerender(); }
 });
 let qT;
@@ -441,6 +645,14 @@ document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const k = fm.dataset.opform, fd = new FormData(fm), f = W.opCase, btn = $('button[type=submit]', fm);
   if (btn) btn.disabled = true;
+  if (k === 'broadcast') {
+    const m = String(fd.get('msg') || '').trim(), err = $('[data-opbcerr]', fm);
+    err.hidden = true;
+    if (!m) { err.textContent = 'Write the message.'; err.hidden = false; btn.disabled = false; return; }
+    try { if (!isAdmin()) throw new Error('Only admins can broadcast.'); await setSettings([['announcement', m], ['announcement_on', fd.get('show') ? 'on' : 'off']]); await audit('Saved the announcement bar'); kit.closeSheet(); C().toast('Announcement saved. No email was sent.'); rerender(); }
+    catch (er) { err.textContent = er.message === SAVE_ERR ? SAVE_ERR : `Couldn’t save — ${friendly(er)}`; err.hidden = false; btn.disabled = false; }
+    return;
+  }
   try {
     if (k === 'filed') { await upd(f, { status: 'in_review', registry_ref: String(fd.get('ref') || '').trim() || null }, `Filed with ${agency(f)}`); await event(f, 'submitted', `Filed with ${agency(f)}`, fd.get('ref') ? `Reference ${fd.get('ref')}` : null); C().toast(`Marked filed with ${agency(f)}.`); }
     if (k === 'query') { const q = String(fd.get('q') || '').trim(); if (q.length < 3) throw new Error('Write the query.'); await upd(f, { status: 'query', query_text: q }, 'Raised a query'); await event(f, 'query', 'Your filing agent needs something', q); C().toast('Query sent to the customer.'); }
@@ -466,3 +678,6 @@ document.addEventListener('submit', async (e) => {
     O.loaded = 0; rerender();
   } catch (err) { if (btn) btn.disabled = false; C().toast(friendly(err)); }
 });
+
+// Shared with src/js/f-ops-p.js (Partner handoffs, Partners & API, Website & CMS).
+export const opsKit = { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, pill, audit, isAdmin, short, dt, age, days, ini, N, big, cust, ref, csv };

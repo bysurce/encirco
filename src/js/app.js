@@ -150,6 +150,7 @@ const ROUTES = [
 ];
 function render({ focus = false } = {}) {
   const path = location.pathname;
+  $('[data-apintro]')?.remove();
   const [, fn, tab] = ROUTES.find(([re]) => re.test(path)) || ROUTES[0];
   const m = path.match((ROUTES.find(([re]) => re.test(path)) || ROUTES[0])[0]);
   drawTabs(tab);
@@ -226,8 +227,25 @@ function gsHtml(ids) {
   const it = gsItems(ids), n = it.filter((x) => x[1]).length;
   return `<div class="dk-gs-h"><h2>Get started with Encirco</h2><span>${n} of ${it.length}</span><i><b style="width:${(n / it.length) * 100}%"></b></i><button type="button" data-act="gone" data-k="gs" aria-label="Hide">${ic('close', 15)}</button></div>
   <div class="dk-gs-c">${it.map(([t, done, h]) => `${h.startsWith('q:') ? `<button type="button" class="dk-gs-i${done ? ' on' : ''}" data-act="askq" data-q="${esc(h.slice(2))}">` : `<a class="dk-gs-i${done ? ' on' : ''}" href="${h}" data-link>`}<span class="ck">${done ? ic('check', 11) : ''}</span>${esc(t)}${h.startsWith('q:') ? '</button>' : '</a>'}`).join('')}
-  <details class="dk-gs-more"><summary>${ic('down', 14)}Show advanced tips</summary><ul><li>Start a filing by typing it, for example “Register Lagos Bakehouse as an LTD. Amaka Eze and I are directors, 60/40.”</li><li>Ask about your own records: directors, share capital, RC number, or what expires soon.</li><li>Switch to Ask in the mode menu when you only want answers, not a new filing.</li></ul></details></div>`;
+  <details class="dk-gs-more"><summary>${ic('down', 14)}Show advanced tips</summary><ul><li>Start a filing by typing it, for example “Register Lagos Bakehouse as an LTD. Amaka Eze and I are directors, 60/40.”</li><li>Ask about your own records: directors, share capital, RC number, or what expires soon.</li><li>Switch to Ask only in the mode menu when you only want answers, not a new filing.</li></ul></details></div>`;
 }
+// Mode menu under the composer (Figma "05 Home — agent modes"). Agent starts filings, Ask only answers.
+// Expert review and Fast mode have no service behind them yet, so they show as arriving soon (no fee is quoted).
+const MODES = [['agent', 'Agent', 'Handles the whole filing end to end'], ['expert', 'Expert review', 'A licensed company secretary checks every document', true], ['fast', 'Fast mode', 'Same-day submission for a priority fee', true], ['ask', 'Ask only', 'Answers questions, never files anything']];
+const modeItems = (cur) => MODES.map(([k, t, d, soon]) => `<button type="button" class="dk-mode-i" role="menuitemradio" aria-checked="${k === cur}"${soon ? ' aria-disabled="true"' : ''} data-act="dk-modepick" data-m="${k}"><span class="tile">${ic('bot', 18)}</span><span class="t"><b>${esc(t)}${soon ? '<em>Arriving soon</em>' : ''}</b><small>${esc(d)}</small></span></button>`).join('');
+const modeMenu = (cur = 'agent') => `<div class="dk-mode" data-dkmode><input type="hidden" name="mode" value="${cur}"><button type="button" class="dk-comp-mode" data-act="dk-mode" aria-haspopup="menu" aria-expanded="false">${ic('bot', 15)}<span data-dkmode-l>${esc(MODES.find((m) => m[0] === cur)[1])}</span>${ic('down', 14)}</button><div class="dk-mode-menu" role="menu" aria-label="Mode" hidden>${modeItems(cur)}</div></div>`;
+function closeModes(except) { document.querySelectorAll('[data-dkmode]').forEach((w) => { if (w === except) return; const m = w.querySelector('.dk-mode-menu'); if (m && !m.hidden) { m.hidden = true; w.querySelector('[data-act="dk-mode"]').setAttribute('aria-expanded', 'false'); } }); }
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-dkmode]')) closeModes(); });
+document.addEventListener('keydown', (e) => {
+  const w = e.target.closest?.('[data-dkmode]'); if (!w) return;
+  const menu = w.querySelector('.dk-mode-menu');
+  if (e.key === 'Escape' && !menu.hidden) { closeModes(); w.querySelector('[data-act="dk-mode"]').focus(); return; }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {
+    e.preventDefault();
+    const items = [...menu.querySelectorAll('.dk-mode-i')]; const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+});
 function deskAsk() {
   const bz = D.businesses || [], b = D.biz || bz[0], p = plan();
   return `<div class="dk-ai" data-dkai>
@@ -235,7 +253,7 @@ function deskAsk() {
   <div class="ap-chat dk-ai-chat" data-chat aria-live="polite"></div>
   <form class="dk-comp" data-compose>
     <div class="dk-comp-card"><label class="sr" for="dk-q">Ask Encirco anything</label><textarea id="dk-q" name="q" rows="3" placeholder="Ask Encirco to register a business, file returns, or draft an invoice" maxlength="2000"></textarea>
-    <div class="dk-comp-bar"><label class="dk-comp-mode">${ic('bot', 15)}<select name="mode" aria-label="Mode"><option value="agent">Agent</option><option value="ask">Ask</option></select>${ic('down', 14)}</label><button type="button" class="dk-comp-ic" data-act="start" aria-label="Start a filing">${ic('plus', 18)}</button><button type="button" class="dk-comp-ic" data-act="soon" data-what="More options" aria-label="More">${ic('dots', 18)}</button><span class="ap-sp"></span><button type="button" class="dk-comp-ic" data-act="soon" data-what="Voice" aria-label="Voice">${ic('mic', 17)}</button><button class="dk-comp-send" type="submit" aria-label="Send">${ic('arrowup', 16)}</button></div></div>
+    <div class="dk-comp-bar">${modeMenu()}<button type="button" class="dk-comp-ic" data-act="start" aria-label="Start a filing">${ic('plus', 18)}</button><button type="button" class="dk-comp-ic" data-act="soon" data-what="More options" aria-label="More">${ic('dots', 18)}</button><span class="ap-sp"></span><button type="button" class="dk-comp-ic" data-act="soon" data-what="Voice" aria-label="Voice">${ic('mic', 17)}</button><button class="dk-comp-send" type="submit" aria-label="Send">${ic('arrowup', 16)}</button></div></div>
   </form>
   <div class="dk-ai-ctx">${bz.length ? `<button type="button" data-act="switch">${ic('folder', 16)}<b>${bz.length > 1 ? `${bz.length} businesses` : esc(b?.name || '1 business')}</b></button>` : `<button type="button" data-act="start">${ic('folder', 16)}<b>Add a business</b></button>`}${b?.state ? `<span>${ic('globe', 16)}<b>${esc(b.state)}</b></span>` : ''}${p.slug === 'firms' ? '' : `<a href="${BASE}settings/billing/" data-link class="up">${ic('arrowupc', 15)}Upgrade plan<i>·</i>Express filing${ic('arrowr', 14)}</a>`}</div>
   <p class="dk-ai-hint">You’re in AI mode — ask, file and approve by chatting. Switch back to Dashboard anytime.</p>
@@ -271,6 +289,24 @@ function filings() {
   <div class="ap-searchbox" data-searchbox hidden><input type="search" placeholder="Search filings" aria-label="Search filings" data-q></div>
   ${list.length ? `<div class="ap-list" data-flist>${list.map(fRow).join('')}</div>` : empty('filings', fs.length ? 'Nothing here' : 'No filings yet', fs.length ? 'No filings match this filter.' : 'Start a registration, annual return or any other filing and track it here.', `<button class="ap-btn ap-btn-acc" type="button" data-act="start">Start a filing</button>`)}`;
 }
+
+// Autopilot intro over Filings on desktop, shown once (Figma "14 Filings — Autopilot intro")
+const apIntro = () => `<div class="apx-intro-ov" data-apintro><div class="apx-intro" role="dialog" aria-modal="true" aria-labelledby="apx-intro-h">
+  <div class="hero"><small>Introducing</small><p class="wm"><span>Encirco</span><b>Autopilot</b></p></div>
+  <div class="body"><h2 id="apx-intro-h">Encirco Autopilot</h2><p>Compliance that files itself — annual returns, VAT and renewals, on time.</p>
+  <ol><li><i>1</i>Never miss a CAC or NRS deadline</li><li><i>2</i>Approve every filing and payment before it goes</li><li><i>3</i>Receipts saved straight to your Vault</li></ol>
+  <div class="ft"><button type="button" class="skip" data-act="apintro" data-go="">Skip</button><span class="ap-sp"></span><button type="button" class="b b-dark" data-act="apintro" data-go="1">Next</button></div></div></div></div>`;
+after.filings = () => {
+  if (gone('apintro') || $('[data-apintro]') || !matchMedia('(min-width: 900px)').matches) return;
+  document.body.insertAdjacentHTML('beforeend', apIntro());
+  $('[data-apintro] [data-go="1"]').focus();
+};
+const closeIntro = (next) => { try { localStorage.setItem('enc-x-apintro', '1'); } catch {} $('[data-apintro]')?.remove(); if (next) go(BASE + 'autopilot/'); };
+document.addEventListener('keydown', (e) => {
+  const ov = $('[data-apintro]'); if (!ov) return;
+  if (e.key === 'Escape') return closeIntro(false);
+  if (e.key === 'Tab') { const f = [...ov.querySelectorAll('button')]; const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } }
+});
 
 // ---------- Filing detail (M12) ----------
 const STEPS = ['Submitted to Encirco', 'Documents verified', 'Under review at the registry', 'Certificate issued'];
@@ -427,6 +463,22 @@ document.addEventListener('click', async (e) => {
   if (act === 'switch') return openSwitch();
   if (act === 'dk-search') { filter = 'all'; go(BASE + 'filings/'); const box = $('[data-searchbox]'); if (box) { box.hidden = false; $('[data-q]').focus(); } return; }
   if (act === 'soon') return toast(`${b.dataset.what || 'This'} is coming soon.`);
+  if (act === 'apintro') return closeIntro(!!b.dataset.go);
+  if (act === 'dk-mode') {
+    const w = b.closest('[data-dkmode]'), menu = w.querySelector('.dk-mode-menu'), open = menu.hidden;
+    closeModes(w); menu.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) menu.querySelector('[aria-checked="true"]')?.focus();
+    return;
+  }
+  if (act === 'dk-modepick') {
+    const w = b.closest('[data-dkmode]'), m = MODES.find((x) => x[0] === b.dataset.m);
+    if (m[3]) return toast(`${m[1]} is coming soon.`);
+    w.querySelector('input[name=mode]').value = m[0];
+    w.querySelector('[data-dkmode-l]').textContent = m[1];
+    w.querySelectorAll('.dk-mode-i').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    closeModes(); w.closest('form')?.elements.q?.focus();
+    return;
+  }
   if (act === 'gone') { try { localStorage.setItem('enc-x-' + b.dataset.k, '1'); } catch {} return b.closest(b.dataset.k === 'gs' ? '[data-gs]' : '.dk-comp-ban')?.remove(); }
   if (act === 'askq') { const fm = b.closest('[data-dkai]')?.querySelector('[data-compose]'); if (fm) { fm.elements.q.value = b.dataset.q; fm.requestSubmit(); } return; }
   if (act === 'pick') {
