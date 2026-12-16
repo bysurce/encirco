@@ -1,5 +1,5 @@
 -- Encirco · admins assign plans to customers.
--- NOT APPLIED. Waits for the owner's yes.
+-- Applied to the live database on 2026-12-16 with the owner's approval.
 --
 -- What it does:
 --  1. enc_admin_plans(): staff can list every customer with their plan and when it ends.
