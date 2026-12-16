@@ -62,7 +62,7 @@
 .w-404{display:flex}
 .w-404-t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:96px 48px 72px}
 .w-404-num{display:flex;align-items:center;gap:4px;margin:0;font-size:168px;line-height:1;font-weight:500;letter-spacing:-10px;color:var(--color-text-primary)}
-.w-404-num img{width:150px;height:auto;margin:0 6px}
+.w-404-num img{width:150px;height:auto;margin:0}
 .w-404 h1{margin:0;font-size:40px;line-height:1.1;letter-spacing:-.8px;font-weight:500;max-width:520px}
 .w-404 .w-lead{max-width:520px}
 .w-404-search{position:relative;width:min(520px,100%)}
@@ -157,7 +157,7 @@
 .w-foot-legal nav button:hover{color:#fff}
 .w-foot-legal nav button:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:2px}
 @media (max-width:560px){
-  .w-ck{left:12px;right:12px;bottom:12px;width:auto;max-width:none}
+  .w-ck{left:16px;right:16px;bottom:16px;width:auto;max-width:none}
   .w-ckm{align-items:flex-end;padding:0}
   .w-ckm-p{border-radius:20px 20px 0 0;max-height:92dvh}
   .w-ckm footer{flex-wrap:wrap}
@@ -191,7 +191,7 @@ body.w .w-ann[hidden]{display:none}
 body:has(.w-nav[data-menu]) .w-ann{display:none}
 @media (max-width:760px){
   body.w .w-ann{padding:0 16px}
-  .w-ann p{justify-content:flex-start;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .w-ann p{justify-content:flex-start;justify-content:safe center;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
   .w-ann .lg{display:none}
   .w-ann .sm{display:inline}
 }
