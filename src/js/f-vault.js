@@ -34,6 +34,7 @@ const CSS = `.vx{display:flex;flex-direction:column;gap:20px;width:1058px;max-wi
 .vx-folder{display:flex;flex-direction:column;gap:12px;min-height:124px;padding:16px;border:1px solid var(--ln);border-radius:12px;background:var(--cd);color:inherit;text-decoration:none}
 .vx-folder:hover{border-color:var(--ln3)}.vx-folder .r{display:flex;align-items:center;justify-content:space-between}.vx-folder small{font-size:13px;color:var(--f)}
 .vx-folder .tx{display:flex;flex-direction:column;gap:2px}.vx-folder b{font-size:15px;line-height:22px;font-weight:500;color:var(--k)}.vx-folder .s{font-size:13px;line-height:18px;color:var(--m)}
+.vx-folder .tx .n{display:none}
 .vx-ic{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:8px;background:var(--mu);color:var(--k2)}
 .vx-h2{margin:0;font-size:16px;line-height:24px;font-weight:400;color:var(--k)}
 .vx-tbl{border:1px solid var(--ln);border-radius:10px;background:var(--cd);overflow-x:auto}
@@ -66,7 +67,7 @@ const CSS = `.vx{display:flex;flex-direction:column;gap:20px;width:1058px;max-wi
 .vx-drop input{position:absolute;width:1px;height:1px;opacity:0}
 .vx-up{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--cd)}
 .vx-up .vx-ic{width:36px;height:36px}.vx-up .t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.vx-up b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;font-weight:500;color:var(--k)}
-.vx-up small{font-size:13px;line-height:18px;color:var(--m)}.vx-up.err{border-color:#f87171}.vx-up.err small{color:var(--rd)}.vx-up.err .vx-ic{color:var(--rd)}
+.vx-up small{font-size:13px;line-height:18px;color:var(--m)}.vx-up.err{border-color:var(--rdln)}.vx-up.err small{color:var(--rd)}.vx-up.err .vx-ic{color:var(--rd)}
 .vx-up .ch{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 160px auto;gap:8px;align-items:end;width:100%}
 .vx-ov{position:fixed;inset:0;z-index:70;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);padding:16px;background:#00000052}
 .vx-dlg{display:flex;flex-direction:column;gap:16px;width:min(560px,100%);box-sizing:border-box;max-height:calc(100vh - 32px);overflow:auto;padding:24px;border:1px solid var(--ln);border-radius:16px;background:var(--pg)}
@@ -90,7 +91,24 @@ const CSS = `.vx{display:flex;flex-direction:column;gap:20px;width:1058px;max-wi
 @media (max-width:899px){.vx,.vx-pv{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.vx-h{flex-wrap:wrap}.vx-folders{grid-template-columns:repeat(2,minmax(0,1fr))}
 .vx-search{width:100%;margin:0}.vx-tbl .hm{display:none}.vx-n b{max-width:180px}.vx-pv{flex-direction:column}.vx-det{width:100%}.vx-view{width:100%;box-sizing:border-box;padding:12px}
 .vx-ask{display:none}.vx-ask.vx-ask-p{display:flex;position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-width:none;margin:0}.vx-up .ch{grid-template-columns:1fr}.vx-tabs{overflow-x:auto}.vx-tabs a{white-space:nowrap}.vx-h .t{flex-basis:100%}
-.vx-tbl th,.vx-tbl td{padding:0 10px}.vx-tbl td:not(:first-child){white-space:normal;min-width:72px}.vx-n b{max-width:150px}.vx-tbl .hp{display:none}}`;
+.vx-tbl th,.vx-tbl td{padding:0 10px}.vx-tbl td:not(:first-child){white-space:normal;min-width:72px}.vx-n b{max-width:150px}.vx-tbl .hp{display:none}
+.vx-home .t{display:none}
+.vx-home{justify-content:flex-end}
+.vx-folders{gap:10px}
+.vx-folder{gap:12px;min-height:0;padding:16px;border-radius:14px}
+.vx-folder .r small,.vx-folder .s{display:none}
+.vx-folder .vx-ic{width:auto;height:auto;background:none;color:var(--bl)}
+.vx-folder .tx{gap:4px}
+.vx-folder .tx .n{display:block}
+.vx-folder b{font-size:14px;line-height:20px}
+.vx-alert{padding:12px 14px;border:0;border-radius:12px;background:var(--ambg);font-size:13px;line-height:18px}
+.vx-alert>.dk-i{color:var(--amb)}
+.vx-alert .b{height:auto;padding:0;border:0;background:none;box-shadow:none;font-weight:500;color:var(--bl)}
+.vx-h2{font-size:17px;line-height:24px;font-weight:500}
+.vx-tbl{border-radius:14px}
+.vx-tbl thead{display:none}
+.vx-tbl td{height:64px}
+.vx-n .vx-ic{width:36px;height:36px;border-radius:10px}}`;
 function css() { if (!document.getElementById('vx-css')) { const s = document.createElement('style'); s.id = 'vx-css'; s.textContent = CSS; document.head.append(s); } }
 
 // ---------- Folders, types and sources ----------
@@ -182,12 +200,12 @@ function paintHome() {
   const folders = [...FOLDERS, ...folderNames().filter((n) => !FOLDERS.some((f) => f[0] === n)).map((n) => [n, 'folder', 'Your folder']), ...(all.some((d) => folderOf(d) === 'Other') ? [['Other', 'folder', 'Not sorted yet']] : [])];
   C().view.innerHTML = `${topBar([])}${ph('Vault', B())}
   <div class="vx">
-    <div class="vx-h"><div class="t"><h1>Vault</h1><p>${total} document${total === 1 ? '' : 's'}${bizN > 1 ? ` across ${bizN} businesses` : biz.length === 1 ? ` for ${esc(shortCo(biz[0].name))}` : ''} · certificates from Encirco filings are added automatically</p></div>
+    <div class="vx-h vx-home"><div class="t"><h1>Vault</h1><p>${total} document${total === 1 ? '' : 's'}${bizN > 1 ? ` across ${bizN} businesses` : biz.length === 1 ? ` for ${esc(shortCo(biz[0].name))}` : ''} · certificates from Encirco filings are added automatically</p></div>
       <button class="b b-line b-sm" type="button" data-vx="newfolder">${di('plus', 14)}New folder</button><a class="b b-blue b-sm" href="${B()}vault/upload/" data-link>${di('upload', 14)}Upload</a></div>
     <div class="vx-bar">${biz.length > 1 ? `<button class="vx-chip" type="button" data-vx="biz" data-id="" aria-pressed="${!curBiz()}">All businesses</button>${biz.map((b) => `<button class="vx-chip" type="button" data-vx="biz" data-id="${b.id}" aria-pressed="${curBiz() === b.id}">${di('building', 14)}${esc(shortCo(b.name))}</button>`).join('')}` : ''}
       <label class="vx-search">${di('search', 15)}<input type="search" data-vxq value="${esc(W.vq0 || '')}" placeholder="Search documents, RC, TIN…" aria-label="Search documents" autocomplete="off"></label></div>
     ${att.length ? `<div class="vx-alert">${di('alert', 16)}<span>${att.length} document${att.length === 1 ? ' needs' : 's need'} attention: ${attTxt}${att.length > 2 ? `, and ${att.length - 2} more` : ''}.</span><a class="b b-soft b-sm" href="${B()}vault/expiring/" data-link>Review</a></div>` : ''}
-    <div class="vx-folders">${folders.map(([n, i, s]) => { const k = docsIn(n).length; return `<a class="vx-folder" href="${B()}vault/f/${slug(n)}/" data-link><span class="r"><span class="vx-ic">${di(i, 16)}</span><small>${k} file${k === 1 ? '' : 's'}</small></span><span class="tx"><b>${esc(n)}</b><span class="s">${esc(s)}</span></span></a>`; }).join('')}</div>
+    <div class="vx-folders">${folders.map(([n, i, s]) => { const k = docsIn(n).length; return `<a class="vx-folder" href="${B()}vault/f/${slug(n)}/" data-link><span class="r"><span class="vx-ic">${di(i, 16)}</span><small>${k} file${k === 1 ? '' : 's'}</small></span><span class="tx"><b>${esc(n)}</b><span class="s">${esc(s)}</span><small class="n">${k} file${k === 1 ? '' : 's'}</small></span></a>`; }).join('')}</div>
     <h2 class="vx-h2">${q ? `Results for “${esc(W.vq0.trim())}”` : 'Recent'}</h2>
     ${table(rows.slice(0, q ? 50 : 8), [['Name'], ['Business', 'hm'], ['Source', 'hm'], ['Added', 'hm'], ['Status', 'rt']], (d) => [nameCell(d, folderOf(d)), esc(bizName(bizIdOf(d))), d.inv ? 'Encirco' : esc(sourceOf(d)), short(d.created_at), d.inv ? `<span class="pl b">${di('refresh', 14)}Synced</span>` : pill(d)],
       q ? 'Nothing matches. Try a document name, folder or business.' : `Nothing here yet. Certificates from your Encirco filings land here automatically — or <a href="${B()}vault/upload/" data-link>upload a document</a>.`)}
