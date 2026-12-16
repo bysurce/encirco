@@ -34,7 +34,7 @@ function show(name, { push = true, focus = true } = {}) {
   if (push && stack[stack.length - 1] !== name) stack.push(name);
   $('main.ob').dataset.at = name;
   $('[data-photo]').src = `/assets/img/${PHOTOS[name] || 'photo-suit'}.jpg`;
-  const canBack = stack.length > 1 && !['about', 'done'].includes(name);
+  const canBack = (stack.length > 1 && !['about', 'done'].includes(name)) || (name === 'about' && mode === 'signup');
   $('[data-back]').hidden = !canBack;
   const n = mode === 'signup' ? NUM[name] : null;
   $('[data-logo]').hidden = name !== 'plan' && (canBack || (mode === 'signup' && n > 1));
@@ -59,7 +59,9 @@ function show(name, { push = true, focus = true } = {}) {
   }
   return pre;
 }
-$('[data-back]').addEventListener('click', () => {
+$('[data-back]').addEventListener('click', async () => {
+  // Step 3 goes back to the start: sign out so a different email can be used
+  if (stack[stack.length - 1] === 'about') { await sb.auth.signOut().catch(() => {}); stack = []; return show('email'); }
   if (stack.length < 2) return;
   stack.pop();
   show(stack[stack.length - 1], { push: false });
@@ -466,58 +468,48 @@ async function drawPlans() {
     S.plans = data.filter((p) => ['starter', 'growth', 'firms'].includes(p.slug));
   }
   const yearly = form('plan').elements.bill.value === 'yearly';
-  const chosen = form('plan').elements.plan?.value || (want.plan && S.plans.some((p) => p.slug === want.plan) ? want.plan : 'growth');
+  const trial = !S.profile.trial_used;
   $('[data-plans]').innerHTML = S.plans.map((p) => {
     const price = p.price_monthly_ngn == null ? null : yearly ? (p.price_yearly_ngn ?? p.price_monthly_ngn) : p.price_monthly_ngn;
+    const paid = price != null;
     const badge = p.slug === 'growth' ? '<span class="ob-badge"><span class="lg">Most popular</span><span class="sm">Popular</span></span>' : '';
-    return `<label class="ob-plan"><input type="radio" name="plan" value="${esc(p.slug)}"${p.slug === chosen ? ' checked' : ''}>
-      <span class="ob-plan-h"><b>${esc(p.name)}</b>${badge}<span class="ob-sp"></span><span class="ob-radio" aria-hidden="true"></span></span>
-      <span class="ob-plan-p">${price == null ? `<b>${esc(p.price_label || 'Free')}</b>` : `<b>${naira(price)}</b><small>/mo${yearly ? ', billed yearly' : ''}</small>`}</span>
+    const label = !paid ? 'Start free' : trial ? 'Start 14-day trial' : `Choose ${p.name}`;
+    const style = p.slug === 'growth' ? 'ob-btn-accent' : 'ob-btn-line';
+    return `<div class="ob-plan${p.slug === 'growth' ? ' pop' : ''}${p.slug === want.plan ? ' want' : ''}">
+      <span class="ob-plan-h"><b>${esc(p.name)}</b>${badge}</span>
+      <span class="ob-plan-p">${!paid ? `<b>${esc(p.price_label || 'Free')}</b>` : `<b>${naira(price)}</b><small>/month${yearly ? ', billed yearly' : ''}</small>`}</span>
       <span class="ob-plan-d sm">${esc(SHORT[p.slug] || p.description)}</span>
       <span class="ob-plan-d lg">${esc(p.description)}</span>
-      <ul class="ob-plan-f lg">${(p.features || []).slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></label>`;
+      <button class="ob-btn ${style}" type="submit" name="plan" value="${esc(p.slug)}" data-plan-btn>${esc(label)}</button>
+      <ul class="ob-plan-f lg">${(p.features || []).slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   }).join('');
-  planCta();
+  $('[data-plan-fine]').textContent = trial
+    ? 'Trials end automatically after 14 days unless you add a card. Change or cancel anytime in Settings → Billing.'
+    : 'You’ve already used your free trial. Pick a paid plan and we’ll contact you to set up billing.';
 }
-function planCta() {
-  const f = form('plan');
-  const slug = f.elements.plan?.value;
-  const p = S.plans?.find((x) => x.slug === slug);
-  const btn = $('[data-plan-btn]');
-  const fine = $('[data-plan-fine]');
-  if (!p) return;
-  const paid = p.price_monthly_ngn != null;
-  const canTrial = paid && !S.profile.trial_used;
-  btn.textContent = !paid ? 'Start with Starter' : canTrial ? 'Start 14-day trial' : `Continue with ${p.name}`;
-  if (!paid) fine.textContent = 'Free forever. Pay only for the filings you make.';
-  else if (canTrial) {
-    const yearly = f.elements.bill.value === 'yearly';
-    const monthly = Math.round((yearly ? (p.price_yearly_ngn ?? p.price_monthly_ngn) : p.price_monthly_ngn) * (1 + VAT));
-    fine.textContent = `₦0 today · ${yearly ? `${naira(monthly * 12)}/yr` : `${naira(monthly)}/mo`} incl. VAT if you keep ${p.name} after ${dm(trialEnd())}.`;
-  } else fine.textContent = 'You’ve already used your free trial. We’ll contact you to set up billing.';
-}
-on(form('plan'), 'change', (e) => { if (e.target.name === 'bill') drawPlans(); else planCta(); });
+on(form('plan'), 'change', (e) => { if (e.target.name === 'bill') drawPlans(); });
 on(form('plan'), 'submit', async (e) => {
   e.preventDefault();
   const f = form('plan');
   const m = msg('plan');
-  const slug = f.elements.plan?.value;
+  const btn = e.submitter?.matches?.('[data-plan-btn]') ? e.submitter : $(`[data-plan-btn][value="${CSS.escape(want.plan || 'growth')}"]`);
+  const slug = btn?.value;
   const p = S.plans?.find((x) => x.slug === slug);
   if (!p) return setMsg(m, 'Choose a plan to continue.');
-  const btn = $('[data-plan-btn]');
+  f.querySelectorAll('[data-plan-btn]').forEach((b) => { if (b !== btn) b.disabled = true; });
   const label = btn.textContent;
   busy(btn, true, 'Setting up…');
   let trialEnds = null;
   if (p.price_monthly_ngn != null && !S.profile.trial_used) {
     const { data, error } = await sb.rpc('enc_start_trial', { p_plan: slug });
-    if (error) { busy(btn, false, label); return setMsg(m, friendly(error)); }
+    if (error) { busy(btn, false, label); f.querySelectorAll('[data-plan-btn]').forEach((b) => { b.disabled = false; }); return setMsg(m, friendly(error)); }
     trialEnds = new Date(data);
   }
   const { error } = await sb.from('enc_profiles').update({
     onboarding: { ...(S.profile.onboarding || {}), plan: slug, billing: f.elements.bill.value, step: 'done' },
     onboarded_at: new Date().toISOString(),
   }).eq('id', session.user.id);
-  busy(btn, false, label);
+  busy(btn, false, label); f.querySelectorAll('[data-plan-btn]').forEach((b) => { b.disabled = false; });
   if (error) return setMsg(m, friendly(error));
   if (!trialEnds) return location.replace('/dashboard/');
   drawDone(p, trialEnds);
