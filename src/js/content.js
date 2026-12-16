@@ -103,7 +103,7 @@ export const render = {
   menuPost: (d) => {
     const p = (d.posts || [])[0];
     if (!p) return '';
-    return `<a class="w-feat" href="/blog/${esc(p.slug)}/">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" loading="lazy" width="256" height="140">` : ''}<p class="w-over">Latest article</p><b>${esc(p.title)}</b><span>${esc(p.excerpt)}</span><span class="w-link">Read article ${ico('arrow-right', 13)}</span></a>`;
+    return `<a class="w-feat" href="/blog/${esc(p.slug)}/">${p.cover_url ? `<img src="${esc(p.cover_url)}" alt="" loading="lazy" width="256" height="140">` : ''}<p class="w-over">Latest article</p><b>${esc(p.title)}</b><span>${esc(p.excerpt)}</span><span class="w-link">Read the article ${ico('arrow-right', 13)}</span></a>`;
   },
 };
 
