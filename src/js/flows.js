@@ -66,7 +66,7 @@ const I = {
   folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
 };
 export const di = (n, s = 16, cls = '') => `<svg class="dk-i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.file}</svg>`;
-const spin = (s = 16) => di('spinner', s, 'spin');
+const spin = (s = 16) => `<span class="inf" style="--s:${s}px" aria-hidden="true"></span>`;
 
 const money = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
 const clock = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });

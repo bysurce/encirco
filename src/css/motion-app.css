@@ -21,9 +21,8 @@ tr[data-invrow]:hover,tr[data-href]:hover,.dh-apps tbody tr:hover{background:col
 /* A button that is saving shows a small spinner instead of going grey and silent */
 .b[aria-busy=true],.ap-btn[aria-busy=true]{position:relative;color:transparent !important;pointer-events:none}
 .b[aria-busy=true]>*,.ap-btn[aria-busy=true]>*{visibility:hidden}
-.b[aria-busy=true]::after,.ap-btn[aria-busy=true]::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid currentColor;border-color:var(--mo-busy,#fff) var(--mo-busy,#fff) transparent transparent;opacity:.9;animation:mo-spin .7s linear infinite}
-.b-line[aria-busy=true],.b-ghost[aria-busy=true],.b-soft[aria-busy=true],.ap-btn:not(.ap-btn-acc)[aria-busy=true]{--mo-busy:var(--color-text-secondary)}
-@keyframes mo-spin{to{transform:rotate(360deg)}}
+.b[aria-busy=true]::after,.ap-btn[aria-busy=true]::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:16px;margin:-8px 0 0 -15px;background:var(--mo-busy,url("/assets/loader/infinity-white.svg")) center/contain no-repeat}
+.b-line[aria-busy=true],.b-ghost[aria-busy=true],.b-soft[aria-busy=true],.ap-btn:not(.ap-btn-acc)[aria-busy=true]{--mo-busy:url("/assets/loader/infinity-grey.svg")}
 
 /* ---------- Page changes: the new view settles in instead of snapping ---------- */
 @media (prefers-reduced-motion:no-preference){
@@ -90,17 +89,17 @@ tr[data-invrow]:hover,tr[data-href]:hover,.dh-apps tbody tr:hover{background:col
 @keyframes mo-toast-in{from{opacity:0;translate:0 12px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
 @keyframes mo-toast-out{to{opacity:0;translate:0 8px}}
 
-/* ---------- Loading: a calm shimmer in the shape of the page, not a line of text ---------- */
-.mo-sk{display:flex;flex-direction:column;gap:16px;width:min(960px,calc(100% - 32px));margin:24px auto;padding:8px 0}
-.mo-sk i{display:block;border-radius:10px;background:color-mix(in srgb,var(--color-text-primary) 6%,transparent);position:relative;overflow:hidden}
-.mo-sk .l1{height:28px;width:42%}.mo-sk .l2{height:16px;width:28%}
-.mo-sk .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.mo-sk .row i{height:92px}
-.mo-sk .blk{height:220px}.mo-sk .ln{height:52px}
-@media (prefers-reduced-motion:no-preference){
-  .mo-sk i::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--color-bg-surface) 55%,transparent),transparent);animation:mo-shimmer 1.3s ease-in-out infinite}
-  .mo-sk{animation:mo-fade .3s ease .12s both}
+/* ---------- Loading: the Encirco infinity sign draws itself, as in the brand film ---------- */
+.mo-sk{display:grid;place-items:center;min-height:min(46vh,360px);width:100%;margin:0;padding:24px 0}
+.mo-sk>*{display:none !important}
+.mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+p.ap-loading::before,.pp-boot::before,.pp-load::before{margin:0 auto 12px}
+.ob-loading::before{width:56px;height:29px;margin-bottom:10px}
+.inf{display:inline-block;flex:none;vertical-align:middle;width:calc(var(--s,16px)*1.6);height:calc(var(--s,16px)*.84);background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+@media (prefers-reduced-motion:no-preference){.mo-sk{animation:mo-fade .3s ease .12s both}}
+@media (prefers-reduced-motion:reduce){
+  .mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before,.inf{background-image:url("/assets/loader/infinity-still.svg")}
 }
-@keyframes mo-shimmer{to{transform:translateX(100%)}}
 p.ap-loading{position:relative}
 @media (prefers-reduced-motion:no-preference){p.ap-loading{animation:mo-fade .3s ease .15s both}}
 
@@ -154,3 +153,4 @@ a.dh-stat{color:inherit;text-decoration:none}
 .dh-inv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 6px;margin:0 -6px;border-radius:8px;color:inherit;text-decoration:none;transition:background-color var(--mo-fast) ease}
 .dh-inv:hover{background:var(--hv,var(--color-bg-muted))}
 .dh-inv span:first-child{display:flex;flex-direction:column;min-width:0}.dh-inv b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dh-inv small{color:var(--m);font-size:13px}
+.tl-r .inf{margin:4px -5px 0}
