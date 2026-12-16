@@ -45,7 +45,7 @@ function builder(table) {
   let single = false, rows = (FIX[table] || []).map((r) => ({ ...r })), write = null;
   const b = {
     then(res, rej) {
-      let data = write ? [{ id: 'new-' + Math.random().toString(36).slice(2, 8), ...write }] : rows;
+      let data = write ? [{ id: crypto.randomUUID(), ...write }] : rows;
       const out = { data: single ? (data[0] ?? null) : data, error: null, count: data.length };
       return Promise.resolve(out).then(res, rej);
     },
