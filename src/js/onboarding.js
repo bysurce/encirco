@@ -74,7 +74,7 @@ if (mode === 'signup') {
   $('[data-switch]').innerHTML = 'Already have an account? <a href="/login/">Log in</a>';
 } else {
   $('[data-h-email]').textContent = 'Welcome back';
-  $('[data-p-email]').textContent = 'Log in to Encirco. We’ll email you a sign-in code — no password needed.';
+  $('[data-p-email]').textContent = 'Log in to Encirco. We’ll email you a sign-in code, no password needed.';
   $('[data-fine-email]').remove();
   $('[data-top-auth]').innerHTML = '<span class="lg">New to Encirco? </span><a href="/signup/">Sign up</a>';
   $('[data-switch]').innerHTML = 'New to Encirco? <a href="/signup/">Create an account</a>';
@@ -526,13 +526,13 @@ on(form('plan'), 'submit', async (e) => {
 
 // ---------- Trial started (P2) ----------
 const UNLOCKS = {
-  growth: ['Autopilot', 'Up to 5 businesses', 'Multiple bank accounts', 'Compass — your AI business advisor', 'Unlimited Vault & invoices'],
+  growth: ['Autopilot', 'Up to 5 businesses', 'Multiple bank accounts', 'Compass, your AI business advisor', 'Unlimited Vault & invoices'],
   firms: ['Unlimited client businesses', 'Bulk filings and client portal', 'Team roles and approval rules', 'API and MCP access', 'Everything in Growth'],
 };
 function drawDone(p, ends) {
   const when = ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   $('[data-done-h]').textContent = `Your ${p.name} trial has started`;
-  $('[data-done-sub]').textContent = `Nothing to pay today. Your trial runs until ${when} — we’ll remind you 3 days before. These features are now unlocked:`;
+  $('[data-done-sub]').textContent = `Nothing to pay today. Your trial runs until ${when}, we’ll remind you 3 days before. These features are now unlocked:`;
   $('[data-done-list]').innerHTML = (UNLOCKS[p.slug] || []).map((t) => `<li><span>${esc(t)}</span><em>Unlocked</em></li>`).join('');
 }
 

@@ -114,7 +114,7 @@ function feed(st, plan) {
     out.push(`<div class="th-timer">${timerBox(st)}</div>`);
   } else if (nc.status === 'queried') {
     out.push(trace('alert', `Name desk: “${esc(nc.names[0])}” isn’t available`));
-    out.push(say(`${esc(nc.reason || 'CAC won’t accept this name.')} Retries are free — pick one of these or type another name below.`));
+    out.push(say(`${esc(nc.reason || 'CAC won’t accept this name.')} Retries are free, pick one of these or type another name below.`));
     out.push(card('Pick another name', 'Suggestions were pre-checked by the name desk.', `<div class="nc-chips">${(nc.suggestions || []).map((s) => `<button class="nc-chip ai" type="button" data-ai="retry" data-n="${esc(s.replace(/ LIMITED$/i, ''))}">${di('spark', 14)}${esc(s)}</button>`).join('')}</div>`, '', 'ai'));
     return out.join('');
   }
@@ -136,10 +136,10 @@ function feed(st, plan) {
   const tot = Number(d.shares) || 1000000;
   if (!d.ai_owners_ok) {
     if (!d.shareholders?.length) { const each = Math.floor(tot / ds.length); d.shareholders = ds.map((x, i) => ({ id: kit.uid(), dir: x.id, name: x1(x), kind: 'person', shares: i === 0 ? tot - each * (ds.length - 1) : each })); }
-    out.push(say(`Now the owners. I’d set share capital at ${money(d.share_capital || 1000000)} — banks take it more seriously, and stamp duty stays small.`));
+    out.push(say(`Now the owners. I’d set share capital at ${money(d.share_capital || 1000000)}, banks take it more seriously, and stamp duty stays small.`));
     out.push(card('Directors and shareholders', 'Under CAMA 2020 a small company can have one director and no company secretary.', `
       ${ds.map((p) => { const sh = d.shareholders.find((s) => s.dir === p.id); return `<div class="th-person"><span class="dk-av">${esc(initials(x1(p)))}</span><span class="t"><b>${esc(x1(p))}</b><small>Director${sh ? ` · ${Number(sh.shares).toLocaleString('en-NG')} shares (${Math.round((sh.shares / tot) * 100)}%)` : ''}</small></span><a class="dk-icb" href="${C().BASE}f/${f.id}/directors/" data-link aria-label="Edit ${esc(x1(p))}">${di('edit', 16)}</a></div>`; }).join('')}
-      <div class="th-kv"><div class="dk-kv"><span>Share capital</span><span>${money(d.share_capital || 1000000)} · ${tot.toLocaleString('en-NG')} ordinary shares at ₦${((d.share_capital || 1000000) / tot).toFixed(0)}</span></div><div class="dk-kv"><span>Company secretary</span><span>${d.secretary?.mode === 'encirco' ? 'Encirco secretary' : 'Not needed — skip'}</span></div></div>`,
+      <div class="th-kv"><div class="dk-kv"><span>Share capital</span><span>${money(d.share_capital || 1000000)} · ${tot.toLocaleString('en-NG')} ordinary shares at ₦${((d.share_capital || 1000000) / tot).toFixed(0)}</span></div><div class="dk-kv"><span>Company secretary</span><span>${d.secretary?.mode === 'encirco' ? 'Encirco secretary' : 'Not needed, skip'}</span></div></div>`,
       `<a class="b b-ghost b-sm" href="${C().BASE}f/${f.id}/directors/" data-link>Add a person</a><a class="b b-line b-sm" href="${C().BASE}f/${f.id}/shareholders/" data-link>Change split</a><span class="sp"></span><button class="b b-dark b-sm" type="button" data-ai="owners">Confirm owners</button>`, 'ai'));
     return out.join('');
   }
@@ -150,7 +150,7 @@ function feed(st, plan) {
   if (need.length || !d.signed) {
     out.push(say(need.length ? `Documents are ready. ${need.length === 1 && need[0][0].me ? 'Two things only you can give me:' : 'A few things only the directors can give me:'}` : 'Last thing: sign the MEMART and Form CAC 1.1.'));
     out.push(card(`Encirco needs ${need.reduce((n, [, s]) => n + s.missing.length, 0) + (d.signed ? 0 : 1)} thing${need.length || !d.signed ? 's' : ''}`, 'Everything else is pre-filled.', `
-      ${need.map(([p, s]) => s.missing.map((k) => `<label class="up-row drop"><span class="dk-tile">${di('upload', 18)}</span><span class="t"><b>${esc(x1(p))} — ${esc({ nin: 'NIN slip or passport', signature: 'signature', photo: 'passport photo' }[k])}</b><small>PDF, JPG or PNG · up to 10 MB</small></span><span class="b b-line b-sm">Browse</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" data-aiup="${k}" data-person="${p.id}"></label>`).join('')).join('')}
+      ${need.map(([p, s]) => s.missing.map((k) => `<label class="up-row drop"><span class="dk-tile">${di('upload', 18)}</span><span class="t"><b>${esc(x1(p))}, ${esc({ nin: 'NIN slip or passport', signature: 'signature', photo: 'passport photo' }[k])}</b><small>PDF, JPG or PNG · up to 10 MB</small></span><span class="b b-line b-sm">Browse</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" data-aiup="${k}" data-person="${p.id}"></label>`).join('')).join('')}
       <div class="sig-row">${di('edit', 18)}<span class="t"><b>Signatures on MEMART and CAC 1.1</b><small>${d.signed ? `${esc(d.signed.name)} ✓ signed` : 'Not signed yet'}${ds.length > 1 ? ' · other directors sign from their links' : ''}</small></span>${d.signed ? '' : '<button class="b b-line b-sm" type="button" data-ai="sign">Sign</button>'}</div>`, '', 'ai'));
     out.push(fileCard('MEMART.pdf', `${title(d.reserved_name)} · drafted by Encirco`));
     return out.join('');
@@ -201,7 +201,7 @@ function panel(st, plan) {
     body = `<h2>Steps</h2>${steps}${sh.length > 1 ? `<h3>Ownership</h3><div class="sh-split">${sh.map((s, i) => `<i style="width:${(s.shares / tot) * 100}%;background:${['var(--bl)', 'var(--amb)', 'var(--gr)', 'var(--pu)'][i % 4]}"></i>`).join('')}</div><p class="th-mut">${sh.map((s) => `${esc(s.name.split(' ')[0])} ${Math.round((s.shares / tot) * 100)}%`).join(' · ')}</p>` : ''}`;
   } else if (t === 'docs') {
     const rows = [['MEMART.pdf', st.d.reserved_name ? 'Ready' : 'After the name', st.d.reserved_name ? 'g' : 'm'], ['Form CAC 1.1.pdf', st.d.reserved_name ? 'Ready' : 'After the name', st.d.reserved_name ? 'g' : 'm'],
-      ...(st.d.directors || []).flatMap((p) => { const s = docState(st, p); return [[`${x1(p)} — ID`, s.missing.length ? 'Missing' : s.verified ? 'Verified' : 'Uploaded', s.missing.length ? 'a' : 'g']]; }),
+      ...(st.d.directors || []).flatMap((p) => { const s = docState(st, p); return [[`${x1(p)}, ID`, s.missing.length ? 'Missing' : s.verified ? 'Verified' : 'Uploaded', s.missing.length ? 'a' : 'g']]; }),
       ['Signatures', st.d.signed ? 'Signed' : '0 of ' + (st.d.directors?.length || 1), st.d.signed ? 'g' : 'a'], ...st.docs.filter((x) => x.folder === 'Certificates').map((x) => [x.name, 'In Vault', 'g'])];
     body = `<h2>Steps</h2>${steps}<h3>Documents</h3><div class="th-docs">${rows.map(([n, s, c]) => `<div>${di('file', 16)}<span>${esc(n)}</span><small class="${c}">${esc(s)}</small></div>`).join('')}</div>`;
   } else if (t === 'filing') {
@@ -359,7 +359,7 @@ document.addEventListener('submit', async (e) => {
       const notes = [st.f.notes, q].filter(Boolean).join('\n\n').slice(-4000);
       const { error } = await sb.from('enc_filings').update({ notes }).eq('id', st.f.id); if (error) throw error;
       st.f.notes = notes; f.reset();
-      $('.th-feed').insertAdjacentHTML('beforeend', user(q) + say('Got it — I’ve passed this to your filing agent. They reply here.'));
+      $('.th-feed').insertAdjacentHTML('beforeend', user(q) + say('Got it, I’ve passed this to your filing agent. They reply here.'));
       $('.th-feed').scrollTop = 1e9;
     }
   } catch (err) { if (btn) btn.disabled = false; C().toast(friendly(err)); }
@@ -413,5 +413,5 @@ function tasks() {
   return `${kit.top([['Tasks']], `<a class="b b-blue" href="${C().BASE}ask/" data-link>${di('spark', 15)}New task</a>`)}
   <header class="dk-ph"><h1>Tasks</h1></header>
   <div class="tk">${fs.length ? `<div class="dh-card dh-apps"><table><thead><tr><th>Task</th><th>Mode</th><th>Status</th><th>Updated</th></tr></thead><tbody>${fs.map((f) => `<tr><td><a href="${href(f)}" data-link><span class="dh-ic">${di(f.mode === 'ai' ? 'spark' : 'list', 16)}</span>${esc(fTitle(f))}</a></td><td>${f.mode === 'ai' ? 'AI' : 'Form'}</td><td>${statusPill(f)}</td><td>${esc(C().ago(f.updated_at))}</td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="dh-card"><div class="dh-empty"><p>Tell Encirco what you need in a sentence — “Register Lagos Bakehouse as an LTD. Me and Amaka Eze are directors, 60/40 split.” — and it becomes a task here.</p><a class="b b-dark" href="${C().BASE}ask/" data-link>Start a task</a></div></div>`}</div>`;
+    : `<div class="dh-card"><div class="dh-empty"><p>Tell Encirco what you need in a sentence, “Register Lagos Bakehouse as an LTD. Me and Amaka Eze are directors, 60/40 split.”, and it becomes a task here.</p><a class="b b-dark" href="${C().BASE}ask/" data-link>Start a task</a></div></div>`}</div>`;
 }

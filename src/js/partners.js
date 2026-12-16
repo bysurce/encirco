@@ -80,7 +80,7 @@ pickKind(pickedKind);
 const step = (name) => { for (const s of $$('[data-step]', authEl)) s.hidden = s.dataset.step !== name; };
 const authErr = (error) => {
   const m = (error?.message || '').toLowerCase();
-  if (m.includes('signups not allowed') || m.includes('user not found')) return 'There’s no partner account for that email. Partner access is by invitation — ask your Encirco contact.';
+  if (m.includes('signups not allowed') || m.includes('user not found')) return 'There’s no partner account for that email. Partner access is by invitation, ask your Encirco contact.';
   if (m.includes('token') && (m.includes('expired') || m.includes('invalid'))) return 'That code is wrong or has expired. Check it, or send a new one.';
   return friendly(error);
 };
@@ -92,7 +92,7 @@ function showAuth() {
   bootEl.hidden = true;
   authEl.hidden = false;
   step('password');
-  document.title = 'Partners — Encirco';
+  document.title = 'Partners, Encirco';
 }
 
 const pwForm = $('[data-form="password"]');
@@ -357,7 +357,7 @@ function navHtml(active) {
 }
 function crumb(parts) {
   $('[data-crumb]', appEl).innerHTML = parts.map(([t, href]) => (href ? `<a href="${href}">${esc(t)}</a>` : `<span>${esc(t)}</span>`)).join('<span class="sep">/</span>');
-  document.title = `${parts[parts.length - 1][0]} — Encirco Partners`;
+  document.title = `${parts[parts.length - 1][0]}, Encirco Partners`;
 }
 const view = () => $('[data-view]', appEl);
 const head = (title, sub, actions = '') => `<div class="pp-head"><div class="t"><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="a">${actions}</div>` : ''}</div>`;
@@ -687,7 +687,7 @@ async function resellerDash() {
       </section></div>
       <div class="r w320">
         <section class="pp-box faint"><h2>Your referral link</h2><p class="note">Referral links aren’t switched on yet. Until then, send new clients to Encirco by email and we’ll credit ${esc(S.p.name)}.</p><a class="pp-sbtn line" href="${mailto(`${S.p.name} · referral`)}">${ic('mail', 14)}Refer a client by email</a></section>
-        <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet — ask your Encirco contact.</p></section>
+        <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet, ask your Encirco contact.</p></section>
       </div>
     </div>`;
 }
@@ -779,7 +779,7 @@ function keysCard(rows, error) {
   const list = rows.filter((k) => !k.revoked_at && k.env === S.env);
   return `<section class="pp-box pp-keys" style="padding:4px 16px">
     <div class="hd"><h2>API keys · ${S.env === 'live' ? 'Live' : 'Sandbox'}</h2><button class="pp-sbtn line" type="button" data-newkey>${ic('plus', 14)}Create key</button></div>
-    ${shownKey ? `<div class="pp-newkey" role="status"><b style="font-size:13px;font-weight:500">Copy your new key now — you won’t see it again.</b><code>${esc(shownKey)}</code><div class="pp-row"><button class="pp-sbtn acc" type="button" data-copy-new>${ic('copy', 14)}Copy key</button><button class="pp-sbtn ghost" type="button" data-hide-new>I’ve saved it</button></div></div>` : ''}
+    ${shownKey ? `<div class="pp-newkey" role="status"><b style="font-size:13px;font-weight:500">Copy your new key now, you won’t see it again.</b><code>${esc(shownKey)}</code><div class="pp-row"><button class="pp-sbtn acc" type="button" data-copy-new>${ic('copy', 14)}Copy key</button><button class="pp-sbtn ghost" type="button" data-hide-new>I’ve saved it</button></div></div>` : ''}
     <form class="pp-form-inline pp-fields" data-key-form hidden novalidate>
       <label><span>Key name</span><input class="pp-in" name="name" maxlength="60" placeholder="e.g. Production server"></label>
       <label><span>Access</span><select class="pp-in" name="scope"><option value="full">Full access</option><option value="read">Read only</option></select></label>

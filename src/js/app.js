@@ -12,55 +12,55 @@ const BASE = '/dashboard/';
 
 // ---------- Icons (24px, stroke = currentColor) ----------
 const P = {
-  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
-  filings: '<rect x="5" y="3.5" width="14" height="18" rx="2"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h4"/>',
-  spark: '<path d="M12 3c.6 4.2 2.6 6.3 6.8 6.9-4.2.6-6.2 2.7-6.8 6.9-.6-4.2-2.6-6.3-6.8-6.9C9.4 9.3 11.4 7.2 12 3Z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3Z"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
-  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
-  back: '<path d="m15 5-7 7 7 7"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
-  down: '<path d="m7 10 5 5 5-5"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  dots: '<circle cx="5.5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18.5" cy="12" r="1.2" fill="currentColor"/>',
-  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
-  shield: '<path d="M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
-  building: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h1.5M13.5 7H15M9 11h1.5M13.5 11H15M9 15h1.5M13.5 15H15M10.5 21v-3h3v3"/>',
-  file: '<path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4"/>',
-  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.7-3.2 3-5 6-5s5.3 1.8 6 5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 15c1.8.6 3 2.2 3.5 5"/>',
-  card: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
-  invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M12 7.5v8M14.2 9.2c-.4-.8-1.2-1.2-2.2-1.2-1.3 0-2.2.7-2.2 1.7s.9 1.4 2.2 1.7 2.2.8 2.2 1.8-1 1.7-2.2 1.7c-1.1 0-1.9-.5-2.3-1.3"/>',
-  wallet: '<path d="M4 7.5a2 2 0 0 1 2-2h11v4"/><rect x="4" y="9.5" width="16.5" height="10" rx="2"/><path d="M16.5 14.5h.01"/>',
-  rocket: '<path d="M14 4c3-1 6-1 6-1s0 3-1 6c-1 3-5 7-8 8.5L7.5 14C9 11 11 7 14 4Z"/><circle cx="15" cy="9" r="1.5"/><path d="M7.5 14 5 13c-1 .3-2 1.3-2 3l3 .5M10 16.5l1 2.5c1.7 0 2.7-1 3-2"/>',
-  message: '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H9l-4.5 3.5V6.5A1.5 1.5 0 0 1 5 5Z"/>',
-  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 1 1 8 0v2.5"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.1-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2.1 1.2L5.1 6l-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2.1 1.2L10 21h4l.5-2.6a7 7 0 0 0 2.1-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  checkc: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.8"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
-  minus: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12h7"/>',
-  dash: '<path d="M7 12h10"/>',
-  download: '<path d="M12 4v11M7.5 11 12 15.5 16.5 11M4.5 19.5h15"/>',
-  upload: '<path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5M4.5 19.5h15"/>',
-  arrowup: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  arrowdown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
-  arrowne: '<path d="M7 17 17 7M9 7h8v8"/>',
-  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
-  close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
-  arrowr: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  arrowupc: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/>',
-  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
-  send: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
-  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V8H7M12 8v4.5l3 1.8"/>',
-  bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4.5V8M9.5 13h.01M14.5 13h.01M9.5 16h5"/>',
-  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4"/>',
-  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>',
+  home: '<path d="M17 21H7C4.79 21 3 19.20 3 17V10.70C3 9.30 3.73 8.01 4.92 7.28L9.92 4.25C11.20 3.48 12.79 3.48 14.07 4.25L19.07 7.28C20.26 8.01 21 9.30 21 10.70V17C21 19.20 19.20 21 17 21Z"/><path d="M9 17H15"/>',
+  filings: '<path d="M6 6L14 6"/><path d="M6 10H18"/><path d="M13 14L18 14"/><path d="M13 18L18 18"/><path d="M2 21.4V2.6C2 2.26 2.26 2 2.6 2H18.25C18.41 2 18.56 2.06 18.67 2.17L21.82 5.32C21.93 5.43 22 5.58 22 5.74V21.4C22 21.73 21.73 22 21.4 22H2.6C2.26 22 2 21.73 2 21.4Z"/><path d="M6 18V14H9V18H6Z"/><path d="M18 2V5.4C18 5.73 18.26 6 18.6 6H22"/>',
+  spark: '<path d="M8 10L12 10L16 10"/><path d="M8 14L10 14L12 14"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 13.82 2.48 15.52 3.33 17L2.5 21.5L7 20.66C8.47 21.51 10.17 22 12 22Z"/>',
+  folder: '<path d="M2 11V4.6C2 4.26 2.26 4 2.6 4H8.77C8.92 4 9.05 4.05 9.16 4.14L12.33 6.85C12.44 6.94 12.57 7 12.72 7H21.4C21.73 7 22 7.26 22 7.6V11M2 11V19.4C2 19.73 2.26 20 2.6 20H21.4C21.73 20 22 19.73 22 19.4V11M2 11H22"/>',
+  menu: '<path d="M3 5H21"/><path d="M3 12H21"/><path d="M3 19H21"/>',
+  sun: '<path d="M12 18C15.31 18 18 15.31 18 12C18 8.68 15.31 6 12 6C8.68 6 6 8.68 6 12C6 15.31 8.68 18 12 18Z"/><path d="M22 12L23 12"/><path d="M12 2V1"/><path d="M12 23V22"/><path d="M20 20L19 19"/><path d="M20 4L19 5"/><path d="M4 20L5 19"/><path d="M4 4L5 5"/><path d="M1 12L2 12"/>',
+  bell: '<path d="M18 8.4C18 6.70 17.36 5.07 16.24 3.87C15.11 2.67 13.59 2 12 2C10.40 2 8.88 2.67 7.75 3.87C6.63 5.07 6 6.70 6 8.4C6 15.86 3 18 3 18H21C21 18 18 15.86 18 8.4Z"/><path d="M13.73 21C13.55 21.30 13.30 21.55 12.99 21.72C12.69 21.90 12.35 21.99 12 21.99C11.64 21.99 11.30 21.90 11.00 21.72C10.69 21.55 10.44 21.30 10.27 21"/>',
+  back: '<path d="M15 6L9 12L15 18"/>',
+  chevron: '<path d="M9 6L15 12L9 18"/>',
+  down: '<path d="M6 9L12 15L18 9"/>',
+  search: '<path d="M17 17L21 21"/><path d="M3 11C3 15.41 6.58 19 11 19C13.21 19 15.21 18.10 16.66 16.64C18.10 15.20 19 13.20 19 11C19 6.58 15.41 3 11 3C6.58 3 3 6.58 3 11Z"/>',
+  plus: '<path d="M6 12H12M18 12H12M12 12V6M12 12V18"/>',
+  dots: '<path d="M20 12.5C20.27 12.5 20.5 12.27 20.5 12C20.5 11.72 20.27 11.5 20 11.5C19.72 11.5 19.5 11.72 19.5 12C19.5 12.27 19.72 12.5 20 12.5Z" fill="currentColor"/><path d="M12 12.5C12.27 12.5 12.5 12.27 12.5 12C12.5 11.72 12.27 11.5 12 11.5C11.72 11.5 11.5 11.72 11.5 12C11.5 12.27 11.72 12.5 12 12.5Z" fill="currentColor"/><path d="M4 12.5C4.27 12.5 4.5 12.27 4.5 12C4.5 11.72 4.27 11.5 4 11.5C3.72 11.5 3.5 11.72 3.5 12C3.5 12.27 3.72 12.5 4 12.5Z" fill="currentColor"/>',
+  calendar: '<path d="M15 4V2M15 4V6M15 4H10.5M3 10V19C3 20.10 3.89 21 5 21H19C20.10 21 21 20.10 21 19V10H3Z"/><path d="M3 10V6C3 4.89 3.89 4 5 4H7"/><path d="M7 2V6"/><path d="M21 10V6C21 4.89 20.10 4 19 4H18.5"/>',
+  shield: '<path d="M8.5 11.5L11.5 14.5L16.5 9.5"/><path d="M5 18L3.13 4.91C3.05 4.39 3.39 3.91 3.90 3.79L11.56 2.09C11.85 2.03 12.14 2.03 12.43 2.09L20.09 3.79C20.60 3.91 20.94 4.39 20.86 4.91L19 18C18.92 18.49 18.5 21.5 12 21.5C5.5 21.5 5.07 18.49 5 18Z"/>',
+  building: '<path d="M10 9.01L10.01 8.99"/><path d="M14 9.01L14.01 8.99"/><path d="M10 13.01L10.01 12.99"/><path d="M14 13.01L14.01 12.99"/><path d="M10 17.01L10.01 16.99"/><path d="M14 17.01L14.01 16.99"/><path d="M6 20.4V5.6C6 5.26 6.26 5 6.6 5H12V3.6C12 3.26 12.26 3 12.6 3H17.4C17.73 3 18 3.26 18 3.6V20.4C18 20.73 17.73 21 17.4 21H6.6C6.26 21 6 20.73 6 20.4Z"/>',
+  file: '<path d="M4 21.4V2.6C4 2.26 4.26 2 4.6 2H16.25C16.41 2 16.56 2.06 16.67 2.17L19.82 5.32C19.93 5.43 20 5.58 20 5.74V21.4C20 21.73 19.73 22 19.4 22H4.6C4.26 22 4 21.73 4 21.4Z"/><path d="M16 2V5.4C16 5.73 16.26 6 16.6 6H20"/>',
+  users: '<path d="M1 20V19C1 15.13 4.13 12 8 12V12C11.86 12 15 15.13 15 19V20"/><path d="M13 14V14C13 11.23 15.23 9 18 9V9C20.76 9 23 11.23 23 14V14.5"/><path d="M8 12C10.20 12 12 10.20 12 8C12 5.79 10.20 4 8 4C5.79 4 4 5.79 4 8C4 10.20 5.79 12 8 12Z"/><path d="M18 9C19.65 9 21 7.65 21 6C21 4.34 19.65 3 18 3C16.34 3 15 4.34 15 6C15 7.65 16.34 9 18 9Z"/>',
+  card: '<path d="M22 9V17C22 18.10 21.10 19 20 19H4C2.89 19 2 18.10 2 17V7C2 5.89 2.89 5 4 5H20C21.10 5 22 5.89 22 7V9ZM22 9H6"/>',
+  invoice: '<path d="M4 21.4V2.6C4 2.26 4.26 2 4.6 2H16.25C16.41 2 16.56 2.06 16.67 2.17L19.82 5.32C19.93 5.43 20 5.58 20 5.74V21.4C20 21.73 19.73 22 19.4 22H4.6C4.26 22 4 21.73 4 21.4Z"/><path d="M8 10L16 10"/><path d="M8 18L16 18"/><path d="M8 14L12 14"/><path d="M16 2V5.4C16 5.73 16.26 6 16.6 6H20"/>',
+  wallet: '<path d="M19 20H5C3.89 20 3 19.10 3 18V9C3 7.89 3.89 7 5 7H19C20.10 7 21 7.89 21 9V18C21 19.10 20.10 20 19 20Z" /><path d="M16.5 14C16.22 14 16 13.77 16 13.5C16 13.22 16.22 13 16.5 13C16.77 13 17 13.22 17 13.5C17 13.77 16.77 14 16.5 14Z" fill="currentColor"/><path d="M18 7V5.60C18 4.28 16.75 3.33 15.48 3.67L4.48 6.60C3.60 6.83 3 7.63 3 8.53V9" />',
+  rocket: '<path d="M12 16V8M12 8L15.5 11.5M12 8L8.5 11.5"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  message: '<path d="M17 12.5C17.27 12.5 17.5 12.27 17.5 12C17.5 11.72 17.27 11.5 17 11.5C16.72 11.5 16.5 11.72 16.5 12C16.5 12.27 16.72 12.5 17 12.5Z" fill="currentColor"/><path d="M12 12.5C12.27 12.5 12.5 12.27 12.5 12C12.5 11.72 12.27 11.5 12 11.5C11.72 11.5 11.5 11.72 11.5 12C11.5 12.27 11.72 12.5 12 12.5Z" fill="currentColor"/><path d="M7 12.5C7.27 12.5 7.5 12.27 7.5 12C7.5 11.72 7.27 11.5 7 11.5C6.72 11.5 6.5 11.72 6.5 12C6.5 12.27 6.72 12.5 7 12.5Z" fill="currentColor"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 13.82 2.48 15.52 3.33 17L2.5 21.5L7 20.66C8.47 21.51 10.17 22 12 22Z"/>',
+  lock: '<path d="M16 12H17.4C17.73 12 18 12.26 18 12.6V19.4C18 19.73 17.73 20 17.4 20H6.6C6.26 20 6 19.73 6 19.4V12.6C6 12.26 6.26 12 6.6 12H8M16 12V8C16 6.66 15.2 4 12 4C8.8 4 8 6.66 8 8V12M16 12H8"/>',
+  gear: '<path d="M12 15C13.65 15 15 13.65 15 12C15 10.34 13.65 9 12 9C10.34 9 9 10.34 9 12C9 13.65 10.34 15 12 15Z"/><path d="M19.62 10.39L18.52 7.74L20 6L18 4L16.26 5.48L13.55 4.36L12.93 2H10.98L10.34 4.40L7.70 5.51L6 4L4 6L5.45 7.78L4.37 10.44L2 11V13L4.40 13.65L5.51 16.29L4 18L6 20L7.79 18.54L10.39 19.61L11 22H13L13.60 19.61L16.25 18.51C16.69 18.83 18 20 18 20L20 18L18.51 16.24L19.61 13.59L21.99 12.97L22 11L19.62 10.39Z"/>',
+  help: '<path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/><path d="M9 9C9 5.49 14.5 5.5 14.5 9C14.5 11.5 12 10.99 12 13.99"/><path d="M12 18.01L12.01 17.99"/>',
+  check: '<path d="M5 13L9 17L19 7"/>',
+  checkc: '<path d="M7 12.5L10 15.5L17 8.5"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  clock: '<path d="M12 6L12 12L18 12"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  minus: '<path d="M6 12H18"/>',
+  dash: '<path d="M6 12H18"/>',
+  download: '<path d="M6 20L18 20"/><path d="M12 4V16M12 16L15.5 12.5M12 16L8.5 12.5"/>',
+  upload: '<path d="M6 20L18 20"/><path d="M12 16V4M12 4L15.5 7.5M12 4L8.5 7.5"/>',
+  arrowup: '<path d="M12 21L12 3M12 3L20.5 11.5M12 3L3.5 11.5"/>',
+  arrowdown: '<path d="M12 3L12 21M12 21L20.5 12.5M12 21L3.5 12.5"/>',
+  arrowne: '<path d="M6.00 19L19 5.99M19 5.99V18.48M19 5.99H6.52"/>',
+  copy: '<path d="M19.4 20H9.6C9.26 20 9 19.73 9 19.4V9.6C9 9.26 9.26 9 9.6 9H19.4C19.73 9 20 9.26 20 9.6V19.4C20 19.73 19.73 20 19.4 20Z"/><path d="M15 9V4.6C15 4.26 14.73 4 14.4 4H4.6C4.26 4 4 4.26 4 4.6V14.4C4 14.73 4.26 15 4.6 15H9"/>',
+  close: '<path d="M6.75 17.24L12.00 12M17.24 6.75L12.00 12M12.00 12L6.75 6.75M12.00 12L17.24 17.24"/>',
+  globe: '<path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/><path d="M2.5 12.5L8 14.5L7 18L8 21"/><path d="M17 20.5L16.5 18L14 17V13.5L17 12.5L21.5 13"/><path d="M19 5.5L18.5 7L15 7.5V10.5L17.5 9.5H19.5L21.5 10.5"/><path d="M2.5 10.5L5 8.5L7.5 8L9.5 5L8.5 3"/>',
+  arrowr: '<path d="M3 12L21 12M21 12L12.5 3.5M21 12L12.5 20.5"/>',
+  arrowupc: '<path d="M12 16V8M12 8L15.5 11.5M12 8L8.5 11.5"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10V11C5 14.86 8.13 18 12 18V18V18C15.86 18 19 14.86 19 11V10"/><path d="M12 18V22M12 22H9M12 22H15"/>',
+  send: '<path d="M22.15 3.55L11.17 21.00L9.50 12.40L2.00 7.89L22.15 3.55Z"/><path d="M9.45 12.44L22.15 3.55"/>',
+  history: '<path d="M12 6L12 12L18 12"/><path d="M21.88 10.5C21.16 5.68 17.01 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22C16.10 22 19.62 19.53 21.16 16"/><path d="M17 16H21.4C21.73 16 22 16.26 22 16.6V21"/>',
+  bot: '<path d="M7 14C5.34 14 4 15.34 4 17C4 18.65 5.34 20 7 20C7.35 20 7.68 19.93 8 19.82"/><path d="M4.26 15.60C2.92 14.95 2.00 13.58 2.00 12C2.00 10.78 2.53 9.70 3.38 8.96"/><path d="M3.42 8.88C3.15 8.49 3 8.01 3 7.5C3 6.11 4.11 5 5.5 5C6.06 5 6.58 5.18 7.00 5.5"/><path d="M7.23 5.56C7.08 5.24 7 4.88 7 4.5C7 3.11 8.11 2 9.5 2C10.88 2 12 3.11 12 4.5V20"/><path d="M8 20C8 21.10 8.89 22 10 22C11.10 22 12 21.10 12 20"/><path d="M12 7C12 8.65 13.34 10 15 10"/><path d="M17 14C18.65 14 20 15.34 20 17C20 18.65 18.65 20 17 20C16.64 20 16.31 19.93 16 19.82"/><path d="M19.73 15.60C21.07 14.95 22 13.58 22 12C22 10.78 21.46 9.70 20.61 8.96"/><path d="M20.57 8.88C20.84 8.49 21 8.01 21 7.5C21 6.11 19.88 5 18.5 5C17.93 5 17.41 5.18 16.99 5.5"/><path d="M12 4.5C12 3.11 13.11 2 14.5 2C15.88 2 17 3.11 17 4.5C17 4.88 16.91 5.24 16.76 5.56"/><path d="M16 20C16 21.10 15.10 22 14 22C12.89 22 12 21.10 12 20"/>',
+  logout: '<path d="M12 12H19M19 12L16 15M19 12L16 9"/><path d="M19 6V5C19 3.89 18.10 3 17 3H7C5.89 3 5 3.89 5 5V19C5 20.10 5.89 21 7 21H17C18.10 21 19 20.10 19 19V18"/>',
+  alert: '<path d="M12 7L12 13"/><path d="M12 17.01L12.01 16.99"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
 };
-const ic = (n, s = 20) => `<svg class="aic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.file}</svg>`;
+const ic = (n, s = 20) => `<svg class="aic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.file}</svg>`;
 
 // ---------- Small helpers ----------
 const date = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -218,7 +218,7 @@ const fRow = (f) => row({ href: f.status === 'draft' || FLOWS[f.filing_slug] ? f
 
 // ---------- AI mode (M09) ----------
 const SUGGEST = [['building', 'Register a new company', 'start'], ['calendar', 'What’s due this month?', 'due'], ['invoice', 'Draft an invoice', 'invoice'], ['card', 'Open a second bank account', 'bank']];
-// Desktop AI mode (Figma "17 Dashboard — AI mode", light and dark)
+// Desktop AI mode (Figma "17 Dashboard, AI mode", light and dark)
 const MARK = '<svg viewBox="0 0 38 19" width="38" height="19" aria-hidden="true"><path fill="currentColor" d="M10.2619 18.0626C11.3514 17.9286 12.7455 17.4724 13.6833 16.9447C14.8207 16.3042 15.8654 15.3394 17.4285 13.4863C18.2227 12.5447 18.9223 11.7743 18.9833 11.7743C19.0434 11.7743 19.6636 12.454 20.3611 13.2849C22.2123 15.4915 23.1094 16.3011 24.538 17.0555C27.7802 18.7675 31.7921 18.398 34.6474 16.1239C35.7125 15.2759 36.5271 14.2507 37.135 12.9928C37.911 11.3895 38.0077 10.9414 37.9996 9.00475C37.9934 7.46689 37.971 7.27955 37.7073 6.487C37.0393 4.47883 36.0007 2.99739 34.4427 1.82815C32.7819 0.582364 31.0163 -0.00275739 28.9441 0.00630651C27.49 0.0133562 26.4625 0.239954 25.1724 0.838172C23.3711 1.67205 22.3426 2.56937 20.1381 5.22811C19.4946 6.00355 18.4172 7.27252 17.7441 8.048C17.0701 8.82343 15.9418 10.1377 15.2361 10.9686C13.2913 13.2597 12.4695 13.9314 10.9716 14.4551C9.99407 14.7975 8.34757 14.7825 7.38328 14.4229C6.38026 14.0483 5.6298 13.5659 4.97913 12.878C4.2643 12.1217 3.89772 11.46 3.63806 10.456C3.28981 9.11047 3.40998 8.048 4.06167 6.7045C5.01375 4.7437 6.93521 3.56438 9.17539 3.56741C10.2425 3.56942 10.9431 3.72753 11.8677 4.17871C12.5428 4.50703 13.7149 5.51513 14.1405 6.13348C14.2739 6.32683 14.4592 6.48598 14.5529 6.48598C14.7799 6.487 16.8501 5.44967 17.2258 5.14754L17.5232 4.90785L16.9713 4.11225C15.5589 2.07489 13.5754 0.718325 11.2262 0.181543C10.1743 -0.058146 8.25689 -0.0611696 7.27227 0.176506C2.41104 1.34978 -0.796493 6.15764 0.172901 10.8175C1.01705 14.8691 4.18691 17.703 8.32412 18.1029C9.06035 18.1734 9.42183 18.1663 10.2619 18.0626ZM27.6885 14.5911C26.8647 14.4139 25.7497 13.867 24.9851 13.2657C24.4382 12.8357 21.4048 9.52739 21.2847 9.23133C21.2389 9.11751 22.4027 7.67634 23.7418 6.18685C25.3679 4.37913 26.9941 3.5664 28.9868 3.5664C30.6283 3.5664 31.8258 4.05182 32.9652 5.17776C33.8114 6.01364 34.234 6.73173 34.5069 7.79924C35.5221 11.7712 31.8044 15.4743 27.6885 14.5911Z"/></svg>';
 const gone = (k) => { try { return localStorage.getItem('enc-x-' + k) === '1'; } catch { return false; } };
 const asked = () => { try { return localStorage.getItem('enc-asked') === '1'; } catch { return false; } };
@@ -243,7 +243,7 @@ function gsHtml(ids) {
   <div class="dk-gs-c">${it.map(([t, done, h]) => `${h.startsWith('q:') ? `<button type="button" class="dk-gs-i${done ? ' on' : ''}" data-act="askq" data-q="${esc(h.slice(2))}">` : `<a class="dk-gs-i${done ? ' on' : ''}" href="${h}" data-link>`}<span class="ck">${done ? ic('check', 11) : ''}</span>${esc(t)}${h.startsWith('q:') ? '</button>' : '</a>'}`).join('')}
   <details class="dk-gs-more"><summary>${ic('down', 14)}Show advanced tips</summary><ul><li>Start a filing by typing it, for example “Register Lagos Bakehouse as an LTD. Amaka Eze and I are directors, 60/40.”</li><li>Ask about your own records: directors, share capital, RC number, or what expires soon.</li><li>Switch to Ask only in the mode menu when you only want answers, not a new filing.</li></ul></details></div>`;
 }
-// Mode menu under the composer (Figma "05 Home — agent modes"). Agent starts filings, Ask only answers.
+// Mode menu under the composer (Figma "05 Home, agent modes"). Agent starts filings, Ask only answers.
 // Expert review and Fast mode have no service behind them yet, so they show as arriving soon (no fee is quoted).
 const MODES = [['agent', 'Agent', 'Handles the whole filing end to end'], ['expert', 'Expert review', 'A licensed company secretary checks every document', true], ['fast', 'Fast mode', 'Same-day submission for a priority fee', true], ['ask', 'Ask only', 'Answers questions, never files anything']];
 const modeItems = (cur) => MODES.map(([k, t, d, soon]) => `<button type="button" class="dk-mode-i" role="menuitemradio" aria-checked="${k === cur}"${soon ? ' aria-disabled="true"' : ''} data-act="dk-modepick" data-m="${k}"><span class="tile">${ic('bot', 18)}</span><span class="t"><b>${esc(t)}${soon ? '<em>Arriving soon</em>' : ''}</b><small>${esc(d)}</small></span></button>`).join('');
@@ -270,7 +270,7 @@ function deskAsk() {
     <div class="dk-comp-bar">${modeMenu()}<button type="button" class="dk-comp-ic" data-act="start" aria-label="Start a filing">${ic('plus', 18)}</button><button type="button" class="dk-comp-ic" data-act="soon" data-what="More options" aria-label="More">${ic('dots', 18)}</button><span class="ap-sp"></span><button type="button" class="dk-comp-ic" data-act="soon" data-what="Voice" aria-label="Voice">${ic('mic', 17)}</button><button class="dk-comp-send" type="submit" aria-label="Send">${ic('arrowup', 16)}</button></div></div>
   </form>
   <div class="dk-ai-ctx">${bz.length ? `<button type="button" data-act="switch">${ic('folder', 16)}<b>${bz.length > 1 ? `${bz.length} businesses` : esc(b?.name || '1 business')}</b></button>` : `<button type="button" data-act="start">${ic('folder', 16)}<b>Add a business</b></button>`}${b?.state ? `<span>${ic('globe', 16)}<b>${esc(b.state)}</b></span>` : ''}${p.slug === 'firms' ? '' : `<a href="${BASE}settings/billing/" data-link class="up">${ic('arrowupc', 15)}Upgrade plan<i>·</i>Express filing${ic('arrowr', 14)}</a>`}</div>
-  <p class="dk-ai-hint">You’re in AI mode — ask, file and approve by chatting. Switch back to Dashboard anytime.</p>
+  <p class="dk-ai-hint">You’re in AI mode, ask, file and approve by chatting. Switch back to Dashboard anytime.</p>
   ${gone('gs') ? '' : `<section class="dk-gs" data-gs>${gsHtml(0)}</section>`}
   </div>`;
 }
@@ -304,10 +304,10 @@ function filings() {
   ${list.length ? `<div class="ap-list" data-flist>${list.map(fRow).join('')}</div>` : empty('filings', fs.length ? 'Nothing here' : 'No filings yet', fs.length ? 'No filings match this filter.' : 'Start a registration, annual return or any other filing and track it here.', `<button class="ap-btn ap-btn-acc" type="button" data-act="start">Start a filing</button>`)}`;
 }
 
-// Autopilot intro over Filings on desktop, shown once (Figma "14 Filings — Autopilot intro")
+// Autopilot intro over Filings on desktop, shown once (Figma "14 Filings, Autopilot intro")
 const apIntro = () => `<div class="apx-intro-ov" data-apintro><div class="apx-intro" role="dialog" aria-modal="true" aria-labelledby="apx-intro-h">
   <div class="hero"><small>Introducing</small><p class="wm"><span>Encirco</span><b>Autopilot</b></p></div>
-  <div class="body"><h2 id="apx-intro-h">Encirco Autopilot</h2><p>Compliance that files itself — annual returns, VAT and renewals, on time.</p>
+  <div class="body"><h2 id="apx-intro-h">Encirco Autopilot</h2><p>Compliance that files itself, annual returns, VAT and renewals, on time.</p>
   <ol><li><i>1</i>Never miss a CAC or NRS deadline</li><li><i>2</i>Approve every filing and payment before it goes</li><li><i>3</i>Receipts saved straight to your Vault</li></ol>
   <div class="ft"><button type="button" class="skip" data-act="apintro" data-go="">Skip</button><span class="ap-sp"></span><button type="button" class="b b-dark" data-act="apintro" data-go="1">Next</button></div></div></div></div>`;
 after.filings = () => {
@@ -392,7 +392,7 @@ const BANKS = [['moniepoint', 'Moniepoint', 'Opens in 1 day · free POS'], ['gtb
 function banks() {
   const asked = D.profile.onboarding?.bank_requests || [];
   return `${backHead('Business bank accounts', '', BASE + 'more/')}
-  <section class="ap-banks"><h1>Pick one or more banks</h1><p>${plan().slug === 'starter' ? 'Starter includes one business account. Growth lets you open several at once.' : 'Growth lets you open several accounts at once.'} We send the same KYC to each bank — free.</p>
+  <section class="ap-banks"><h1>Pick one or more banks</h1><p>${plan().slug === 'starter' ? 'Starter includes one business account. Growth lets you open several at once.' : 'Growth lets you open several accounts at once.'} We send the same KYC to each bank, free.</p>
   <form data-banks><div class="ap-banklist">${BANKS.map(([k, n, t]) => `<label class="ap-bank"><img src="/assets/img/bank-${k}.png" alt="" width="44" height="44"><span><b>${n}</b><small>${asked.includes(k) ? 'Requested' : t}</small></span><input type="checkbox" name="bank" value="${k}"${asked.includes(k) ? ' checked' : ''}><i class="ap-check" aria-hidden="true"></i></label>`).join('')}</div>
   <div class="ap-foot"><p class="ap-note" data-bank-note></p><button class="ap-btn ap-btn-acc" type="submit" data-bank-btn>Choose a bank</button></div></form></section>`;
 }
@@ -452,7 +452,7 @@ function openLocked() {
   const used = D.profile.trial_used;
   openSheet(`<span class="ap-sheet-ic">${ic('message', 22)}</span><h2 id="ap-sheet-h">Compass is on Growth</h2>
   <p>Ask Compass, your AI business advisor, anything, open several bank accounts at once and let Autopilot file for you.</p>
-  <ul class="ap-ticks"><li>${ic('check', 16)}Compass — your AI business advisor</li><li>${ic('check', 16)}Multiple bank accounts at once</li><li>${ic('check', 16)}Autopilot for returns, VAT, renewals</li><li>${ic('check', 16)}Up to 5 businesses</li></ul>
+  <ul class="ap-ticks"><li>${ic('check', 16)}Compass, your AI business advisor</li><li>${ic('check', 16)}Multiple bank accounts at once</li><li>${ic('check', 16)}Autopilot for returns, VAT, renewals</li><li>${ic('check', 16)}Up to 5 businesses</li></ul>
   <p class="form-msg" role="status" data-sheet-msg></p>
   ${used ? '<a class="ap-btn ap-btn-acc" href="/contact/?topic=sales">Talk to us about Growth</a>' : '<button class="ap-btn ap-btn-acc" type="button" data-act="trial" autofocus>Start 14-day free trial</button>'}
   <button class="ap-btn ap-btn-quiet" type="button" data-act="close">Not now</button>`);
@@ -460,7 +460,7 @@ function openLocked() {
 function openStart(pre) {
   const opts = D.prices.filter((p) => !/bank/.test(p.slug));
   openSheet(`<h2 id="ap-sheet-h">Start a filing</h2><form class="ap-start" data-start>
-    <label class="ap-field"><span>What do you need?</span><select name="slug" required>${opts.map((p) => `<option value="${esc(p.slug)}"${p.slug === pre ? ' selected' : ''}>${esc(p.service)} — ${Number(p.total_ngn) === 0 ? 'Free' : naira(p.total_ngn)}</option>`).join('')}</select></label>
+    <label class="ap-field"><span>What do you need?</span><select name="slug" required>${opts.map((p) => `<option value="${esc(p.slug)}"${p.slug === pre ? ' selected' : ''}>${esc(p.service)}, ${Number(p.total_ngn) === 0 ? 'Free' : naira(p.total_ngn)}</option>`).join('')}</select></label>
     ${D.businesses.length ? `<label class="ap-field"><span>For which business?</span><select name="biz">${D.businesses.map((b) => `<option value="${b.id}"${b.id === D.biz?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
     <label class="ap-field"><span>Anything we should know? <i>(optional)</i></span><textarea name="notes" rows="3" maxlength="1500"></textarea></label>
     <p class="form-msg" role="status" data-sheet-msg></p>

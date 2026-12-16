@@ -1,4 +1,7 @@
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+// Iconoir (MIT, v7.12.2) shapes, 1.5 stroke, matching the Figma icon set (Dec 2026 overhaul).
+const ICONOIR = JSON.parse(readFileSync(new URL("./icons-iconoir.json", import.meta.url), "utf8"));
+const iconoir = (name, s, c) => ICONOIR[name] && `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">${ICONOIR[name].replaceAll("currentColor", c)}</svg>\n`;
 mkdirSync('src/assets/icons', { recursive: true });
 // Lucide-style 24px icons for the December 2026 redesign (coloured with CSS masks).
 const L = {
@@ -33,6 +36,9 @@ const L = {
   'social-tt': 'M16 3c.4 2.6 2.3 4.4 5 4.6M16 3v12.5a4.5 4.5 0 1 1-4.5-4.5',
 };
 for (const [name, d] of Object.entries(L)) {
-  writeFileSync(`src/assets/icons/${name}.svg`, `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="${d}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1A1A1A"/></svg>\n`);
+  const io = iconoir(name, 24, "#3A3D44"); if (io) { writeFileSync(`src/assets/icons/${name}.svg`, io); continue; }
+  writeFileSync(`src/assets/icons/${name}.svg`, `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="${d}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#3A3D44"/></svg>\n`);
 }
 console.log('lucide icons', Object.keys(L).length);
+// Icons that exist only in the Iconoir set (e.g. registrations for trademarks).
+for (const name of Object.keys(ICONOIR)) if (!(name in L)) { const p = `src/assets/icons/${name}.svg`; try { readFileSync(p); } catch { writeFileSync(p, iconoir(name, 24, '#3A3D44')); } }

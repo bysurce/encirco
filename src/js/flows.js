@@ -1,4 +1,4 @@
-// Desktop shell (Figma "Web App — Encirco 2027": sidebar + top bar) and the filing wizards (Figma Flow 02 · Company incorporation …).
+// Desktop shell (Figma "Web App, Encirco 2027": sidebar + top bar) and the filing wizards (Figma Flow 02 · Company incorporation …).
 // Everything here works on real data: drafts are enc_filings rows, name checks go to the Encirco name desk,
 // uploads go to the private enc-vault bucket. Payment is recorded as a request until a payment provider is connected.
 import { sb, friendly, esc, leave, themeMini } from './sb.js';
@@ -9,65 +9,65 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 // ---------- Icons (24 grid, 1.6 stroke like the Figma glyphs) ----------
 const I = {
-  home: '<path d="M4 10.5 12 4l8 6.5V20H4Z"/><path d="M9.5 20v-5.5h5V20"/>',
-  tasks: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.75" cy="6.5" r=".9" fill="currentColor"/><circle cx="4.75" cy="12" r=".9" fill="currentColor"/><circle cx="4.75" cy="17.5" r=".9" fill="currentColor"/>',
-  ask: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.1 2.2c-.6.2-.9.7-.9 1.3v.4M12 16.3h.01"/>',
-  autopilot: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
-  filings: '<rect x="5.5" y="4" width="13" height="16.5" rx="2"/><path d="M9 4v2.5h6V4M9 11h6M9 14.5h6M9 18h3"/>',
-  invoices: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 7v10M14.6 9.2c-.4-.7-1.4-1.2-2.6-1.2-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.5 5.3 4.2 0 1.1-1.2 1.9-2.7 1.9-1.3 0-2.3-.5-2.7-1.3"/>',
-  wallet: '<path d="M4.5 7.5V17a2 2 0 0 0 2 2h12a1.5 1.5 0 0 0 1.5-1.5V10a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 1 4.5 7a1.5 1.5 0 0 1 1.5-1.5h10.5V8.5"/><circle cx="16" cy="13.75" r=".9" fill="currentColor"/>',
-  vault: '<path d="M12 7c-1.6-1.4-4.2-2-7.5-2v13c3.3 0 5.9.6 7.5 2 1.6-1.4 4.2-2 7.5-2V5c-3.3 0-5.9.6-7.5 2Z"/><path d="M12 7v13"/>',
-  search: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4 4"/>',
-  sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
-  panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>',
-  down: '<path d="m7 10 5 5 5-5"/>',
-  updown: '<path d="m8.5 9.5 3.5-3.5 3.5 3.5M8.5 14.5l3.5 3.5 3.5-3.5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor"/>',
-  upcircle: '<circle cx="12" cy="12" r="8.5"/><path d="M12 16V8.5M8.8 11.5 12 8.3l3.2 3.2"/>',
-  gear: '<circle cx="12" cy="12" r="2.8"/><path d="M19.2 13.6a7.4 7.4 0 0 0 0-3.2l1.8-1.4-1.8-3.1-2.2.8a7.3 7.3 0 0 0-2.7-1.6L14 2.9h-3.6L10 5.1a7.3 7.3 0 0 0-2.7 1.6L5 5.9 3.2 9l1.8 1.4a7.4 7.4 0 0 0 0 3.2L3.2 15 5 18.1l2.2-.8a7.3 7.3 0 0 0 2.7 1.6l.4 2.2H14l.4-2.2a7.3 7.3 0 0 0 2.7-1.6l2.2.8 1.8-3.1Z"/>',
-  download: '<path d="M12 4.5v10M8 10.5l4 4 4-4M5 19.5h14"/>',
-  help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.1 2.2c-.6.2-.9.7-.9 1.3v.4M12 16.3h.01"/>',
-  spark: '<path d="M12 3.5c.5 4 2.5 6 6.5 6.5-4 .5-6 2.5-6.5 6.5-.5-4-2.5-6-6.5-6.5 4-.5 6-2.5 6.5-6.5Z"/>',
-  file: '<path d="M6.5 3.5h7.5l4 4v13h-11.5Z"/><path d="M13.5 3.5v4.5h4.5"/>',
-  checkc: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.2 2.5 2.5 4.9-5"/>',
-  check: '<path d="m5.5 12.5 4.2 4.2 8.8-9"/>',
+  home: '<path d="M17 21H7C4.79 21 3 19.20 3 17V10.70C3 9.30 3.73 8.01 4.92 7.28L9.92 4.25C11.20 3.48 12.79 3.48 14.07 4.25L19.07 7.28C20.26 8.01 21 9.30 21 10.70V17C21 19.20 19.20 21 17 21Z"/><path d="M9 17H15"/>',
+  tasks: '<path d="M8 6L20 6"/><path d="M4 6.01L4.01 5.99"/><path d="M4 12.01L4.01 11.99"/><path d="M4 18.01L4.01 17.99"/><path d="M8 12L20 12"/><path d="M8 18L20 18"/>',
+  ask: '<path d="M8 10L12 10L16 10"/><path d="M8 14L10 14L12 14"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 13.82 2.48 15.52 3.33 17L2.5 21.5L7 20.66C8.47 21.51 10.17 22 12 22Z"/>',
+  autopilot: '<path d="M12 6L12 12L18 12"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  filings: '<path d="M6 6L14 6"/><path d="M6 10H18"/><path d="M13 14L18 14"/><path d="M13 18L18 18"/><path d="M2 21.4V2.6C2 2.26 2.26 2 2.6 2H18.25C18.41 2 18.56 2.06 18.67 2.17L21.82 5.32C21.93 5.43 22 5.58 22 5.74V21.4C22 21.73 21.73 22 21.4 22H2.6C2.26 22 2 21.73 2 21.4Z"/><path d="M6 18V14H9V18H6Z"/><path d="M18 2V5.4C18 5.73 18.26 6 18.6 6H22"/>',
+  invoices: '<path d="M4 21.4V2.6C4 2.26 4.26 2 4.6 2H16.25C16.41 2 16.56 2.06 16.67 2.17L19.82 5.32C19.93 5.43 20 5.58 20 5.74V21.4C20 21.73 19.73 22 19.4 22H4.6C4.26 22 4 21.73 4 21.4Z"/><path d="M8 10L16 10"/><path d="M8 18L16 18"/><path d="M8 14L12 14"/><path d="M16 2V5.4C16 5.73 16.26 6 16.6 6H20"/>',
+  wallet: '<path d="M19 20H5C3.89 20 3 19.10 3 18V9C3 7.89 3.89 7 5 7H19C20.10 7 21 7.89 21 9V18C21 19.10 20.10 20 19 20Z" /><path d="M16.5 14C16.22 14 16 13.77 16 13.5C16 13.22 16.22 13 16.5 13C16.77 13 17 13.22 17 13.5C17 13.77 16.77 14 16.5 14Z" fill="currentColor"/><path d="M18 7V5.60C18 4.28 16.75 3.33 15.48 3.67L4.48 6.60C3.60 6.83 3 7.63 3 8.53V9" />',
+  vault: '<path d="M7 6L17 6"/><path d="M7 9L17 9"/><path d="M9 17H15"/><path d="M3 12H2.6C2.26 12 2 12.26 2 12.6V21.4C2 21.73 2.26 22 2.6 22H21.4C21.73 22 22 21.73 22 21.4V12.6C22 12.26 21.73 12 21.4 12H21M3 12V2.6C3 2.26 3.26 2 3.6 2H20.4C20.73 2 21 2.26 21 2.6V12M3 12H21"/>',
+  search: '<path d="M17 17L21 21"/><path d="M3 11C3 15.41 6.58 19 11 19C13.21 19 15.21 18.10 16.66 16.64C18.10 15.20 19 13.20 19 11C19 6.58 15.41 3 11 3C6.58 3 3 6.58 3 11Z"/>',
+  sidebar: '<path d="M19 21L5 21C3.89 21 3 20.10 3 19L3 5C3 3.89 3.89 3 5 3L19 3C20.10 3 21 3.89 21 5L21 19C21 20.10 20.10 21 19 21Z"/><path d="M7.25 10L5.5 12L7.25 14"/><path d="M9.5 21V3"/>',
+  panel: '<path d="M19 21L5 21C3.89 21 3 20.10 3 19L3 5C3 3.89 3.89 3 5 3L19 3C20.10 3 21 3.89 21 5L21 19C21 20.10 20.10 21 19 21Z"/><path d="M9.5 21V3"/><path d="M5.5 10L7.25 12L5.5 14"/>',
+  down: '<path d="M6 9L12 15L18 9"/>',
+  updown: '<path d="M10 14H2"/><path d="M8 10H2"/><path d="M6 6H2"/><path d="M12 18H2"/><path d="M19 20V4M19 20L22 17M19 20L16 17M19 4L22 7M19 4L16 7"/>',
+  plus: '<path d="M6 12H12M18 12H12M12 12V6M12 12V18"/>',
+  more: '<path d="M20 12.5C20.27 12.5 20.5 12.27 20.5 12C20.5 11.72 20.27 11.5 20 11.5C19.72 11.5 19.5 11.72 19.5 12C19.5 12.27 19.72 12.5 20 12.5Z" fill="currentColor"/><path d="M12 12.5C12.27 12.5 12.5 12.27 12.5 12C12.5 11.72 12.27 11.5 12 11.5C11.72 11.5 11.5 11.72 11.5 12C11.5 12.27 11.72 12.5 12 12.5Z" fill="currentColor"/><path d="M4 12.5C4.27 12.5 4.5 12.27 4.5 12C4.5 11.72 4.27 11.5 4 11.5C3.72 11.5 3.5 11.72 3.5 12C3.5 12.27 3.72 12.5 4 12.5Z" fill="currentColor"/>',
+  upcircle: '<path d="M12 16V8M12 8L15.5 11.5M12 8L8.5 11.5"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  gear: '<path d="M12 15C13.65 15 15 13.65 15 12C15 10.34 13.65 9 12 9C10.34 9 9 10.34 9 12C9 13.65 10.34 15 12 15Z"/><path d="M19.62 10.39L18.52 7.74L20 6L18 4L16.26 5.48L13.55 4.36L12.93 2H10.98L10.34 4.40L7.70 5.51L6 4L4 6L5.45 7.78L4.37 10.44L2 11V13L4.40 13.65L5.51 16.29L4 18L6 20L7.79 18.54L10.39 19.61L11 22H13L13.60 19.61L16.25 18.51C16.69 18.83 18 20 18 20L20 18L18.51 16.24L19.61 13.59L21.99 12.97L22 11L19.62 10.39Z"/>',
+  download: '<path d="M6 20L18 20"/><path d="M12 4V16M12 16L15.5 12.5M12 16L8.5 12.5"/>',
+  help: '<path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/><path d="M9 9C9 5.49 14.5 5.5 14.5 9C14.5 11.5 12 10.99 12 13.99"/><path d="M12 18.01L12.01 17.99"/>',
+  spark: '<path d="M8 10L12 10L16 10"/><path d="M8 14L10 14L12 14"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 13.82 2.48 15.52 3.33 17L2.5 21.5L7 20.66C8.47 21.51 10.17 22 12 22Z"/>',
+  file: '<path d="M4 21.4V2.6C4 2.26 4.26 2 4.6 2H16.25C16.41 2 16.56 2.06 16.67 2.17L19.82 5.32C19.93 5.43 20 5.58 20 5.74V21.4C20 21.73 19.73 22 19.4 22H4.6C4.26 22 4 21.73 4 21.4Z"/><path d="M16 2V5.4C16 5.73 16.26 6 16.6 6H20"/>',
+  checkc: '<path d="M7 12.5L10 15.5L17 8.5"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  check: '<path d="M5 13L9 17L19 7"/>',
   spinner: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>',
-  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  building: '<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M9 7.5h1.5M13.5 7.5H15M9 11h1.5M13.5 11H15M9 14.5h1.5M13.5 14.5H15M10.5 20.5V17h3v3.5"/>',
-  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z"/>',
-  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4"/>',
-  close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
-  closec: '<circle cx="12" cy="12" r="8.5"/><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6"/>',
-  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l.8 12.5h8.4L17 7M10.5 10.5v6M13.5 10.5v6"/>',
-  upload: '<path d="M12 15V4.5M8 8.5l4-4 4 4M5 19.5h14"/>',
-  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
-  card: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M6.5 15h3.5"/>',
-  shield: '<path d="M12 3.5 5 6.2v5.3c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6.2Z"/><path d="m9.2 12 2 2 3.7-3.8"/>',
-  message: '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H9.5L5 20.5V6.5A1.5 1.5 0 0 1 5 5Z"/>',
-  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
-  arrowne: '<path d="M7.5 16.5 16.5 7.5M9 7.5h7.5V15"/>',
-  chevron: '<path d="m9.5 6 6 6-6 6"/>',
-  back: '<path d="m14.5 6-6 6 6 6"/>', arrowl: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4.5 15M4.5 12a7.5 7.5 0 0 1 12.8-5.3l2.2 2.3M19.5 4.5V9H15M4.5 19.5V15H9"/>',
-  edit: '<path d="M14.5 5.5 18.5 9.5 9 19H5v-4Z"/><path d="m12.5 7.5 4 4"/>',
-  external: '<path d="M13.5 5H19v5.5M19 5l-8 8M17 13.5V19H5V7h5.5"/>',
-  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2h.01"/>',
-  bulb: '<path d="M9 17.5h6M10 20.5h4M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.5.4.8 1 .8 1.6v.5h5v-.5c0-.6.3-1.2.8-1.6A5.5 5.5 0 0 0 12 3.5Z"/>',
-  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
-  users: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.7a3 3 0 0 1 0 5.6M17 14.9c1.8.6 3 2.2 3.5 4.6"/>',
-  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
-  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
-  arrowup: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
-  thumbup: '<path d="M7.5 10.5V20h-3v-9.5ZM7.5 10.5l3.5-7c1.4 0 2.5 1.1 2.5 2.5v3h5a2 2 0 0 1 2 2.3l-1.2 6.8a2 2 0 0 1-2 1.7H7.5"/>',
-  thumbdown: '<path d="M16.5 13.5V4h3v9.5ZM16.5 13.5l-3.5 7c-1.4 0-2.5-1.1-2.5-2.5v-3h-5a2 2 0 0 1-2-2.3l1.2-6.8a2 2 0 0 1 2-1.7h9.8"/>',
-  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
-  maximize: '<path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13.5 10.5M4.5 19.5l6-6"/>',
-  briefcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
-  user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>',
-  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
+  clock: '<path d="M12 6L12 12L18 12"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  building: '<path d="M10 9.01L10.01 8.99"/><path d="M14 9.01L14.01 8.99"/><path d="M10 13.01L10.01 12.99"/><path d="M14 13.01L14.01 12.99"/><path d="M10 17.01L10.01 16.99"/><path d="M14 17.01L14.01 16.99"/><path d="M6 20.4V5.6C6 5.26 6.26 5 6.6 5H12V3.6C12 3.26 12.26 3 12.6 3H17.4C17.73 3 18 3.26 18 3.6V20.4C18 20.73 17.73 21 17.4 21H6.6C6.26 21 6 20.73 6 20.4Z"/>',
+  globe: '<path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/><path d="M2.5 12.5L8 14.5L7 18L8 21"/><path d="M17 20.5L16.5 18L14 17V13.5L17 12.5L21.5 13"/><path d="M19 5.5L18.5 7L15 7.5V10.5L17.5 9.5H19.5L21.5 10.5"/><path d="M2.5 10.5L5 8.5L7.5 8L9.5 5L8.5 3"/>',
+  calendar: '<path d="M15 4V2M15 4V6M15 4H10.5M3 10V19C3 20.10 3.89 21 5 21H19C20.10 21 21 20.10 21 19V10H3Z"/><path d="M3 10V6C3 4.89 3.89 4 5 4H7"/><path d="M7 2V6"/><path d="M21 10V6C21 4.89 20.10 4 19 4H18.5"/>',
+  close: '<path d="M6.75 17.24L12.00 12M17.24 6.75L12.00 12M12.00 12L6.75 6.75M12.00 12L17.24 17.24"/>',
+  closec: '<path d="M9.17 14.82L12.00 12M14.82 9.17L12.00 12M12.00 12L9.17 9.17M12.00 12L14.82 14.82"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  trash: '<path d="M20 9L18.00 20.34C17.83 21.30 17.00 22 16.03 22H7.96C6.99 22 6.16 21.30 5.99 20.34L4 9"/><path d="M21 6L15.37 6M3 6L8.62 6M8.62 6V4C8.62 2.89 9.52 2 10.62 2H13.37C14.47 2 15.37 2.89 15.37 4V6M8.62 6L15.37 6"/>',
+  upload: '<path d="M6 20L18 20"/><path d="M12 16V4M12 4L15.5 7.5M12 4L8.5 7.5"/>',
+  lock: '<path d="M16 12H17.4C17.73 12 18 12.26 18 12.6V19.4C18 19.73 17.73 20 17.4 20H6.6C6.26 20 6 19.73 6 19.4V12.6C6 12.26 6.26 12 6.6 12H8M16 12V8C16 6.66 15.2 4 12 4C8.8 4 8 6.66 8 8V12M16 12H8"/>',
+  card: '<path d="M22 9V17C22 18.10 21.10 19 20 19H4C2.89 19 2 18.10 2 17V7C2 5.89 2.89 5 4 5H20C21.10 5 22 5.89 22 7V9ZM22 9H6"/>',
+  shield: '<path d="M8.5 11.5L11.5 14.5L16.5 9.5"/><path d="M5 18L3.13 4.91C3.05 4.39 3.39 3.91 3.90 3.79L11.56 2.09C11.85 2.03 12.14 2.03 12.43 2.09L20.09 3.79C20.60 3.91 20.94 4.39 20.86 4.91L19 18C18.92 18.49 18.5 21.5 12 21.5C5.5 21.5 5.07 18.49 5 18Z"/>',
+  message: '<path d="M17 12.5C17.27 12.5 17.5 12.27 17.5 12C17.5 11.72 17.27 11.5 17 11.5C16.72 11.5 16.5 11.72 16.5 12C16.5 12.27 16.72 12.5 17 12.5Z" fill="currentColor"/><path d="M12 12.5C12.27 12.5 12.5 12.27 12.5 12C12.5 11.72 12.27 11.5 12 11.5C11.72 11.5 11.5 11.72 11.5 12C11.5 12.27 11.72 12.5 12 12.5Z" fill="currentColor"/><path d="M7 12.5C7.27 12.5 7.5 12.27 7.5 12C7.5 11.72 7.27 11.5 7 11.5C6.72 11.5 6.5 11.72 6.5 12C6.5 12.27 6.72 12.5 7 12.5Z" fill="currentColor"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 13.82 2.48 15.52 3.33 17L2.5 21.5L7 20.66C8.47 21.51 10.17 22 12 22Z"/>',
+  info: '<path d="M12 11.5V16.5"/><path d="M12 7.51L12.01 7.49"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  arrowne: '<path d="M6.00 19L19 5.99M19 5.99V18.48M19 5.99H6.52"/>',
+  chevron: '<path d="M9 6L15 12L9 18"/>',
+  back: '<path d="M15 6L9 12L15 18"/>',
+  edit: '<path d="M14.36 5.65L15.84 4.17C16.62 3.39 17.89 3.39 18.67 4.17L20.08 5.58C20.86 6.36 20.86 7.63 20.08 8.41L18.60 9.89M14.36 5.65L4.74 15.26C4.41 15.59 4.21 16.03 4.16 16.50L3.92 19.24C3.87 19.86 4.39 20.38 5.01 20.33L7.75 20.08C8.21 20.04 8.65 19.84 8.99 19.50L18.60 9.89M14.36 5.65L18.60 9.89"/>',
+  external: '<path d="M21 3L15 3M21 3L12 12M21 3V9"/><path d="M21 13V19C21 20.10 20.10 21 19 21H5C3.89 21 3 20.10 3 19V5C3 3.89 3.89 3 5 3H11"/>',
+  alert: '<path d="M12 7L12 13"/><path d="M12 17.01L12.01 16.99"/><path d="M12 22C17.52 22 22 17.52 22 12C22 6.47 17.52 2 12 2C6.47 2 2 6.47 2 12C2 17.52 6.47 22 12 22Z"/>',
+  bulb: '<path d="M9 18H15"/><path d="M10 21H14"/><path d="M9.00 15C9.00 13 8.50 12.5 7.50 11.5C6.50 10.5 6.02 9.48 6.00 8C5.95 4.95 8.00 3 12.00 3C16.00 3 18.04 4.95 18.00 8C17.97 9.48 17.50 10.5 16.50 11.5C15.50 12.5 15.00 13 15.00 15"/>',
+  list: '<path d="M8 6L20 6"/><path d="M4 6.01L4.01 5.99"/><path d="M4 12.01L4.01 11.99"/><path d="M4 18.01L4.01 17.99"/><path d="M8 12L20 12"/><path d="M8 18L20 18"/>',
+  users: '<path d="M1 20V19C1 15.13 4.13 12 8 12V12C11.86 12 15 15.13 15 19V20"/><path d="M13 14V14C13 11.23 15.23 9 18 9V9C20.76 9 23 11.23 23 14V14.5"/><path d="M8 12C10.20 12 12 10.20 12 8C12 5.79 10.20 4 8 4C5.79 4 4 5.79 4 8C4 10.20 5.79 12 8 12Z"/><path d="M18 9C19.65 9 21 7.65 21 6C21 4.34 19.65 3 18 3C16.34 3 15 4.34 15 6C15 7.65 16.34 9 18 9Z"/>',
+  copy: '<path d="M19.4 20H9.6C9.26 20 9 19.73 9 19.4V9.6C9 9.26 9.26 9 9.6 9H19.4C19.73 9 20 9.26 20 9.6V19.4C20 19.73 19.73 20 19.4 20Z"/><path d="M15 9V4.6C15 4.26 14.73 4 14.4 4H4.6C4.26 4 4 4.26 4 4.6V14.4C4 14.73 4.26 15 4.6 15H9"/>',
+  link: '<path d="M14 11.99C14 9.50 11.68 7 8.85 7C8.52 7 7.41 7.00 7.14 7.00C4.30 7.00 2 9.23 2 11.99C2 14.37 3.70 16.36 6 16.87C6.36 16.95 6.75 16.99 7.14 16.99"/><path d="M10 11.99C10 14.48 12.31 16.99 15.14 16.99C15.47 16.99 16.58 16.99 16.85 16.99C19.69 16.99 22 14.75 22 11.99C22 9.61 20.29 7.62 18 7.12C17.63 7.04 17.24 6.99 16.85 6.99"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10V11C5 14.86 8.13 18 12 18V18V18C15.86 18 19 14.86 19 11V10"/><path d="M12 18V22M12 22H9M12 22H15"/>',
+  arrowup: '<path d="M12 21L12 3M12 3L20.5 11.5M12 3L3.5 11.5"/>',
+  thumbup: '<path d="M16.47 20H4.1C3.76 20 3.5 19.73 3.5 19.4V9.6C3.5 9.26 3.76 9 4.1 9H6.86C7.57 9 8.22 8.63 8.58 8.02L11.29 3.51C11.87 2.53 13.25 2.44 13.96 3.33C14.30 3.75 14.40 4.30 14.25 4.81L13.23 8.22C13.11 8.61 13.40 9 13.80 9H18.38C19.70 9 20.65 10.25 20.31 11.52L18.40 18.52C18.16 19.39 17.37 20 16.47 20Z"/><path d="M7 20L7 9"/>',
+  thumbdown: '<path d="M16.47 3.5H4.1C3.76 3.5 3.5 3.76 3.5 4.1V13.9C3.5 14.23 3.76 14.5 4.1 14.5H6.86C7.57 14.5 8.22 14.86 8.58 15.47L11.29 19.98C11.87 20.96 13.25 21.05 13.96 20.16C14.30 19.74 14.40 19.19 14.25 18.68L13.23 15.27C13.11 14.88 13.40 14.5 13.80 14.5H18.38C19.70 14.5 20.65 13.24 20.31 11.97L18.40 4.97C18.16 4.10 17.37 3.5 16.47 3.5Z"/><path d="M7 14.5L7 3.5"/>',
+  eye: '<path d="M3 13C6.6 5 17.4 5 21 13"/><path d="M12 17C10.34 17 9 15.65 9 14C9 12.34 10.34 11 12 11C13.65 11 15 12.34 15 14C15 15.65 13.65 17 12 17Z"/>',
+  maximize: '<path d="M7 4H4V7"/><path d="M17 4H20V7"/><path d="M7 20H4V17"/><path d="M17 20H20V17"/>',
+  briefcase: '<path d="M8 7H4C2.89 7 2 7.89 2 9V19C2 20.10 2.89 21 4 21H20C21.10 21 22 20.10 22 19V9C22 7.89 21.10 7 20 7H16M8 7V3.6C8 3.26 8.26 3 8.6 3H15.4C15.73 3 16 3.26 16 3.6V7M8 7H16"/>',
+  user: '<path d="M5 20V19C5 15.13 8.13 12 12 12V12C15.86 12 19 15.13 19 19V20"/><path d="M12 12C14.20 12 16 10.20 16 8C16 5.79 14.20 4 12 4C9.79 4 8 5.79 8 8C8 10.20 9.79 12 12 12Z"/>',
+  folder: '<path d="M2 11V4.6C2 4.26 2.26 4 2.6 4H8.77C8.92 4 9.05 4.05 9.16 4.14L12.33 6.85C12.44 6.94 12.57 7 12.72 7H21.4C21.73 7 22 7.26 22 7.6V11M2 11V19.4C2 19.73 2.26 20 2.6 20H21.4C21.73 20 22 19.73 22 19.4V11M2 11H22"/>',
 };
-export const di = (n, s = 16, cls = '') => `<svg class="dk-i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.file}</svg>`;
+export const di = (n, s = 16, cls = '') => `<svg class="dk-i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.file}</svg>`;
 const spin = (s = 16) => `<span class="inf" style="--s:${s}px" aria-hidden="true"></span>`;
 
 // Tracker rail icon (Figma component "Check circle" + spinner): done, now, todo, bad
@@ -284,7 +284,7 @@ function newPicker() {
   }).join('')}</div></div>`;
 }
 
-// /dashboard/new/company/ — the draft is created on the first "Check availability"
+// /dashboard/new/company/, the draft is created on the first "Check availability"
 function newFlow(slug) {
   const fl = FLOWS[slug];
   if (!fl) return newPicker();
@@ -420,13 +420,13 @@ VIEWS.name = (st) => {
     below = timerBox(st);
     btn = `<div class="wz-foot"><span class="sp"></span><a class="b b-blue" href="${stepHref(st, 'details')}" data-link>Continue while we check</a></div>`;
   } else if (nc.status === 'reserved') {
-    below = `<div class="nc-box ok"><div class="nc-top">${ring(1, `<b>${di('check', 26)}</b>`)}<div class="t"><b>Name reserved — ${esc(nc.reserved_name)}</b><p>Confirmed in ${dur(nc.timer_started_at, nc.decided_at)}${nc.reservation_no ? ` · reservation ${esc(nc.reservation_no)}` : ''} · held for 60 days</p></div></div>
+    below = `<div class="nc-box ok"><div class="nc-top">${ring(1, `<b>${di('check', 26)}</b>`)}<div class="t"><b>Name reserved, ${esc(nc.reserved_name)}</b><p>Confirmed in ${dur(nc.timer_started_at, nc.decided_at)}${nc.reservation_no ? ` · reservation ${esc(nc.reservation_no)}` : ''} · held for 60 days</p></div></div>
       <div class="nc-act"><span>We saved the reservation to this filing${st.docs.some((x) => x.kind === 'name_slip') ? ' and to Vault' : ''}.</span><a class="b b-blue b-sm" href="${stepHref(st, 'details')}" data-link>Continue</a></div></div>`;
   } else if (nc.status === 'queried') {
-    below = `<div class="nc-box bad"><div class="nc-top">${ring(stopped(nc), `<b>${di('close', 26)}</b>`)}<div class="t"><b>Name not available — timer stopped at ${dur(nc.timer_started_at, nc.decided_at)}</b><p>Checked by an Encirco agent. You’ve already paid — retries are free. Pick a suggestion or try a new name and the 5-minute check restarts.</p></div></div>
+    below = `<div class="nc-box bad"><div class="nc-top">${ring(stopped(nc), `<b>${di('close', 26)}</b>`)}<div class="t"><b>Name not available, timer stopped at ${dur(nc.timer_started_at, nc.decided_at)}</b><p>Checked by an Encirco agent. You’ve already paid, retries are free. Pick a suggestion or try a new name and the 5-minute check restarts.</p></div></div>
       ${nc.reason ? `<div class="nc-q"><small>${di('message', 14)}Reason from ${esc(nc.agent_name || 'Encirco')} · Encirco name desk</small><p>${esc(nc.reason)}</p></div>` : ''}
       ${nc.suggestions?.length ? `<div class="nc-chips">${nc.suggestions.map((s) => `<button class="nc-chip ai" type="button" data-w="usename" data-n="${esc(s)}">${di('spark', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
-      <div class="nc-act f"><span>Suggestions were pre-checked — usually confirmed in under a minute.</span><button class="b b-blue b-sm" type="submit" data-w-sub="retry">Try another name</button></div></div>`;
+      <div class="nc-act f"><span>Suggestions were pre-checked, usually confirmed in under a minute.</span><button class="b b-blue b-sm" type="submit" data-w-sub="retry">Try another name</button></div></div>`;
   }
   return { html: form + below + btn };
 };
@@ -465,7 +465,7 @@ function timerBox(st) {
   const waiting = nc.status === 'awaiting_payment';
   const names = nc.names.map((n, i) => `<div>${waiting ? di('clock', 14, 'dk-faint') : nc.status === 'checking' && i === 0 ? spin(14) : nc.status === 'checking' ? di('checkc', 14, 'dk-green') : spin(14)}<span>${i + 1} · ${esc(n)} ${esc(nc.suffix)}</span><small>${waiting ? 'Waiting for payment' : nc.status === 'checking' ? (i === 0 ? 'Agent reviewing' : 'Auto-check passed') : 'Queued for the name desk'}</small></div>`).join('');
   const paidAt = st.f.paid_at || nc.timer_started_at;
-  return `<div class="nc-box" data-timer="${esc(nc.timer_started_at || '')}"><div class="nc-top">${ring(waiting ? 1 : 1, waiting ? `${di('clock', 22)}` : '<b data-tleft>5:00</b><small>left</small>')}<div class="t"><b>${waiting ? 'Payment requested — we’ll start when it clears' : 'Payment received — checking your names'}</b><p>${waiting ? `We recorded your ${esc(st.f.payment_method || '')} payment request. Encirco confirms it by email, then the 5-minute check starts. You can keep filling the next steps.` : 'We’ll confirm in under 5 minutes. You can keep filling the next steps — we’ll notify you.'}</p></div></div>
+  return `<div class="nc-box" data-timer="${esc(nc.timer_started_at || '')}"><div class="nc-top">${ring(waiting ? 1 : 1, waiting ? `${di('clock', 22)}` : '<b data-tleft>5:00</b><small>left</small>')}<div class="t"><b>${waiting ? 'Payment requested, we’ll start when it clears' : 'Payment received, checking your names'}</b><p>${waiting ? `We recorded your ${esc(st.f.payment_method || '')} payment request. Encirco confirms it by email, then the 5-minute check starts. You can keep filling the next steps.` : 'We’ll confirm in under 5 minutes. You can keep filling the next steps, we’ll notify you.'}</p></div></div>
     <div class="nc-bars"><div class="${waiting ? 'half' : 'on'}"><i></i>${waiting ? 'Payment requested' : `Paid · ${clock(paidAt)}`}</div><div class="${waiting ? 'off' : 'on'}"><i></i>Auto-check</div><div class="${nc.status === 'checking' ? 'half' : 'off'}"><i></i>Agent review</div><div class="off"><i></i>Result</div></div>
     <div class="nc-names">${names}</div></div>`;
 }
@@ -495,7 +495,7 @@ function poll(st) {
       const row = C.D.filings.find((x) => x.id === st.f.id); if (row) Object.assign(row, { name_check: data, payment_status: f.payment_status });
       if (f.data?.reserved_name) st.d.reserved_name = f.data.reserved_name;
       if (data.status === 'reserved') C.toast(`${data.reserved_name} is reserved.`);
-      if (data.status === 'queried') C.toast('Your name needs another try — retries are free.');
+      if (data.status === 'queried') C.toast('Your name needs another try, retries are free.');
       const step = st.step; paint(step);
     }
     if (st.nc && ['queued', 'checking', 'awaiting_payment'].includes(st.nc.status)) poll(st);
@@ -544,7 +544,7 @@ VIEWS.directors = (st) => {
   return { html: `<div class="wz-head"><h1>Directors</h1><p>A private company needs at least one director aged 18+. Each director signs the statement of compliance.</p></div>
   ${ds.map((x) => personCard(st, x)).join('')}
   <button class="pp-add" type="button" data-w="adddir">${di('plus', 16)}Add another director</button>
-  ${waiting ? `<div class="dk-co amber">${di('clock', 16)}<span class="t"><b>${esc(x1(waiting))} hasn’t uploaded ${waiting.gender === 'Male' ? 'his' : waiting.gender === 'Female' ? 'her' : 'their'} ID yet</b><p>${waiting.email ? `Send ${esc(waiting.first)} the invite link — email sending is paused, so copy it and send it to them yourself.` : 'Upload it for them from the card above.'} You can continue — we’ll hold submission until it’s in.</p></span>${waiting.email ? `<button class="b b-line b-sm" type="button" data-w="copyinvite" data-id="${waiting.id}">Copy link</button>` : ''}</div>` : ''}
+  ${waiting ? `<div class="dk-co amber">${di('clock', 16)}<span class="t"><b>${esc(x1(waiting))} hasn’t uploaded ${waiting.gender === 'Male' ? 'his' : waiting.gender === 'Female' ? 'her' : 'their'} ID yet</b><p>${waiting.email ? `Send ${esc(waiting.first)} the invite link, email sending is paused, so copy it and send it to them yourself.` : 'Upload it for them from the card above.'} You can continue, we’ll hold submission until it’s in.</p></span>${waiting.email ? `<button class="b b-line b-sm" type="button" data-w="copyinvite" data-id="${waiting.id}">Copy link</button>` : ''}</div>` : ''}
   ${foot(st)}` };
 };
 const x1 = (p) => `${p.first || ''} ${p.last || ''}`.trim() || p.email || 'This director';
@@ -639,7 +639,7 @@ VIEWS.witness = (st) => {
     ${field('Address', inp('address', w.address, 'required maxlength="200"'))}
     ${field('Phone', inp('phone', w.phone, 'type="tel" maxlength="20" placeholder="+234…"'))}
   </div>
-  <div class="dk-co">${di('info', 16)}<span class="t"><b>When do they sign?</b><p>Right after the directors sign in Review. We send them a signing link — no printing.</p></span></div>
+  <div class="dk-co">${di('info', 16)}<span class="t"><b>When do they sign?</b><p>Right after the directors sign in Review. We send them a signing link, no printing.</p></span></div>
   ${foot(st)}` };
 };
 
@@ -721,7 +721,7 @@ function memart(st) {
     '4. The liability of the members is limited by shares.',
     `5. The share capital of the company is ₦${cap.toLocaleString('en-NG')} divided into ${total.toLocaleString('en-NG')} ordinary shares of ₦${(cap / total).toFixed(2)} each.`,
     '6. We, the subscribers, wish to form a company under this memorandum and agree to take the shares set out against our names:',
-    ...(d.shareholders || []).map((s) => `   ${s.name} — ${Number(s.shares).toLocaleString('en-NG')} ordinary shares`),
+    ...(d.shareholders || []).map((s) => `   ${s.name}, ${Number(s.shares).toLocaleString('en-NG')} ordinary shares`),
     `Witness: ${d.witness?.name || '—'}${d.witness?.occupation ? ', ' + d.witness.occupation : ''}`,
     '',
     'ARTICLES OF ASSOCIATION',
@@ -937,7 +937,7 @@ async function runPrecheck(st, fd, form) {
   const out = [
     ['Format and length', results.every((r) => r.format) ? 'Looks right' : 'Check the spelling', results.every((r) => r.format)],
     ['Restricted words', results.some((r) => r.consent.length) ? `Needs consent (“${results.flatMap((r) => r.consent)[0]}”)` : 'None found', !results.some((r) => r.consent.length)],
-    ['Place names', results.find((r) => r.place) ? `“${title(results.find((r) => r.place).place)}” — allowed, may be queried` : 'None', true],
+    ['Place names', results.find((r) => r.place) ? `“${title(results.find((r) => r.place).place)}”, allowed, may be queried` : 'None', true],
     ['Your other Encirco filings', dup ? 'You’ve already filed this name' : 'No clash', !dup],
   ];
   for (let i = 0; i < out.length; i++) {
@@ -1200,7 +1200,7 @@ export function deskHome() {
   return `<div class="dh">
     <div class="dh-head"><div><h1>${hello}, ${esc(first)}</h1><p>${esc(line)}</p></div>
       <div class="dh-act">${n > 1 ? `<button class="b b-line" type="button" data-act="switch">${di('building', 14)}${esc(D.biz?.name || 'All businesses')}${di('down', 14)}</button>` : ''}<a class="b b-blue b-sm" href="${C.BASE}new/" data-link>New filing</a></div></div>
-    ${nxt ? `<div class="dh-alert">${di('spark', 16)}<p>${esc(fTitle(nxt))} needs you — ${nxt.status === 'query' ? 'CAC asked a question.' : 'pick another name; retries are free.'}</p><a class="b b-dark b-sm" href="${fHref(nxt)}" data-link>Review</a></div>` : ''}
+    ${nxt ? `<div class="dh-alert">${di('spark', 16)}<p>${esc(fTitle(nxt))} needs you, ${nxt.status === 'query' ? 'CAC asked a question.' : 'pick another name; retries are free.'}</p><a class="b b-dark b-sm" href="${fHref(nxt)}" data-link>Review</a></div>` : ''}
     <div class="dh-stats">
       ${card('wallet', 'Wallet', '₦0.00', 'Not open yet', `<div class="dh-btns"><button class="b b-soft b-sm" type="button" data-act="soon" data-what="Funding">Fund</button><button class="b b-ghost b-sm" type="button" data-act="soon" data-what="Withdrawals">Withdraw</button></div>`)}
       <a class="dh-stat" href="${C.BASE}invoices/" data-link data-dh-inv><small>${di('invoices', 14)}Outstanding invoices</small><b>₦0</b><span>No invoices yet</span></a>

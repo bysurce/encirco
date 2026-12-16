@@ -32,7 +32,7 @@ function catalog() {
   };
   return `${kit.top([['Filings', C().BASE + 'filings/'], ['New filing']])}${kit.ph('New filing', C().BASE + 'filings/')}
   <div class="ct" style="display:flex;flex-direction:column;gap:22px;width:960px;max-width:calc(100% - 32px);margin:0 auto;padding:40px 0 64px"><h1 style="margin:0;font-size:26px;line-height:34px;font-weight:500">What do you want to file?</h1>
-    <div class="dk-in">${di('search', 16)}<input type="search" data-ctq placeholder="Search filings — e.g. “annual returns”, “change director”" aria-label="Search filings" autocomplete="off"></div>
+    <div class="dk-in">${di('search', 16)}<input type="search" data-ctq placeholder="Search filings, e.g. “annual returns”, “change director”" aria-label="Search filings" autocomplete="off"></div>
     ${CATALOG.map(([h, items]) => `<section data-ctg style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:14px;line-height:20px;font-weight:400;color:var(--f)">${h}</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">${items.map(tile).join('')}</div></section>`).join('')}
     <p data-ctnone hidden class="dk-hint">Nothing matches. <a href="${C().BASE}ask/" data-link>Ask Encirco</a> and we’ll tell you what to file.</p></div>`;
 }
@@ -99,7 +99,7 @@ function cdChangeView(st) {
   const eff = st.d.effective;
   return { html: `<div class="wz-head"><h1>What’s changing?</h1><p>Add, remove or replace directors. CAC must be notified within 14 days of the change.</p></div>
   ${(C().D.businesses || []).length > 1 ? field('Company', companyField(st, f)) : ''}
-  <div class="dk-card" style="gap:10px"><b style="font-size:15px;line-height:22px;font-weight:500">Current directors</b>${!f ? '<p class="ap-loading">Loading directors…</p>' : (st.d.current || []).map((x) => `<div style="display:flex;align-items:center;gap:12px">${avatar(x.name)}<span style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0"><span style="font-size:15px;line-height:22px">${esc(x.name)}</span><small style="font-size:14px;line-height:20px;color:var(--m)">${esc(sinceTxt(x))}</small></span>${seg(x.name, x.action, 'Keep', 'Remove')}</div>`).join('') || '<p class="dk-hint" style="margin:0">We don’t have your directors on record yet — appoint below, and tell us who’s leaving in the resolution step.</p>'}</div>
+  <div class="dk-card" style="gap:10px"><b style="font-size:15px;line-height:22px;font-weight:500">Current directors</b>${!f ? '<p class="ap-loading">Loading directors…</p>' : (st.d.current || []).map((x) => `<div style="display:flex;align-items:center;gap:12px">${avatar(x.name)}<span style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0"><span style="font-size:15px;line-height:22px">${esc(x.name)}</span><small style="font-size:14px;line-height:20px;color:var(--m)">${esc(sinceTxt(x))}</small></span>${seg(x.name, x.action, 'Keep', 'Remove')}</div>`).join('') || '<p class="dk-hint" style="margin:0">We don’t have your directors on record yet, appoint below, and tell us who’s leaving in the resolution step.</p>'}</div>
   ${st.d.appoint.filter(apName).map((a) => `<div class="dk-card" style="flex-direction:row;align-items:center;gap:12px">${avatar(apName(a), 'var(--bl)')}<span style="flex:1;font-size:15px;line-height:22px">${esc(apName(a))}<small style="display:block;font-size:14px;color:var(--m)">New director</small></span><a class="b b-ghost b-sm" href="${stepHref(st, 'new')}" data-link>Edit</a></div>`).join('')}
   <button class="pp-add h44" type="button" data-cd="addnew" style="justify-content:center"${st.isNew ? ' disabled title="Continue first"' : ''}>${di('plus', 16)}Appoint a new director</button>
   ${field('Effective date', dateIn('effective', eff, 'required'), `<p class="dk-hint">File by ${short(plus(eff, 14))} to avoid a late penalty</p>`)}
@@ -135,7 +135,7 @@ function cdResParas(st, f) {
 }
 function cdResView(st) {
   const f = cdInit(st);
-  return { html: `<div class="wz-head"><h1>Board resolution</h1><p>CAC needs a signed resolution approving the change. Encirco drafted one — review it and sign.</p></div>
+  return { html: `<div class="wz-head"><h1>Board resolution</h1><p>CAC needs a signed resolution approving the change. Encirco drafted one, review it and sign.</p></div>
   ${resolutionDoc(f, 'Resolution of the Board of Directors', cdResParas(st, f))}
   ${signCard(st, cdPeople(st))}
   ${foot(st, 'Continue', { disabled: !isSigned(st, cdPeople(st)) })}` };
@@ -252,7 +252,7 @@ function scAllotCollect(st) {
 const scPeople = (st) => (st.d.before || []).map((b) => ({ name: b.name, role: 'Member' }));
 function scResParas(st) {
   const al = capTable(st).rows.filter((r) => r.add > 0);
-  return [`Passed by the members on ${dlong(today())}.`, `RESOLVED THAT the issued share capital of the company be increased from ${money(st.d.current_capital)} to ${money(st.d.new_capital)} by the creation of ${fmt(newShares(st))} new ${st.d.class.toLowerCase()} shares of ₦${Number(st.d.nominal).toFixed(2)} each, ranking equally with the existing shares.`, ...(al.length ? [`RESOLVED FURTHER THAT the new shares be allotted as follows: ${al.map((r) => `${r.name} — ${fmt(r.add)} shares`).join('; ')}.`] : [])];
+  return [`Passed by the members on ${dlong(today())}.`, `RESOLVED THAT the issued share capital of the company be increased from ${money(st.d.current_capital)} to ${money(st.d.new_capital)} by the creation of ${fmt(newShares(st))} new ${st.d.class.toLowerCase()} shares of ₦${Number(st.d.nominal).toFixed(2)} each, ranking equally with the existing shares.`, ...(al.length ? [`RESOLVED FURTHER THAT the new shares be allotted as follows: ${al.map((r) => `${r.name}, ${fmt(r.add)} shares`).join('; ')}.`] : [])];
 }
 function scResView(st) {
   const f = scInit(st);
@@ -304,7 +304,7 @@ function caView(st) {
   const f = facts(st), n = st.d.new || {}, also = st.d.also || { firs: true, scuml: true, bank: true };
   return { html: `<div class="wz-head"><h1>Move your registered office</h1><p>Notify CAC within 14 days. We can update your records with FIRS and SCUML at the same time.</p></div>
   ${(C().D.businesses || []).length > 1 ? field('Company', companyField(st, f)) : ''}
-  <div class="dk-card muted" style="gap:6px"><span style="font-size:14px;line-height:20px;color:var(--m)">Current address</span><span style="font-size:15px;line-height:22px">${f ? esc(f.address || 'Not on Encirco’s records — we’ll take it from your CAC file') : 'Loading…'}</span></div>
+  <div class="dk-card muted" style="gap:6px"><span style="font-size:14px;line-height:20px;color:var(--m)">Current address</span><span style="font-size:15px;line-height:22px">${f ? esc(f.address || 'Not on Encirco’s records, we’ll take it from your CAC file') : 'Loading…'}</span></div>
   <div class="dk-card"><b style="font-size:15px;line-height:22px;font-weight:500">New address</b>
     ${field('Street address', inp('street', n.street, 'required maxlength="160" autocomplete="address-line1" placeholder="e.g. 22 Aminu Kano Crescent"'))}
     <div class="dk-row2">${field('Area', inp('area', n.area, 'required maxlength="80" autocomplete="address-level3" placeholder="e.g. Wuse II"'))}${field('State', sel('state', n.state, STATES))}</div>
@@ -414,16 +414,16 @@ ai.FEEDS[CD] = (st) => {
   if (!d.ai_cd_ok) {
     if (!d.parsed) { aiParseDirectors(st); }
     const ap = d.appoint[0] || {};
-    out.push(say(`CAC must hear about a change of directors within 14 days. Check what’s changing${ap.first ? ` — I need ${esc(ap.first)}’s details for the CAC form` : ''}:`));
+    out.push(say(`CAC must hear about a change of directors within 14 days. Check what’s changing${ap.first ? `, I need ${esc(ap.first)}’s details for the CAC form` : ''}:`));
     out.push(card('Confirm the change', esc(coName(st, f)), `<form class="th-form" id="cd-ai" data-chai="cd" novalidate>${d.current.map((x) => `<div class="th-person">${avatar(x.name)}<span class="t"><b>${esc(x.name)}</b><small>${esc(sinceTxt(x))}</small></span>${seg(x.name, x.action, 'Keep', 'Remove')}</div>`).join('')}
-      <div class="dk-row2"><label class="dk-field"><span class="lb">New director — first name</span><div class="dk-in"><input name="first" value="${esc(ap.first || '')}" maxlength="60"></div></label><label class="dk-field"><span class="lb">Surname</span><div class="dk-in"><input name="last" value="${esc(ap.last || '')}" maxlength="60"></div></label></div>
+      <div class="dk-row2"><label class="dk-field"><span class="lb">New director, first name</span><div class="dk-in"><input name="first" value="${esc(ap.first || '')}" maxlength="60"></div></label><label class="dk-field"><span class="lb">Surname</span><div class="dk-in"><input name="last" value="${esc(ap.last || '')}" maxlength="60"></div></label></div>
       <div class="dk-row2"><label class="dk-field"><span class="lb">Their NIN</span><div class="dk-in mono"><input name="nin" value="${esc(ap.nin || '')}" inputmode="numeric" maxlength="11" placeholder="11 digits"></div></label><label class="dk-field"><span class="lb">Effective date</span>${dateIn('effective', d.effective, 'required')}</label></div></form>`,
       `<a class="b b-ghost b-sm" href="${C().BASE}f/${ff.id}/new/" data-link>Full details in the form</a><span class="sp"></span><button class="b b-dark b-sm" type="submit" form="cd-ai">Draft resolution</button>`, 'ai'));
     return out.join('');
   }
   out.push(trace('check', 'Drafted board resolution and CAC forms'));
   out.push(`<div hidden>${resolutionDoc(f, 'Resolution of the Board of Directors', cdResParas(st, f))}</div>`);
-  out.push(resFile('Board resolution — change of directors.pdf'));
+  out.push(resFile('Board resolution, change of directors.pdf'));
   const people = cdPeople(st), signed = isSigned(st, people);
   if (ff.status === 'draft' && !signed) {
     out.push(say(`Done. File by ${short(plus(d.effective, 14))} to stay within CAC’s 14 days. Sign the resolution here; anyone else can sign a printed copy that you upload.`));
@@ -468,7 +468,7 @@ ai.FEEDS[SC] = (st) => {
     return out.join('');
   }
   out.push(`<div hidden>${resolutionDoc(f, 'Ordinary Resolution of the Members', scResParas(st))}</div>`);
-  out.push(resFile('Ordinary resolution — increase of share capital.pdf'));
+  out.push(resFile('Ordinary resolution, increase of share capital.pdf'));
   if (ff.status === 'draft') { out.push(approveCard(st, pr, SC, me(scPeople(st))?.name)); return out.join(''); }
   out.push(approvedCard(st, pr));
   afterAi(st, out, `CAC registered the new share capital of ${money(d.new_capital)}${inv ? ` and ${esc(inv)}’s ${fmt(num(d.allot[inv]))} shares` : ''}. The updated status report is in your Vault once it arrives.`, 'CAC status report (updated).pdf');
@@ -501,7 +501,7 @@ ai.FEEDS[CA] = (st) => {
   if (!d.parsed) { d.parsed = true; const m = (d.prompt || '').match(/\b(?:to|at)\s+(\d[^.]*?)(?:\.|$)/i); if (m && !d.new?.street) { const parts = m[1].split(',').map((s) => s.trim()).filter(Boolean); const st_ = STATES.find((s) => parts.some((p) => p.toLowerCase().includes(s.toLowerCase().split(' ')[0]))) || (/lekki|ikoyi|ikeja|yaba|lagos|victoria island/i.test(m[1]) ? 'Lagos' : ''); d.new = { street: parts[0] || '', area: parts[1] || '', state: st_, effective: today() }; } }
   const n = d.new || {};
   if (ff.status === 'draft' && !d.ai_ca_ok) {
-    out.push(say('CAC must be told within 14 days of a move. Your address is also on other records — tick the ones you want Encirco to update once CAC confirms.'));
+    out.push(say('CAC must be told within 14 days of a move. Your address is also on other records, tick the ones you want Encirco to update once CAC confirms.'));
     const recs = [['firs', 'FIRS · TIN record'], ['scuml', 'SCUML record'], ['bank', 'Bank mandate']];
     const also = d.also || { firs: true, scuml: true, bank: true };
     out.push(card('Everywhere your address appears', `Moving from ${esc(f.address || 'your current address')}`, `<form class="th-form" id="ca-ai" data-chai="ca" novalidate><label class="dk-field"><span class="lb">Street address</span><div class="dk-in"><input name="street" value="${esc(n.street || '')}" required maxlength="160"></div></label><div class="dk-row2"><label class="dk-field"><span class="lb">Area</span><div class="dk-in"><input name="area" value="${esc(n.area || '')}" required maxlength="80"></div></label><label class="dk-field"><span class="lb">State</span>${sel('state', n.state, STATES)}</label></div><input type="hidden" name="effective" value="${esc(n.effective || today())}">
