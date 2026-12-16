@@ -22,7 +22,7 @@ const B = () => C().BASE;
 // ---------- Styles (tokens only, so light and dark both work) ----------
 const CSS = `.vx{display:flex;flex-direction:column;gap:20px;width:1058px;max-width:calc(100% - 32px);margin:0 auto;padding:32px 0 96px}
 .vx-h{display:flex;align-items:flex-start;gap:12px}.vx-h .t{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
-.vx-h h1{margin:0;font-size:20px;line-height:28px;font-weight:600;color:var(--k)}.vx-h p{margin:0;font-size:14px;line-height:20px;color:var(--m)}
+.vx-h h1{margin:0;font-size:20px;line-height:28px;font-weight:500;color:var(--k)}.vx-h p{margin:0;font-size:14px;line-height:20px;color:var(--m)}
 .vx-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .vx-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--ln);border-radius:15px;background:var(--cd);font:inherit;font-size:13px;font-weight:500;color:var(--k);cursor:pointer;text-decoration:none;white-space:nowrap}
 .vx-chip .dk-i{color:var(--ic)}.vx-chip[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:var(--onDark)}

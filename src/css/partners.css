@@ -107,7 +107,7 @@ textarea.pp-in{resize:vertical;min-height:64px}
 .pp-org{position:relative;margin-bottom:10px}
 .pp-org-btn{width:100%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:9px;background:var(--pp-surface);border:1px solid var(--pp-border);text-align:left}
 .pp-org-btn[disabled]{cursor:default}
-.pp-org-logo{width:28px;height:28px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--pp-faint);color:var(--pp-acc-t);font-weight:600;font-size:11px;line-height:16px;overflow:hidden}
+.pp-org-logo{width:28px;height:28px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--pp-faint);color:var(--pp-acc-t);font-weight:500;font-size:11px;line-height:16px;overflow:hidden}
 .pp-org-logo img{width:100%;height:100%;object-fit:cover}
 .pp-org-t{flex:1;min-width:0;display:flex;flex-direction:column}
 .pp-org-t b{font-weight:500;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -147,7 +147,7 @@ textarea.pp-in{resize:vertical;min-height:64px}
 /* page header */
 .pp-head{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
 .pp-head .t{flex:1;min-width:240px;display:flex;flex-direction:column;gap:3px}
-.pp-head h1{font-weight:600;font-size:22px;line-height:28px;letter-spacing:-0.22px}
+.pp-head h1{font-weight:500;font-size:22px;line-height:28px;letter-spacing:-0.22px}
 .pp-head p{font-size:13px;line-height:18px;color:var(--pp-t2)}
 .pp-head .a{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pp-head .a .pp-sbtn>.i{display:none} /* Figma: header buttons are text only */
@@ -158,7 +158,7 @@ textarea.pp-in{resize:vertical;min-height:64px}
 .pp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .pp-kpi{background:var(--pp-surface);border:1px solid var(--pp-border);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .pp-kpi .l{font-size:13px;line-height:18px;color:var(--pp-t2)}
-.pp-kpi .v{font-weight:600;font-size:22px;line-height:28px;letter-spacing:-0.22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-kpi .v{font-weight:500;font-size:22px;line-height:28px;letter-spacing:-0.22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-kpi .s{font-size:13px;line-height:18px;color:var(--pp-t3)}
 
 /* filters */

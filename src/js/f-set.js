@@ -19,7 +19,7 @@ const desk = () => matchMedia('(min-width: 900px)').matches;
 const CSS = `.st{display:flex;flex-direction:column;gap:12px;width:640px;max-width:calc(100% - 32px);margin:0 auto;padding:32px 0 60px}.st.w820{width:820px}.st.w760{width:760px}.st.w700{width:700px}
 @media (min-width:900px){.ap-main>.st{max-width:calc(100% - 64px)!important;margin:0 auto!important}.ap-main>.st{width:640px!important}.ap-main>.st.w820{width:820px!important}.ap-main>.st.w760{width:760px!important}.ap-main>.st.w700{width:700px!important}}
 .st-h{display:flex;align-items:flex-start;gap:12px;margin-bottom:8px}.st-h .t{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
-.st-h h1{margin:0;font-size:20px;line-height:28px;font-weight:600;color:var(--k)}.st-h p{margin:0;font-size:14px;line-height:20px;color:var(--m)}
+.st-h h1{margin:0;font-size:20px;line-height:28px;font-weight:500;color:var(--k)}.st-h p{margin:0;font-size:14px;line-height:20px;color:var(--m)}
 .st-sec{display:flex;flex-direction:column;gap:2px;padding-top:10px}.st-sec b{font-size:15px;line-height:22px;font-weight:500;color:var(--k)}.st-sec small{font-size:13px;line-height:18px;color:var(--m)}
 .st-card{border:1px solid var(--ln);border-radius:12px;background:var(--cd);overflow:hidden}
 .st-row{display:flex;align-items:center;gap:16px;min-height:35px;padding:14px 16px;border-top:1px solid var(--ln2)}.st-card>.st-row:first-child{border-top:0}
