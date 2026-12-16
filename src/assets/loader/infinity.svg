@@ -2,10 +2,10 @@
 path{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
 .c{opacity:0}
 @media (prefers-reduced-motion:no-preference){
-path{stroke-dasharray:100 100;stroke-dashoffset:100;animation:d 2.2s cubic-bezier(.65,0,.35,1) infinite}
+path{stroke-dasharray:100 120;stroke-dashoffset:105;animation:d 2.2s cubic-bezier(.65,0,.35,1) infinite}
 .c{opacity:1}.y{animation-delay:.1s}.g{animation-delay:.2s}.b{animation-delay:.3s}
 }
-@keyframes d{0%{stroke-dashoffset:100}45%,62%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+@keyframes d{0%{stroke-dashoffset:105}45%,62%{stroke-dashoffset:0}100%{stroke-dashoffset:-105}}
 </style>
 <path class="c" pathLength="100" stroke="#ff6bf0" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
 <path class="c y" pathLength="100" stroke="#f5d74e" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
