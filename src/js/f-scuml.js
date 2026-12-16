@@ -231,7 +231,7 @@ function after(st) {
     ['todo', 'Certificate issued', 'Usually within 10 working days'],
     ['todo', 'Annual AML returns', 'We’ll remind you every quarter'],
   ];
-  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atEFCC ? `<span class="pl b">${di('clock', 14)}With EFCC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atEFCC ? `<span class="pl b">${di('checkc', 14)}With EFCC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   return `${crumbs}${ph('SCUML', C().BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'The EFCC has a question' : atEFCC ? 'Your SCUML application is under review' : 'Your SCUML application is with Encirco'}</h1>
     <p>${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : `Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · Typical review time 5–10 working days</p>
     <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${kit.tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>

@@ -260,7 +260,7 @@ function after(st) {
     ['todo', 'Certificate issued', 'Saved to your Vault'],
   ];
   const needs = f.status === 'query' || ns === 'queried';
-  const pill = needs ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('clock', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = needs ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('checkc', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const retry = ns === 'queried' ? `<form class="dk-card" data-bnretry style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(nc.reason || 'CAC won’t accept this name.')}</b>
     ${nc.suggestions?.length ? `<div class="nc-chips">${nc.suggestions.map((s) => `<button class="nc-chip ai" type="button" data-bn="sug" data-n="${esc(s)}">${di('spark', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
     <div class="dk-in"><input name="n1" maxlength="120" required placeholder="Another business name" aria-label="Another business name"></div>

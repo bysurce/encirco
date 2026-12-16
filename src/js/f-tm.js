@@ -244,7 +244,7 @@ function after(st) {
     [s.pub ? (left > 0 ? 'now' : 'done') : 'todo', 'Opposition period', s.pub ? (left > 0 ? `Anyone can object until ${short(s.oppEnd)} — ${left} day${left === 1 ? '' : 's'} left` : `Ended ${short(s.oppEnd)}`) : '2 months after publication'],
     ['todo', 'Registration certificate', 'Issued after the opposition period'],
   ];
-  const pill = q ? `<span class="pl a">${di('alert', 14)}Examiner objection</span>` : s.pub ? `<span class="pl p">${di('file', 14)}Published in journal</span>` : s.filed ? `<span class="pl b">${di('clock', 14)}With the Registry</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = q ? `<span class="pl a">${di('alert', 14)}Examiner objection</span>` : s.pub ? `<span class="pl p">${di('file', 14)}Published in journal</span>` : s.filed ? `<span class="pl b">${di('checkc', 14)}With the Registry</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const journals = st.ev.filter((e) => e.kind === 'journal' || e.kind === 'conflict').slice(-4).reverse();
   const letters = st.docs.filter((x) => !['logo', 'poa', 'evidence'].includes(x.kind));
   return `${crumbs}${ph('Trademark', C().BASE + 'filings/')}<div class="cert-wrap" style="width:932px">
