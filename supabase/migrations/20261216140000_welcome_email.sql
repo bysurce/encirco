@@ -1,6 +1,5 @@
 -- Welcome email: sent once, from "Chidera from Encirco", when a new user confirms their email.
 -- Calls the encirco-email edge function with the same secret header as the other email triggers.
--- NOT APPLIED YET: needs the owner's go-ahead.
 
 create or replace function public.enc_notify_welcome()
 returns trigger

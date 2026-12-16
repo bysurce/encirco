@@ -434,7 +434,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
 // ---------- server ----------
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-if (import.meta.main) Deno.serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   const raw = await req.text();
   const headers = Object.fromEntries(req.headers);
