@@ -149,7 +149,7 @@ function general() {
       ${row('Sign out of other devices', 'Ends every session except this one', `<button class="b b-line b-sm" type="button" data-st="others">Sign out others</button>`)}</div>
     ${sec('Danger zone')}<div class="st-card">
       ${row('Export everything', 'Your filings, invoices, customers and document list as a file. Documents download from Vault.', `<button class="b b-line b-sm" type="button" data-st="export">Export</button>`)}
-      ${row('Delete workspace', 'Businesses stay registered with CAC; you lose access to Encirco records', `<a class="b b-sm" style="background:#ef4444;color:#fff" href="/contact/?topic=delete">Request deletion</a>`)}</div>
+      ${row('Delete workspace', 'Businesses stay registered with CAC; you lose access to Encirco records', `<a class="b b-sm" style="background:var(--color-bg-danger);color:var(--color-text-on-accent)" href="/contact/?topic=delete">Request deletion</a>`)}</div>
   </div>`);
 }
 
@@ -263,7 +263,7 @@ function invoices() {
       ${row('Registered name', '', lock(f?.name ? shortCo(f.name) : b?.name))}${row('RC number', '', lock(rcTxt(f?.rc || b?.rc_number)))}${row('Registered office', '', lock(f?.address))}${row('Directors', '', lock((f?.directors || []).map((x) => x.name).join(', ')))}
       ${row('TIN & VAT', '', `<span class="v">${esc([s.tin, s.vat_no].filter(Boolean).join(' · ') || 'Not added')}</span><a class="b b-ghost b-sm" href="${B()}invoices/settings/" data-link>Edit</a>`)}</div>
     ${sec('Numbering & terms')}<div class="st-card">
-      ${row('Next invoice number', 'Sequential, never reused', `<span class="v st-mono">INV-${String(S.nextInv).padStart(4, '0')}</span>`)}
+      ${row('Next invoice number', 'Sequential, never reused', `<label class="st-in sm"><input class="st-mono" value="INV-${String(S.nextInv).padStart(4, '0')}" readonly aria-label="Next invoice number"></label>`)}
       ${row('Default terms', 'Printed on new invoices', `<span class="v" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.terms || 'None')}</span><a class="b b-ghost b-sm" href="${B()}invoices/settings/" data-link>Edit</a>`)}
       ${row('VAT', 'Shown as a separate line', `<label class="st-in sm"><select data-stvat><option value="0"${s.vat_registered ? '' : ' selected'}>Not registered</option><option value="1"${s.vat_registered ? ' selected' : ''}>7.5% standard</option></select>${di('down', 14)}</label>`)}
       ${row('NRS e-invoicing', 'An IRN and QR code on every invoice through MBS', soon)}</div>
