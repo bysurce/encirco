@@ -543,7 +543,7 @@ document.addEventListener('change', (e) => {
   bankCount();
 });
 // Compass answer, laid out like Figma "07 Task thread": plain text, then thumbs, copy and the time.
-const aiTime = (d = new Date()) => d.toLocaleString('en-NG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(',', '');
+const aiTime = (d = new Date()) => d.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(',', '');
 function aiDone(text, t0) {
   const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
   return `<p class="ap-think done">${di('bulb', 16)}<span>Thought for ${secs}s</span></p><div class="ap-ai-a">${aiHtml(text)}</div>
