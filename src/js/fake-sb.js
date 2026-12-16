@@ -17,7 +17,7 @@ const PRICES = [
 ];
 const planSlug = P.get('plan') || 'growth';
 const FIX = {
-  enc_profiles: [{ id: user.id, full_name: 'Chidera Okafor', phone: '+2348035550192', role: 'Founder / Director', plan: planSlug, trial_ends_at: planSlug === 'starter' ? null : iso(-11), trial_used: true, workspace_name: 'Chidera Ventures', workspace_slug: 'chidera-ventures', logo_url: null, onboarding: ob ? { step: ob } : { step: 'done' }, onboarded_at: ob ? null : iso(3) }],
+  enc_profiles: [{ id: user.id, full_name: 'Chidera Okafor', phone: '+2348035550192', role: 'Founder / Director', plan: planSlug, trial_ends_at: planSlug === 'starter' ? null : iso(-11), trial_used: !ob, workspace_name: 'Chidera Ventures', workspace_slug: 'chidera-ventures', logo_url: null, onboarding: ob ? { step: ob } : { step: 'done' }, onboarded_at: ob ? null : iso(3) }],
   enc_businesses: [{ id: 'b1', name: 'Chidera Ventures', kind: 'company', status: 'registered', rc_number: 'RC 1847392', industry: 'Food & drink', state: 'Lagos', registered: true, team_size: '2-10', created_at: iso(30) }],
   enc_filings: [
     { id: '11111111-1111-4111-8111-111111111111', business_id: 'b1', filing_slug: 'company', status: 'approved', title: 'Register Lagos Bakehouse Ltd', mode: 'ai', notes: null, payment_status: 'paid', created_at: iso(9), updated_at: iso(1), filing_prices: PRICES[0], businesses: { name: 'Chidera Ventures' } },
