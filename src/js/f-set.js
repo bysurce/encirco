@@ -176,11 +176,12 @@ function general() {
 // ---------- Preferences & connections ----------
 function preferences() {
   const D = C().D;
+  // Web App 12 · Settings — Preferences: Profile and Display sections.
   shell('preferences', `<div class="st">${head('Preferences', 'Your own details. Other people in the workspace see your name.')}
-    <div class="st-card">${row('Full name', '', `<label class="st-in"><input data-stp="full_name" value="${esc(D.profile.full_name || '')}" maxlength="120" aria-label="Full name"></label>`)}
-      ${row('Phone', 'For your filing agent', `<label class="st-in"><input data-stp="phone" type="tel" value="${esc(D.profile.phone || '')}" maxlength="30" aria-label="Phone"></label>`)}
-      ${row('Email', 'You sign in with this address', `<span class="v">${esc(D.user.email)}</span>`)}
-      ${row('Appearance', 'Saved on this device. System follows your phone or computer.', themeSeg())}</div>
+    ${sec('Profile')}<div class="st-card">${row('Name', 'Set your display name', `<label class="st-in"><input data-stp="full_name" value="${esc(D.profile.full_name || '')}" maxlength="120" aria-label="Name"></label>`)}
+      ${row('Email', 'Your account email', `<span class="v">${esc(D.user.email)}</span>`)}
+      ${row('Phone', 'For your filing agent', `<label class="st-in"><input data-stp="phone" type="tel" value="${esc(D.profile.phone || '')}" maxlength="30" aria-label="Phone"></label>`)}</div>
+    ${sec('Display')}<div class="st-card">${row('Theme', 'Saved on this device. System follows your phone or computer.', themeSeg())}</div>
     <div class="st-ft" style="justify-content:flex-start"><button class="b b-line b-sm" type="button" data-act="logout">Log out</button></div></div>`);
 }
 function connections() {
