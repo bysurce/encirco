@@ -367,6 +367,9 @@ async function route() {
     team, settings,
   }[page];
   await fn();
+  // The page settles in once its data is drawn, like the dashboard.
+  const v = $('#pp-view');
+  if (v && !matchMedia('(prefers-reduced-motion: reduce)').matches) { v.classList.remove('mo-enter'); void v.offsetWidth; v.classList.add('mo-enter'); clearTimeout(route.t); route.t = setTimeout(() => v.classList.remove('mo-enter'), 900); }
 }
 
 // ---------- data ----------

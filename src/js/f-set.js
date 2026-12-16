@@ -4,7 +4,8 @@
 // Also here: the Autopilot page (Web App 08) and Settings › Wallet & usage (Web App 13), both on the same saved settings and real filings.
 import { kit, FLOW_ROUTES, fHref } from './flows.js';
 import { facts, shortCo, rcTxt } from './f-biz.js';
-import { themeSeg } from './sb.js';
+import { themeSeg, leave } from './sb.js';
+const closeOv = () => { const o = document.querySelector('[data-stov]'); if (o) { o.removeAttribute('data-stov'); leave(o, () => o.remove()); } };
 
 const { di, esc, sb, friendly, money, ph, W } = kit;
 const C = () => kit.C;
@@ -112,12 +113,12 @@ function shell(key, html) {
 function view(key, paint) {
   css();
   queueMicrotask(async () => { try { await load(); paint(); } catch (err) { shell(key, `<div class="st"><p>${esc(friendly(err))}</p></div>`); } });
-  return `<header class="dk-top"><div class="dk-crumb"><b>Settings</b><i>/</i><b>${esc(LABEL[key] || '')}</b></div></header><p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `<header class="dk-top"><div class="dk-crumb"><b>Settings</b><i>/</i><b>${esc(LABEL[key] || '')}</b></div></header><div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>`;
 }
 
 // ---------- Phone index (replaces "More") ----------
 function indexView() {
-  if (desk()) { queueMicrotask(() => C().go(`${B()}settings/general/`)); return '<p class="ap-loading" style="padding:32px">Loading…</p>'; }
+  if (desk()) { queueMicrotask(() => C().go(`${B()}settings/general/`)); return '<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>'; }
   css();
   const D = C().D, p = C().plan(), pf = D.profile;
   const link = ([k, t, i]) => `<a href="${B()}settings/${k}/" data-link>${di(i, 18)}<span>${t}</span>${di('chevron', 16)}</a>`;
@@ -357,7 +358,7 @@ function autopilot() {
 function apView() {
   css();
   queueMicrotask(async () => { try { await load(); autopilot(); } catch (err) { C().view.innerHTML = `${kit.top([['Autopilot']])}${ph('Autopilot', B())}<div class="apx"><p>${esc(friendly(err))}</p></div>`; } });
-  return `${kit.top([['Autopilot']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${kit.top([['Autopilot']])}<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>`;
 }
 // Turn obligations on for the businesses they apply to (one business if the text names it).
 function apAdd(keys, only) {
@@ -516,9 +517,9 @@ const onS = () => /\/dashboard\/(settings|more|autopilot)\b/.test(location.pathn
 const repaint = () => { const k = location.pathname.match(/settings\/([a-z]+)/)?.[1]; (PAGES[k] || general)(); };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-st]');
-  if (!b) { if (e.target.matches('[data-stov]')) $('[data-stov]')?.remove(); const m = e.target.closest('[data-stbiz]'); if (m) { const D = C().D; D.biz = D.businesses.find((x) => x.id === m.dataset.stbiz) || D.biz; try { localStorage.setItem('enc-biz', D.biz.id); } catch {} } return; }
+  if (!b) { if (e.target.matches('[data-stov]')) closeOv(); const m = e.target.closest('[data-stbiz]'); if (m) { const D = C().D; D.biz = D.businesses.find((x) => x.id === m.dataset.stbiz) || D.biz; try { localStorage.setItem('enc-biz', D.biz.id); } catch {} } return; }
   const a = b.dataset.st;
-  if (a === 'close') return $('[data-stov]')?.remove();
+  if (a === 'close') return closeOv();
   if (a === 'invite') return openInvite();
   if (a === 'rmemail') { W.stEmails.splice(Number(b.dataset.i), 1); return chips(); }
   if (a === 'uninvite') { b.disabled = true; const { error } = await sb.from('enc_invites').delete().eq('id', b.dataset.id); if (error) { b.disabled = false; return C().toast(friendly(error)); } S.inv = S.inv.filter((x) => x.id !== b.dataset.id); C().toast('Invitation removed.'); return members(); }
@@ -570,7 +571,7 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('input', (e) => { if (e.target.matches('[data-stq]')) { W.stq = e.target.value; const pos = e.target.selectionStart; nav(location.pathname.match(/settings\/([a-z]+)/)?.[1]); const i = $('[data-stq]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } else if (e.target.matches('[data-stemail]') && /[,;\s]/.test(e.target.value)) takeEmails(false); });
 document.addEventListener('keydown', (e) => {
   if (e.target.matches?.('[data-stemail]')) { if (e.key === 'Enter') { e.preventDefault(); takeEmails(true); } else if (e.key === 'Backspace' && !e.target.value && W.stEmails.length) { W.stEmails.pop(); chips(); } }
-  if (e.key === 'Escape' && $('[data-stov]')) $('[data-stov]').remove();
+  if (e.key === 'Escape' && $('[data-stov]')) closeOv();
 });
 document.addEventListener('submit', async (e) => {
   const fm = e.target; if (!fm.matches('[data-stinv]')) return;
@@ -583,7 +584,7 @@ document.addEventListener('submit', async (e) => {
   const btn = $('[data-stsend]'); btn.disabled = true;
   const { data, error } = await sb.from('enc_invites').insert(list.map((email) => ({ email, role: fd.get('role'), business_ids: fd.get('biz') ? [fd.get('biz')] : [] }))).select('*');
   if (error) { btn.disabled = false; m.textContent = friendly(error); return; }
-  S.inv = [...(data || []), ...S.inv]; $('[data-stov]')?.remove();
+  S.inv = [...(data || []), ...S.inv]; closeOv();
   C().toast(`${list.length} invitation${list.length === 1 ? '' : 's'} saved.`); members();
 });
 // Autopilot page and Wallet & usage

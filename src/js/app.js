@@ -1,7 +1,7 @@
 import './ext.js';
 // Encirco app (Figma "Mobile app" M08–M18; the same screens sit in a centred column with a sidebar on desktop).
 // Real data where a backend exists (profile, businesses, filings, plan/trial); honest empty states elsewhere.
-import { sb, configured, friendly, esc, compass, aiHtml } from './sb.js';
+import { sb, configured, friendly, esc, compass, aiHtml, leave, themeMini, themeSeg } from './sb.js';
 import { helpers } from './content.js';
 import { mountFlows, onRender, FLOW_ROUTES, FLOWS, top, fHref, deskHome, deskModes } from './flows.js';
 
@@ -17,6 +17,7 @@ const P = {
   spark: '<path d="M12 3c.6 4.2 2.6 6.3 6.8 6.9-4.2.6-6.2 2.7-6.8 6.9-.6-4.2-2.6-6.3-6.8-6.9C9.4 9.3 11.4 7.2 12 3Z"/><path d="M18.5 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3Z"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
@@ -78,8 +79,11 @@ const fIcon = (slug) => FILING_ICON[slug] || (/bank/.test(slug) ? 'card' : 'file
 const ref = (f) => `ENC-${f.id.slice(0, 8).toUpperCase()}`;
 function toast(text) {
   const t = $('[data-toast]');
+  t.classList.remove('mo-leaving');
+  // Re-trigger the entrance when a second toast replaces the first.
+  if (!t.hidden) { t.hidden = true; void t.offsetWidth; }
   t.textContent = text; t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => leave(t, () => { t.hidden = true; }), 3200);
 }
 
 // ---------- Data ----------
@@ -159,10 +163,19 @@ function render({ focus = false } = {}) {
   let html = fn(m?.[1], m?.[2]);
   if (!html.includes('class="dk-top"')) html = top(DESK_CRUMB[fn.name]?.(m?.[1]) || [[TAB_LABEL[tab] || 'Dashboard']]) + html;
   view.innerHTML = html;
+  // The new page settles in only when the address changed, so re-renders after a save don't flicker.
+  if (render.last !== path) { view.classList.remove('mo-enter'); void view.offsetWidth; view.classList.add('mo-enter'); clearTimeout(render.t); render.t = setTimeout(() => view.classList.remove('mo-enter'), 900); }
+  render.last = path;
   after[fn.name]?.(m?.[1]);
   if (focus) { view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 }
 const after = {};
+// Pages that load their data after the first paint swap a skeleton for content; when they do, the page plays its entrance then.
+new MutationObserver(() => {
+  const has = !!view.querySelector('.mo-sk');
+  if (render.sk && !has && !matchMedia('(prefers-reduced-motion: reduce)').matches) { view.classList.remove('mo-enter'); void view.offsetWidth; view.classList.add('mo-enter'); clearTimeout(render.t); render.t = setTimeout(() => view.classList.remove('mo-enter'), 900); }
+  render.sk = has;
+}).observe(view, { childList: true });
 const TAB_LABEL = { home: 'Dashboard', filings: 'Filings', ask: 'Ask', vault: 'Vault', more: 'Settings' };
 const DESK_CRUMB = {
   filingDetail: (id) => [['Filings', BASE + 'filings/'], [svc(D.filings.find((x) => x.id === id) || {}) || 'Filing']],
@@ -188,7 +201,7 @@ function home() {
   const banner = p.slug === 'starter'
     ? `<div class="ap-banner"><span>${ic('rocket', 18)}</span><p>You’re on Starter (Free). Autopilot, Compass and multiple bank accounts come with Growth.</p><button type="button" data-act="locked">Upgrade</button></div>` : '';
   const desk = `${top([['Dashboard']], deskModes(false))}<div class="dk-only">${deskHome()}</div>`;
-  return desk + `<div class="ph-only">${wsHead(`<a class="ap-icbtn" href="${BASE}more/" data-link aria-label="Notifications">${ic('bell', 22)}</a>`)}
+  return desk + `<div class="ph-only">${wsHead(`${themeMini({ down: true })}<a class="ap-icbtn" href="${BASE}more/" data-link aria-label="Notifications">${ic('bell', 22)}</a>`)}
   ${modeSwitch(false)}
   <section class="ap-hello"><h1>${greeting()}, ${esc(firstName())}</h1><p>${esc(line)}</p></section>
   ${banner}
@@ -301,7 +314,7 @@ after.filings = () => {
   document.body.insertAdjacentHTML('beforeend', apIntro());
   $('[data-apintro] [data-go="1"]').focus();
 };
-const closeIntro = (next) => { try { localStorage.setItem('enc-x-apintro', '1'); } catch {} $('[data-apintro]')?.remove(); if (next) go(BASE + 'autopilot/'); };
+const closeIntro = (next) => { try { localStorage.setItem('enc-x-apintro', '1'); } catch {} const ov = $('[data-apintro]'); if (next) { ov?.remove(); go(BASE + 'autopilot/'); } else leave(ov, () => ov?.remove()); };
 document.addEventListener('keydown', (e) => {
   const ov = $('[data-apintro]'); if (!ov) return;
   if (e.key === 'Escape') return closeIntro(false);
@@ -383,6 +396,8 @@ function banks() {
   <div class="ap-foot"><p class="ap-note" data-bank-note></p><button class="ap-btn ap-btn-acc" type="submit" data-bank-btn>Choose a bank</button></div></form></section>`;
 }
 after.banks = () => bankCount();
+// The desktop home has invoice cards that the invoices module fills in once its data is ready.
+after.home = () => dispatchEvent(new CustomEvent('enc:home'));
 function bankCount() {
   const f = $('[data-banks]'); if (!f) return;
   const n = f.querySelectorAll('input:checked').length;
@@ -404,8 +419,9 @@ function more() {
   return `${pageHead('More')}
   <div class="ap-list"><div class="ap-row ap-me"><span class="ap-av">${esc(initials(pf.full_name))}</span><span class="ap-rt"><b>${esc(pf.full_name || 'Your account')}</b><small>${esc(D.user.email)}</small></span></div></div>
   ${band}
+  <div class="ap-list"><div class="ap-row ap-thm"><span class="ap-ri">${ic('sun')}</span><span class="ap-rt"><b>Appearance</b></span>${themeSeg()}</div></div>
   <div class="ap-list">${go_('invoice', 'Invoices', BASE + 'invoices/')}${go_('wallet', 'Wallet', BASE + 'wallet/')}${go_('card', 'Bank accounts', BASE + 'banks/')}${soon('rocket', 'Autopilot')}</div>
-  <div class="ap-list">${soon('users', 'Team & roles')}${soon('bell', 'Notifications')}${soon('lock', 'Security')}${soon('gear', 'Preferences')}<a class="ap-row" href="/contact/"><span class="ap-ri">${ic('help')}</span><span class="ap-rt"><b>Help & support</b></span>${ic('chevron', 18)}</a></div>
+  <div class="ap-list">${soon('users', 'Team & roles')}${soon('bell', 'Notifications')}${soon('lock', 'Security')}<a class="ap-row" href="/contact/"><span class="ap-ri">${ic('help')}</span><span class="ap-rt"><b>Help & support</b></span>${ic('chevron', 18)}</a></div>
   <div class="ap-list">${row({ act: 'logout', icon: 'logout', title: 'Log out' })}</div>`;
 }
 
@@ -414,15 +430,17 @@ const sheet = $('[data-sheet]');
 let sheetReturn = null;
 function openSheet(html) {
   sheetReturn = document.activeElement;
+  sheet.classList.remove('mo-leaving'); openSheet.tok = (openSheet.tok || 0) + 1;
   $('[data-sheet-body]').innerHTML = `<span class="ap-grab" aria-hidden="true"></span>${html}`;
   sheet.hidden = false;
   document.body.classList.add('ap-locked');
   ($('[data-sheet-body] [autofocus]') || $('[data-sheet-body] button, [data-sheet-body] a'))?.focus();
 }
 function closeSheet() {
-  if (sheet.hidden) return;
-  sheet.hidden = true;
+  if (sheet.hidden || sheet.classList.contains('mo-leaving')) return;
   document.body.classList.remove('ap-locked');
+  const tok = openSheet.tok = (openSheet.tok || 0) + 1;
+  leave(sheet, () => { if (openSheet.tok === tok) sheet.hidden = true; });
   sheetReturn?.focus?.();
 }
 sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('[data-act=close]')) closeSheet(); });

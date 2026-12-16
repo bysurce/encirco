@@ -2,7 +2,7 @@
 // Files live in the private enc-vault bucket. Encirco can't read the inside of files yet, so upload "auto-sort" works
 // from the file name and the owner confirms it; "Ask the Vault" answers from the company's Encirco records.
 import { kit, FLOW_ROUTES } from './flows.js';
-import { compass, aiHtml } from './sb.js';
+import { compass, aiHtml, leave } from './sb.js';
 import { facts, shortCo, rcTxt } from './f-biz.js';
 
 const { di, esc, sb, friendly, top, ph, W } = kit;
@@ -162,7 +162,7 @@ async function signed(path, secs = 600) { const { data, error } = await sb.stora
 const upBtn = (folder) => `<a class="b b-line" href="${B()}vault/upload/${folder ? `?folder=${encodeURIComponent(folder)}` : ''}" data-link>${di('upload', 15)}Upload</a>`;
 const topBar = (crumbs, folder) => top([['Vault', crumbs.length ? `${B()}vault/` : ''], ...(crumbs.length ? crumbs : [['All documents']])], `<a class="dk-icb" href="${B()}vault/ask/" data-link aria-label="Search the Vault">${di('search', 18)}</a>${upBtn(folder)}`);
 const askBar = (cls = '') => { const b = bizOf(curBiz() || C().D.biz?.id) || C().D.businesses?.[0]; return `<form class="vx-ask ${cls}" data-vxask>${di('spark', 16)}<input name="q" maxlength="300" placeholder="Ask about ${esc(shortCo(b?.name || 'your documents'))}…" aria-label="Ask the Vault" autocomplete="off"><button type="submit" aria-label="Ask">${di('arrowup', 16)}</button></form>`; };
-const loading = (crumbs) => `${topBar(crumbs)}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+const loading = (crumbs) => `${topBar(crumbs)}<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>`;
 const failed = (err) => { C().view.innerHTML = `${topBar([['Error']])}<div class="trk"><h1>We couldn’t open your Vault</h1><p>${esc(friendly(err))}</p></div>`; };
 function mount(fn) { css(); queueMicrotask(async () => { try { await load(); fn(); C().drawSide?.(); } catch (err) { failed(err); } }); }
 const nameCell = (d, sub) => `<div class="vx-n"><span class="vx-ic">${di(d.inv ? 'invoices' : docIcon(d), 15)}</span><span><b>${esc(d.name)}</b><small>${esc(sub)}</small></span></div>`;
@@ -333,7 +333,7 @@ function openShare(opts) {
     <div class="vx-ft"><span class="msg" data-wmsg role="alert" style="margin-right:auto"></span><button class="b b-ghost b-sm" type="button" data-vx="close">Cancel</button><button class="b b-blue b-sm" type="submit">Create links</button></div></form>`;
   document.body.append(ov); $('[name=recipient]', ov).focus();
 }
-const closeShare = () => { $('[data-vxov]')?.remove(); W.vshare = null; };
+const closeShare = () => { const o = $('[data-vxov]'); if (o) { o.removeAttribute('data-vxov'); leave(o, () => o.remove()); } W.vshare = null; };
 async function makeShare(fm) {
   const fd = new FormData(fm), m = $('[data-wmsg]', fm);
   const recipient = String(fd.get('recipient') || '').trim(), ids = fd.getAll('doc'), ttl = Number(fd.get('ttl')) || 7;

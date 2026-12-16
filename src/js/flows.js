@@ -1,7 +1,7 @@
 // Desktop shell (Figma "Web App — Encirco 2027": sidebar + top bar) and the filing wizards (Figma Flow 02 · Company incorporation …).
 // Everything here works on real data: drafts are enc_filings rows, name checks go to the Encirco name desk,
 // uploads go to the private enc-vault bucket. Payment is recorded as a request until a payment provider is connected.
-import { sb, friendly, esc } from './sb.js';
+import { sb, friendly, esc, leave, themeMini } from './sb.js';
 
 let C; // app context, set by mountFlows
 const $ = (s, el = document) => el.querySelector(s);
@@ -118,7 +118,7 @@ function drawSide(active) {
     <div class="dk-recent">${recent || '<p class="dk-recent-empty">Filings you start show up here.</p>'}</div>
   </div>
   <div class="dk-side-foot">${pl.slug === 'starter' || pl.trial ? `<button class="up" type="button" data-act="locked"${pl.trial ? ` title="${esc(pl.name)} trial · ${pl.days} days left"` : ''}>${di('upcircle', 18)}<span>Upgrade</span></button>` : `<a class="up" href="${C.BASE}more/" data-link>${di('upcircle', 18)}<span>${esc(pl.name)}</span></a>`}
-    <a class="dk-icb" href="${C.BASE}more/" data-link aria-label="Settings">${di('gear', 18)}</a><a class="dk-icb" href="${C.BASE}vault/" data-link aria-label="Downloads">${di('download', 18)}</a><a class="dk-icb" href="/contact/" aria-label="Help">${di('help', 18)}</a></div>`;
+    ${themeMini()}<a class="dk-icb" href="${C.BASE}more/" data-link aria-label="Settings">${di('gear', 18)}</a><a class="dk-icb" href="${C.BASE}vault/" data-link aria-label="Downloads">${di('download', 18)}</a><a class="dk-icb" href="/contact/" aria-label="Help">${di('help', 18)}</a></div>`;
 }
 
 // Top bar for every desktop view. crumbs: [[text, href?], ...]
@@ -285,7 +285,7 @@ function flowView(id, step) {
       if (st.nc && ['queued', 'checking', 'awaiting_payment'].includes(st.nc.status)) poll(st);
     } catch (err) { C.view.innerHTML = `${top([['Filings', C.BASE + 'filings/']])}<div class="trk"><h1>We couldn’t load this filing</h1><p>${esc(friendly(err))}</p></div>`; }
   });
-  return `${top([['Filings', C.BASE + 'filings/'], ['Loading…']])}<p class="ap-loading" style="padding:32px">Loading…</p>`;
+  return `${top([['Filings', C.BASE + 'filings/'], ['Loading…']])}<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>`;
 }
 function paint(step) {
   const st = W.cur;
@@ -761,15 +761,17 @@ function certificate(st, name) {
 function openSheet(html) {
   const ov = $('[data-dsheet]');
   W.ret = document.activeElement;
+  W.shTok = (W.shTok || 0) + 1; ov.classList.remove('mo-leaving');
   ov.innerHTML = html; ov.hidden = false;
   document.body.classList.add('ap-locked');
   ($('input:not([type=hidden]):not([readonly]), button', ov))?.focus();
 }
 function closeSheet() {
   const ov = $('[data-dsheet]');
-  if (!ov || ov.hidden) return;
-  ov.hidden = true; ov.innerHTML = '';
+  if (!ov || ov.hidden || ov.classList.contains('mo-leaving')) return;
+  const tok = W.shTok = (W.shTok || 0) + 1;
   document.body.classList.remove('ap-locked');
+  leave(ov, () => { if (W.shTok === tok) { ov.hidden = true; ov.innerHTML = ''; } });
   W.ret?.focus?.();
 }
 
@@ -1177,7 +1179,7 @@ export function deskHome() {
     ${nxt ? `<div class="dh-alert">${di('spark', 18)}<p>${esc(fTitle(nxt))} needs you — ${nxt.status === 'query' ? 'CAC asked a question.' : 'pick another name; retries are free.'}</p><a class="b b-dark b-sm" href="${fHref(nxt)}" data-link>Review</a></div>` : ''}
     <div class="dh-stats">
       ${card('wallet', 'Wallet', '₦0.00', 'Not open yet', `<div class="dh-btns"><button class="b b-soft b-sm" type="button" data-act="soon" data-what="Funding">Fund</button><button class="b b-ghost b-sm" type="button" data-act="soon" data-what="Withdrawals">Withdraw</button></div>`)}
-      ${card('invoices', 'Outstanding invoices', '₦0', 'No invoices yet')}
+      <a class="dh-stat" href="${C.BASE}invoices/" data-link data-dh-inv><small>${di('invoices', 14)}Outstanding invoices</small><b>₦0</b><span>No invoices yet</span></a>
       ${card('filings', 'Open filings', open.length, need.length ? `${need.length} need${need.length === 1 ? 's' : ''} you` : 'None need you')}
       ${card('calendar', 'Next deadline', '—', 'Autopilot tracks them once you’re registered')}
     </div>
@@ -1188,7 +1190,7 @@ export function deskHome() {
       <div class="dh-side">
         <section class="dh-card"><div class="dh-ch"><h2>Upcoming deadlines</h2></div><p class="dh-muted">Annual returns, VAT and renewals show here once your company is registered. Autopilot reminds you before each one.</p></section>
         <section class="dh-card dh-bank">${banks.length ? banks.slice(0, 2).map((f) => { const bk = BANKS.find(([k]) => k === f.data.bank.bank); return `<div class="dh-bk"><img src="/assets/img/bank-${bk[0]}.png" alt="" width="30" height="30"><span><b>${esc(bk[1])} · Business</b><small>${esc(f.data.reserved_name ? title(f.data.reserved_name) : 'Your company')} · opens after CAC</small></span><span class="pl">${di('clock', 14)}Pending</span></div>`; }).join('') : `<div class="dh-bk"><span class="dh-ic">${di('building', 16)}</span><span><b>Business bank account</b><small>Open one when you register</small></span><a class="b b-line b-sm" href="${C.BASE}banks/" data-link>Open</a></div>`}</section>
-        <section class="dh-card"><div class="dh-ch"><h2>Recent invoices</h2><a href="${C.BASE}invoices/" data-link>Create</a></div><p class="dh-muted">Invoices you send show here with their status.</p></section>
+        <section class="dh-card" data-dh-recent><div class="dh-ch"><h2>Recent invoices</h2><a href="${C.BASE}inv/new/" data-link>Create</a></div><p class="dh-muted">Invoices you send show here with their status.</p></section>
       </div>
     </div></div>`;
 }
