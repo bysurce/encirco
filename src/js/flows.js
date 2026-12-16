@@ -1175,8 +1175,8 @@ export function deskHome() {
   const card = (icon, label, val, sub, extra = '') => `<div class="dh-stat"><small>${di(icon, 14)}${label}</small><b>${val}</b><span>${sub}</span>${extra}</div>`;
   return `<div class="dh">
     <div class="dh-head"><div><h1>${hello}, ${esc(first)}</h1><p>${esc(line)}</p></div>
-      <div class="dh-act">${n > 1 ? `<button class="b b-line" type="button" data-act="switch">${di('building', 16)}${esc(D.biz?.name || 'All businesses')}${di('down', 14)}</button>` : ''}<a class="b b-blue" href="${C.BASE}new/" data-link>New filing</a></div></div>
-    ${nxt ? `<div class="dh-alert">${di('spark', 18)}<p>${esc(fTitle(nxt))} needs you — ${nxt.status === 'query' ? 'CAC asked a question.' : 'pick another name; retries are free.'}</p><a class="b b-dark b-sm" href="${fHref(nxt)}" data-link>Review</a></div>` : ''}
+      <div class="dh-act">${n > 1 ? `<button class="b b-line" type="button" data-act="switch">${di('building', 14)}${esc(D.biz?.name || 'All businesses')}${di('down', 14)}</button>` : ''}<a class="b b-blue b-sm" href="${C.BASE}new/" data-link>New filing</a></div></div>
+    ${nxt ? `<div class="dh-alert">${di('spark', 16)}<p>${esc(fTitle(nxt))} needs you — ${nxt.status === 'query' ? 'CAC asked a question.' : 'pick another name; retries are free.'}</p><a class="b b-dark b-sm" href="${fHref(nxt)}" data-link>Review</a></div>` : ''}
     <div class="dh-stats">
       ${card('wallet', 'Wallet', '₦0.00', 'Not open yet', `<div class="dh-btns"><button class="b b-soft b-sm" type="button" data-act="soon" data-what="Funding">Fund</button><button class="b b-ghost b-sm" type="button" data-act="soon" data-what="Withdrawals">Withdraw</button></div>`)}
       <a class="dh-stat" href="${C.BASE}invoices/" data-link data-dh-inv><small>${di('invoices', 14)}Outstanding invoices</small><b>₦0</b><span>No invoices yet</span></a>
@@ -1185,7 +1185,7 @@ export function deskHome() {
     </div>
     <div class="dh-grid">
       <section class="dh-card dh-apps"><div class="dh-ch"><h2>Active applications</h2>${fs.length ? `<a href="${C.BASE}filings/" data-link>View all</a>` : ''}</div>
-        ${fs.length ? `<table><thead><tr><th>Filing</th><th>Business</th><th>Status</th><th>Updated</th></tr></thead><tbody>${fs.slice(0, 6).map((f) => `<tr><td><a href="${fHref(f)}" data-link><span class="dh-ic">${di(DICON[f.filing_slug] || 'file', 16)}</span>${esc(f.title ? f.title.replace(/^Register /, '') : f.filing_prices?.service || f.filing_slug)}</a></td><td>${esc(f.businesses?.name || (f.data?.reserved_name ? title(f.data.reserved_name) : '—'))}</td><td>${statusPill(f)}</td><td>${esc(C.ago(f.updated_at))}</td></tr>`).join('')}</tbody></table>`
+        ${fs.length ? `<table><thead><tr><th>Filing</th><th>Business</th><th>Status</th><th>Updated</th></tr></thead><tbody>${fs.slice(0, 6).map((f) => `<tr><td><a href="${fHref(f)}" data-link><span class="dh-ic">${di(DICON[f.filing_slug] || 'file', 14)}</span>${esc(f.title ? f.title.replace(/^Register /, '') : f.filing_prices?.service || f.filing_slug)}</a></td><td>${esc(f.businesses?.name || (f.data?.reserved_name ? title(f.data.reserved_name) : '—'))}</td><td>${statusPill(f)}</td><td>${esc(C.ago(f.updated_at))}</td></tr>`).join('')}</tbody></table>`
           : `<div class="dh-empty"><p>No filings yet. Register a company or business name and track it here.</p><a class="b b-dark" href="${C.BASE}new/company/" data-link>Register a company</a></div>`}</section>
       <div class="dh-side">
         <section class="dh-card"><div class="dh-ch"><h2>Upcoming deadlines</h2></div><p class="dh-muted">Annual returns, VAT and renewals show here once your company is registered. Autopilot reminds you before each one.</p></section>
@@ -1194,7 +1194,7 @@ export function deskHome() {
       </div>
     </div></div>`;
 }
-export const deskModes = (ai) => `<div class="dk-modes-wrap"><div class="dk-modes" role="tablist" aria-label="View"><a role="tab" href="${C.BASE}" data-link aria-selected="${!ai}">${di('home', 15)}Dashboard</a><a role="tab" href="${C.BASE}ask/" data-link aria-selected="${ai}">${di('spark', 15)}AI mode</a></div></div>`;
+export const deskModes = (ai) => `<div class="dk-modes-wrap"><div class="dk-modes" role="tablist" aria-label="View"><a role="tab" href="${C.BASE}" data-link aria-selected="${!ai}">${di('home', 14)}Dashboard</a><a role="tab" href="${C.BASE}ask/" data-link aria-selected="${ai}">${di('spark', 14)}AI mode</a></div></div>`;
 
 // ---------- Kit for the other flow modules (Flow 03–06 register themselves here) ----------
 export const kit = { di, spin, money, clock, dmy, dlong, uid, title, top, ph, field, inp, sel, foot, stepHref, prevStep, nextStep, msg, num, fmtNum, priceOf, saveDraft, loadFiling, paint, openSheet, closeSheet, ensureDirectors, x1, DOCS, docState, personCard, dirSheet, payMethods, ring, timerBox, suggestionsCard, checksCard, payFirst, precheck, suggest, ACTIVITIES, STATES, LAGOS_LGAS, BANKS, VIEWS, COLLECT, W, ensureDraft, poll, tick, upload, summary, after, shortName, pct, get C() { return C; }, esc, sb, friendly };
