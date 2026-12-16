@@ -85,6 +85,7 @@ const CSS = `.op{display:flex;flex-direction:column;gap:20px;width:1116px;max-wi
 .op-iss{display:flex;flex-direction:column;gap:8px}.op-iss div{display:flex;align-items:center;gap:8px;font-size:13px;line-height:18px;color:var(--k)}.op-iss div span{flex:1;min-width:0}
 .op-fb{display:flex;flex-direction:column;gap:10px}.op-fb div{display:flex;align-items:flex-start;gap:10px}.op-fb span.c{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:13px;line-height:18px}.op-fb b{font-weight:500;color:var(--k)}.op-fb q{color:var(--m)}
 .op-tg{position:relative;flex:none;width:34px;height:20px;border-radius:10px;background:var(--ln3);opacity:.85}.op-tg::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003}.op-tg.on{background:var(--bl)}.op-tg.on::after{left:16px}
+.op-sla{display:inline-flex;align-items:center;gap:6px;color:var(--k)}.op-sla i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--gr)}.op-sla.a i{background:var(--amb,var(--am))}.op-sla.r i{background:var(--rd)}
 .op-sheet-note{margin:0;font-size:13px;line-height:18px;color:var(--m)}
 @media (max-width:1180px){.op-cc,.op-split,.op-split.n{grid-template-columns:1fr}.op-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:899px){.op{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.op-row2,.op-case,.op-kyc,.op-names{grid-template-columns:1fr}.op-tbl .hm{display:none}.op-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.op-search{width:100%;margin:0}.op-h{flex-wrap:wrap}.op-h .t{flex-basis:100%}}`;
@@ -152,7 +153,7 @@ const tbl = (cols, rows, empty, cls = '') => (rows.length ? `<div class="op-tbl$
 const td = (v, c) => `<td${c ? ` class="${c}"` : ''}>${v}</td>`;
 const pill = (cls, icon, t) => `<span class="pl ${cls}">${di(icon, 14)}${esc(t)}</span>`;
 const stPill = (f) => (f.status === 'query' ? pill('p', 'alert', 'Query') : f.status === 'approved' ? pill('g', 'checkc', 'Approved') : f.status === 'rejected' ? pill('r', 'close', 'Rejected') : f.payment_status !== 'paid' ? pill('a', 'clock', 'Awaiting payment') : f.status === 'in_review' ? pill('b', 'clock', `With ${agency(f)}`) : pill('', 'checkc', 'Ready'));
-const slaTxt = (f) => (open(f) ? `<span style="color:${late(f) ? 'var(--rd)' : 'var(--k)'}">Day ${days(start(f)) + 1} of ${sla(f.filing_slug)}</span>` : '—');
+const slaTxt = (f) => { if (!open(f)) return '—'; const d = days(start(f)) + 1, n = sla(f.filing_slug); return `<span class="op-sla ${late(f) ? 'r' : d / n >= 0.6 ? 'a' : 'g'}"><i aria-hidden="true"></i>Day ${d} of ${n}</span>`; };
 const nameCell = (f) => `<div class="op-n"><b>${esc(cust(f))}</b><small>${esc(f.businesses?.rc_number ? rcTxt(f.businesses.rc_number) : f.rc_number ? rcTxt(f.rc_number) : f.filing_slug === 'business-name' ? 'BN pending' : 'RC pending')}</small></div>`;
 
 // ---------- AD1 · Overview ----------
