@@ -63,10 +63,15 @@ const I = {
   thumbdown: '<path d="M16.5 13.5V4h3v9.5ZM16.5 13.5l-3.5 7c-1.4 0-2.5-1.1-2.5-2.5v-3h-5a2 2 0 0 1-2-2.3l1.2-6.8a2 2 0 0 1 2-1.7h9.8"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
   maximize: '<path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13.5 10.5M4.5 19.5l6-6"/>',
+  briefcase: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
+  user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/>',
 };
 export const di = (n, s = 16, cls = '') => `<svg class="dk-i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.file}</svg>`;
 const spin = (s = 16) => `<span class="inf" style="--s:${s}px" aria-hidden="true"></span>`;
+
+// Tracker rail icon (Figma component "Check circle" + spinner): done, now, todo, bad
+const tlIcon = (s) => (s === 'now' ? spin(18) : s === 'done' ? `<span class="tl-dot done">${di('check', 11)}</span>` : s === 'bad' ? di('alert', 18) : '<span class="tl-dot"></span>');
 
 const money = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
 const clock = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -350,9 +355,12 @@ function summary(st) {
   const total = (p.total_ngn || 0) + extras(st.d);
   const ps = st.f.payment_status;
   const due = ps !== 'unpaid' && st.f.amount_ngn != null && total > st.f.amount_ngn ? total - st.f.amount_ngn : 0;
-  const btn = (due ? `<div class="dk-kv"><span>Balance due</span><span class="dk-amber">${money(due)}</span></div>` : '') + (fl.sumBtn?.(st, total) ?? (ps === 'paid' ? `<button class="b b-soft b-full" type="button" disabled>Paid ${money(st.f.amount_ngn ?? total)}</button>`
+  // Figma C1/C11/C12/NR1: grey "Pay" on early steps, blue "Continue to payment" on Review, blue "Pay" on Payment, green "Paid ✓" once paid
+  const btn = (due ? `<div class="dk-kv"><span>Balance due</span><span class="dk-amber">${money(due)}</span></div>` : '') + (fl.sumBtn?.(st, total) ?? (ps === 'paid' ? `<button class="b b-paid b-full" type="button" disabled>Paid ${money(st.f.amount_ngn ?? total)} ✓</button>`
     : ps === 'awaiting' ? `<button class="b b-soft b-full" type="button" disabled>Payment requested</button>`
-      : `<button class="b ${st.step === 'name' && st.d.prechecked ? 'b-blue' : 'b-soft'} b-full" type="button" data-w="paynow"${st.isNew ? ' disabled' : ''}>Pay ${money(total)}</button>`));
+      : st.step === 'review' ? `<button class="b b-blue b-full" type="button" data-w="paynow">Continue to payment</button>`
+        : st.step === 'payment' ? `<button class="b b-blue b-full" type="button" data-w="paynow"${st.d.signed ? '' : ' disabled'}>Pay ${money(total)}</button>`
+          : `<button class="b ${st.step === 'name' && st.d.prechecked ? 'b-blue' : 'b-soft b-quiet'} b-full" type="button" data-w="paynow"${st.isNew ? ' disabled' : ''}>Pay ${money(total)}</button>`));
   return `<div class="wz-order"><h2 class="dk-h2">Order summary</h2>
     ${lines.map(([t, v]) => `<div class="dk-kv"><span>${esc(t)}</span><span>${esc(v)}</span></div>`).join('')}
     <div class="dk-div"></div><div class="dk-kv tot"><span>Total</span><span>${money(total)}</span></div>
@@ -389,7 +397,7 @@ VIEWS.name = (st) => {
   let btn = '';
   if (!d.prechecked && !nc) {
     below = bad ? suggestionsCard(d) : `<div class="dk-co">${di('spark', 16)}<span class="t"><b>Tip from Encirco</b><p>Names that describe what you do (e.g. “Bakehouse”) are approved faster than invented words.</p></span></div>`;
-    btn = `<div class="wz-foot"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit" data-w-sub="check">${bad ? 'Check again' : 'Check availability'}</button></div>`;
+    btn = `<div class="wz-foot"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit" data-w-sub="check"${n1.trim() ? '' : ' disabled'}>${bad ? 'Check again' : 'Check availability'}</button></div>`;
   } else if (!nc || nc.status === 'awaiting_payment' && st.f.payment_status === 'unpaid') {
     below = checksCard(d) + payFirst(st);
   } else if (nc.status === 'awaiting_payment' || ['queued', 'checking'].includes(nc.status)) {
@@ -399,7 +407,7 @@ VIEWS.name = (st) => {
     below = `<div class="nc-box ok"><div class="nc-top">${ring(1, `<b>${di('check', 26)}</b>`)}<div class="t"><b>Name reserved — ${esc(nc.reserved_name)}</b><p>Confirmed in ${dur(nc.timer_started_at, nc.decided_at)}${nc.reservation_no ? ` · reservation ${esc(nc.reservation_no)}` : ''} · held for 60 days</p></div></div>
       <div class="nc-act"><span>We saved the reservation to this filing${st.docs.some((x) => x.kind === 'name_slip') ? ' and to Vault' : ''}.</span><a class="b b-blue b-sm" href="${stepHref(st, 'details')}" data-link>Continue</a></div></div>`;
   } else if (nc.status === 'queried') {
-    below = `<div class="nc-box bad"><div class="nc-top">${ring(1, `<b>${di('close', 26)}</b>`)}<div class="t"><b>Name not available — timer stopped at ${dur(nc.timer_started_at, nc.decided_at)}</b><p>Checked by an Encirco agent. You’ve already paid — retries are free. Pick a suggestion or try a new name and the 5-minute check restarts.</p></div></div>
+    below = `<div class="nc-box bad"><div class="nc-top">${ring(stopped(nc), `<b>${di('close', 26)}</b>`)}<div class="t"><b>Name not available — timer stopped at ${dur(nc.timer_started_at, nc.decided_at)}</b><p>Checked by an Encirco agent. You’ve already paid — retries are free. Pick a suggestion or try a new name and the 5-minute check restarts.</p></div></div>
       ${nc.reason ? `<div class="nc-q"><small>${di('message', 14)}Reason from ${esc(nc.agent_name || 'Encirco')} · Encirco name desk</small><p>${esc(nc.reason)}</p></div>` : ''}
       ${nc.suggestions?.length ? `<div class="nc-chips">${nc.suggestions.map((s) => `<button class="nc-chip ai" type="button" data-w="usename" data-n="${esc(s)}">${di('spark', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
       <div class="nc-act f"><span>Suggestions were pre-checked — usually confirmed in under a minute.</span><button class="b b-blue b-sm" type="submit" data-w-sub="retry">Try another name</button></div></div>`;
@@ -434,6 +442,7 @@ function payMethods(st, big) {
   return `<div class="pay-methods" role="radiogroup" aria-label="Pay with">${opts.map(([k, t, icon, s, off]) => `<label class="pay-m"><input type="radio" name="pay" value="${k}"${m === k ? ' checked' : ''}${off ? ' disabled' : ''}><span>${di(icon, 14)}${t}</span><small>${s}</small></label>`).join('')}</div>`;
 }
 const ring = (frac, center) => `<div class="nc-ring"><svg viewBox="0 0 72 72" width="72" height="72"><circle class="bg" cx="36" cy="36" r="33"/><circle class="fg" cx="36" cy="36" r="33" stroke-dasharray="207.3" stroke-dashoffset="${(207.3 * (1 - frac)).toFixed(1)}" data-ringfg/></svg><div class="c">${center}</div></div>`;
+const stopped = (nc) => (nc.timer_started_at && nc.decided_at ? Math.min(1, Math.max(0.05, (new Date(nc.decided_at) - new Date(nc.timer_started_at)) / 300000)) : 1);
 function dur(a, b) { if (!a || !b) return '—'; const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function timerBox(st) {
   const nc = st.nc;
@@ -576,8 +585,8 @@ VIEWS.secretary = (st) => {
   const opt = (k, icon, t, p, pr) => `<label class="opt"><input type="radio" name="mode" value="${k}"${s.mode === k ? ' checked' : ''}><span class="top"><span class="dk-tile" style="width:32px;height:32px">${di(icon, 16)}</span><span class="ck">${di('check', 11)}</span></span><b>${t}</b><p>${p}</p><span class="pr">${pr}</span></label>`;
   return { html: `<div class="wz-head"><h1>Company secretary</h1><p>Optional for small private companies under CAMA 2020, but recommended. They keep your statutory books and file returns.</p></div>
   <div class="opt-list" role="radiogroup" aria-label="Company secretary">
-    ${opt('encirco', 'shield', 'Use an Encirco company secretary', 'A licensed secretary handles minutes, registers and annual filings for your first year.', '₦60,000 / year')}
-    ${opt('own', 'users', 'Appoint my own secretary', 'Add an individual or firm. They’ll receive a link to accept the appointment.', 'Free')}
+    ${opt('encirco', 'briefcase', 'Use an Encirco company secretary', 'A licensed secretary handles minutes, registers and annual filings for your first year.', '₦60,000 / year')}
+    ${opt('own', 'user', 'Appoint my own secretary', 'Add an individual or firm. They’ll receive a link to accept the appointment.', 'Free')}
     ${opt('skip', 'clock', 'Skip for now', 'You can appoint a secretary later from your company page.', '—')}
   </div>
   <div data-ownsec${s.mode === 'own' ? '' : ' hidden'} class="dk-card">${field('Secretary’s full name or firm', inp('sname', s.name, 'maxlength="120"'))}${field('Email', inp('semail', s.email, 'type="email" maxlength="120"'))}</div>
@@ -735,12 +744,11 @@ function after(st) { if (flowOf(st.f).after) return flowOf(st.f).after(st);
     ['todo', 'Certificate issued', 'Usually within 48 hours'],
     ['todo', 'TIN generated', 'FIRS issues it automatically after incorporation'],
   ];
-  const ic_ = { done: 'checkc', now: 'spinner', todo: 'checkc', bad: 'alert' };
-  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('clock', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
+  const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('checkc', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const phone = C.D.profile.phone;
   return `${crumbs}${ph(name, C.BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'CAC has a question' : atCAC ? `Your company is with CAC` : 'Your application is with Encirco'}</h1>
     <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually approved in 24–48 hours</p>
-    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${s === 'now' ? spin(18) : di(ic_[s], 18)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${f.status === 'query' ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'CAC asked for a change')}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer or the corrected wording"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Resubmit to CAC</button></div></form>` : ''}
     <div class="dk-co green">${di('message', 16)}<span class="t"><b>We’ll update this page the moment CAC approves</b><p>${phone ? esc(phone) + ' · ' : ''}You can close this page.</p></span></div></div>`;
 }
@@ -1005,7 +1013,7 @@ function bind() {
     if (!st) return;
     if (w === 'save') { const form = $('[data-wform]'); try { collectLoose(st, form); await saveDraft(st); C.toast('Draft saved.'); } catch (err) { C.toast(friendly(err)); } return; }
     if (w === 'paynow') { if (st.step !== 'name' && st.step !== 'payment') return C.go(stepHref(st, 'payment')); $('[data-w-sub=pay]')?.focus(); $('[data-w-sub=pay]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
-    if (w === 'usename') { const i = $('[name=n1]'); if (i) { i.removeAttribute('readonly'); i.value = b.dataset.n; i.focus(); } st.d.precheck_err = null; return; }
+    if (w === 'usename') { const i = $('[name=n1]'); if (i) { i.removeAttribute('readonly'); i.value = b.dataset.n; i.focus(); } st.d.precheck_err = null; const c = $('[data-w-sub=check]'); if (c) c.disabled = false; return; }
     if (w === 'addrmode') { st.d.address = { ...(st.d.address || {}), mode: b.dataset.m }; return paint('address'); }
     if (w === 'adddir') { W.dirTab = 'self'; return openSheet(dirSheet(st)); }
     if (w === 'editdir') { W.dirTab = 'self'; return openSheet(dirSheet(st, st.d.directors.find((x) => x.id === b.dataset.id))); }
@@ -1088,7 +1096,7 @@ function bind() {
       $('[data-split]').innerHTML = splitBar(st.d, tot);
       const a = $('[data-alloc]'); a.textContent = `${al.toLocaleString('en-NG')} of ${tot.toLocaleString('en-NG')}`; a.style.color = al === tot ? 'var(--gr)' : 'var(--am)';
     }
-    if (t.closest('[data-wform=name]') && st0()?.d.precheck_err) { /* editing after an error: let them re-check */ }
+    if (t.matches('[data-wform=name] [name=n1]')) { const c = $('[data-w-sub=check]', t.form); if (c) c.disabled = !t.value.trim(); }
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 }
@@ -1197,7 +1205,7 @@ export function deskHome() {
 export const deskModes = (ai) => `<div class="dk-modes-wrap"><div class="dk-modes" role="tablist" aria-label="View"><a role="tab" href="${C.BASE}" data-link aria-selected="${!ai}">${di('home', 15)}Dashboard</a><a role="tab" href="${C.BASE}ask/" data-link aria-selected="${ai}">${di('spark', 15)}AI mode</a></div></div>`;
 
 // ---------- Kit for the other flow modules (Flow 03–06 register themselves here) ----------
-export const kit = { di, spin, money, clock, dmy, dlong, uid, title, top, ph, field, inp, sel, foot, stepHref, prevStep, nextStep, msg, num, fmtNum, priceOf, saveDraft, loadFiling, paint, openSheet, closeSheet, ensureDirectors, x1, DOCS, docState, personCard, dirSheet, payMethods, ring, timerBox, suggestionsCard, checksCard, payFirst, precheck, suggest, ACTIVITIES, STATES, LAGOS_LGAS, BANKS, VIEWS, COLLECT, W, ensureDraft, poll, tick, upload, summary, after, shortName, pct, get C() { return C; }, esc, sb, friendly };
+export const kit = { di, spin, tlIcon, money, clock, dmy, dlong, uid, title, top, ph, field, inp, sel, foot, stepHref, prevStep, nextStep, msg, num, fmtNum, priceOf, saveDraft, loadFiling, paint, openSheet, closeSheet, ensureDirectors, x1, DOCS, docState, personCard, dirSheet, payMethods, ring, timerBox, suggestionsCard, checksCard, payFirst, precheck, suggest, ACTIVITIES, STATES, LAGOS_LGAS, BANKS, VIEWS, COLLECT, W, ensureDraft, poll, tick, upload, summary, after, shortName, pct, get C() { return C; }, esc, sb, friendly };
 export function registerFlow(def) { FLOWS[def.slug] = def; }
 
 // ---------- Mount ----------

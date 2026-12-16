@@ -133,10 +133,9 @@ export function tracker(st, { name, crumb, what, agency = 'CAC' }) {
     [filed ? 'done' : paid ? 'now' : 'todo', `Filed with ${agency}`, filed ? `${f.registry_ref ? `Ref ${f.registry_ref} · ` : ''}${dmy(filed.created_at)}` : 'Within 1 working day of payment'],
     [q ? 'bad' : filed ? 'now' : 'todo', q ? `${agency} asked a question` : `${agency} updates the register`, q ? 'Needs your answer below' : 'Usually 1–5 working days'],
   ];
-  const ic = { done: 'checkc', now: 'spinner', todo: 'checkc', bad: 'alert' };
   return `${kit.top([['Filings', C().BASE + 'filings/'], [crumb]], `<a class="dk-ask" href="${C().BASE}ask/" data-link>${di('spark', 15)}Ask Encirco</a>`)}${kit.ph(name, C().BASE + 'filings/')}<div class="trk">${q ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : `<span class="pl b">${di('clock', 14)}${filed ? `With ${agency}` : 'With Encirco'}</span>`}<h1>${esc(what)}</h1>
     <p>${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : `Ref ENC-${f.id.slice(0, 8).toUpperCase()}`}</p>
-    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${s === 'now' ? spin(18) : di(ic[s], 18)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+    <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${kit.tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${q ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || `${agency} asked for more information`)}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Send to Encirco</button></div></form>` : ''}</div>`;
 }
 export function donePage(st, { name, crumb, head, text, rows }) {

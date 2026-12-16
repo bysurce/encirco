@@ -244,14 +244,13 @@ function after(st) {
     [s.pub ? (left > 0 ? 'now' : 'done') : 'todo', 'Opposition period', s.pub ? (left > 0 ? `Anyone can object until ${short(s.oppEnd)} — ${left} day${left === 1 ? '' : 's'} left` : `Ended ${short(s.oppEnd)}`) : '2 months after publication'],
     ['todo', 'Registration certificate', 'Issued after the opposition period'],
   ];
-  const ic = { done: 'checkc', now: 'spinner', todo: 'checkc', bad: 'alert' };
   const pill = q ? `<span class="pl a">${di('alert', 14)}Examiner objection</span>` : s.pub ? `<span class="pl p">${di('file', 14)}Published in journal</span>` : s.filed ? `<span class="pl b">${di('clock', 14)}With the Registry</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const journals = st.ev.filter((e) => e.kind === 'journal' || e.kind === 'conflict').slice(-4).reverse();
   const letters = st.docs.filter((x) => !['logo', 'poa', 'evidence'].includes(x.kind));
   return `${crumbs}${ph('Trademark', C().BASE + 'filings/')}<div class="cert-wrap" style="width:932px">
   <div style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;flex:1 1 520px;min-width:0">${pill}
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${markTile(st, 24)}<span style="display:flex;flex-direction:column;gap:4px;min-width:0"><h1 style="margin:0;font-size:28px;line-height:36px;font-weight:500">${esc(markOf(st))}</h1><span style="font-size:15px;line-height:22px;color:var(--m)">${f.registry_ref ? `Application ${esc(f.registry_ref)}` : `Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · Class${classesOf(st).length === 1 ? '' : 'es'} ${classesOf(st).join(', ')}</span></span></div>
-    <div class="dk-card" style="gap:0;padding:8px 20px;align-self:stretch">${rows.map(([k, t, sub]) => `<div class="tl-r ${k}">${k === 'now' ? spin(18) : di(ic[k], 18)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+    <div class="dk-card" style="gap:0;padding:8px 20px;align-self:stretch">${rows.map(([k, t, sub]) => `<div class="tl-r ${k}">${kit.tlIcon(k)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${q ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px;align-self:stretch"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'The examiner raised an objection')}</b><p class="dk-hint" style="margin:0">Tell us how you’ve used the mark (since when, where) — Encirco’s agent drafts the reply to the Registry.</p><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Send to Encirco</button></div></form>` : ''}
   </div>
   <div style="display:flex;flex-direction:column;gap:14px;flex:0 1 340px;min-width:0;width:100%">
