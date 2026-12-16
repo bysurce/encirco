@@ -371,6 +371,7 @@ body.app{
 .tl-dot{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-top:2px;border:1px solid var(--ln);border-radius:50%;background:var(--mu);color:#fff}
 .tl-dot.done{border-color:var(--bl);background:var(--bl)}
 .tl-dot .dk-i{margin:0;color:#fff!important}
+.sig-row .tl-dot{margin:0}
 .tl-r.done .dk-i{color:var(--gr)}.tl-r.now .dk-i{color:var(--bl)}.tl-r.todo .dk-i{color:var(--ln3)}.tl-r.todo b{color:var(--f)}.tl-r.bad .dk-i{color:var(--am)}
 .cert-wrap{display:flex;gap:32px;align-items:flex-start;width:892px;max-width:100%;margin:0 auto;padding:40px 0 64px}
 .cert-l{display:flex;flex-direction:column;align-items:flex-start;gap:14px;width:420px;flex:none}

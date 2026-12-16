@@ -361,11 +361,14 @@ function summary(st) {
       : st.step === 'review' ? `<button class="b b-blue b-full" type="button" data-w="paynow">Continue to payment</button>`
         : st.step === 'payment' ? `<button class="b b-blue b-full" type="button" data-w="paynow"${st.d.signed ? '' : ' disabled'}>Pay ${money(total)}</button>`
           : `<button class="b ${st.step === 'name' && st.d.prechecked ? 'b-blue' : 'b-soft b-quiet'} b-full" type="button" data-w="paynow"${st.isNew ? ' disabled' : ''}>Pay ${money(total)}</button>`));
+  // BK1–BK3: the bank steps show the totals only, with the bank-fees note in place of "Need a hand?"
+  const bank = st.step === 'bank';
   return `<div class="wz-order"><h2 class="dk-h2">Order summary</h2>
     ${lines.map(([t, v]) => `<div class="dk-kv"><span>${esc(t)}</span><span>${esc(v)}</span></div>`).join('')}
     <div class="dk-div"></div><div class="dk-kv tot"><span>Total</span><span>${money(total)}</span></div>
-    ${btn}<p class="wal">${di('wallet', 14)}${ps === 'awaiting' ? 'Encirco confirms payment, then we start' : 'Wallet balance ₦0'}</p></div>
-  <a class="dk-co grey" href="/contact/">${di('message', 16)}<span class="t"><b>Need a hand?</b><p>${esc(fl.help || 'A company secretary replies in ~5 min')}</p></span></a>`;
+    ${bank ? '' : `${btn}<p class="wal">${di('wallet', 14)}${ps === 'awaiting' ? 'Encirco confirms payment, then we start' : 'Wallet balance ₦0'}</p>`}</div>
+  ${bank ? `<p class="wz-note">${di('shield', 16)}<span>Opening the account through Encirco is free. The bank sets its own charges, minimum balance and card fees.</span></p>`
+    : `<a class="dk-co grey" href="/contact/">${di('message', 16)}<span class="t"><b>Need a hand?</b><p>${esc(fl.help || 'A company secretary replies in ~5 min')}</p></span></a>`}`;
 }
 const extras = (d) => (d.secretary?.mode === 'encirco' ? 60000 : 0);
 const shares = (d) => Number(String(d.shares || '').replace(/\D/g, '')) || 0;
@@ -644,7 +647,7 @@ VIEWS.bank = (st) => {
     return { g16: true, html: `<div class="wz-head w s14"><h1>Set up your ${esc(bk[1])} account</h1><p>We’ve filled this in from your incorporation. The bank uses it to open the account.</p></div>
     <div class="sig-row" style="background:var(--mu2);border:0"><img src="/assets/img/bank-${bk[0]}.png" alt="" width="28" height="28" style="border-radius:7px"><span class="t"><b>${esc(bk[1])} · ${esc(bk[2].split(' · ')[0])}</b></span><button class="b b-ghost b-sm" type="button" data-w="banksub" data-s="pick">Change bank</button></div>
     ${field('Account name', `<div class="dk-in lock"><input value="${esc(title(coName(st)))}" readonly aria-readonly="true">${di('lock', 16)}</div>`, '<p class="dk-hint">Must match your CAC registered name exactly</p>')}
-    <div class="dk-field"><span class="lb">Signatories</span>${ds.map((x) => `<div class="sig-row">${di('checkc', 18)}<span class="t"><b>${esc(x1(x))}</b><small>${esc(x.role || 'Director')}${shareOf(st, x) ? ` · ${shareOf(st, x)}` : ''}</small></span><small class="dk-muted">Debit card</small><input class="dk-toggle" type="checkbox" name="card_${x.id}" aria-label="Debit card for ${esc(x1(x))}"${b.cards?.[x.id] ?? x.me ? ' checked' : ''}></div>`).join('')}</div>
+    <div class="dk-field"><span class="lb">Signatories</span>${ds.map((x) => `<div class="sig-row"><span class="tl-dot done">${di('check', 11)}</span><span class="t"><b>${esc(x1(x))}</b><small>${esc(x.role || 'Director')}${shareOf(st, x) ? ` · ${shareOf(st, x)}` : ''}</small></span><small class="dk-muted">Debit card</small><input class="dk-toggle" type="checkbox" name="card_${x.id}" aria-label="Debit card for ${esc(x1(x))}"${b.cards?.[x.id] ?? x.me ? ' checked' : ''}></div>`).join('')}</div>
     ${field('Who must sign to move money?', sel('mandate', b.mandate || (ds.length > 1 ? 'any_both' : 'one'), [['one', 'Any one signatory'], ['any_both', 'Any one up to ₦1,000,000; both above'], ['all', 'All signatories together']]), '<p class="dk-hint">This becomes your account mandate</p>')}
     <div class="dk-row2">${field('Expected monthly turnover', sel('turnover', b.turnover || '1-5', [['0-1', 'Under ₦1M'], ['1-5', '₦1M – ₦5M'], ['5-20', '₦5M – ₦20M'], ['20+', 'Above ₦20M']]))}${field('Main use', sel('use', b.use || 'sales', [['sales', 'Sales and suppliers'], ['payroll', 'Payroll'], ['savings', 'Savings'], ['import', 'Imports and FX']]))}</div>
     <div class="wz-foot"><button class="b b-ghost" type="button" data-w="banksub" data-s="pick">Back</button><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-blue" type="submit">Continue</button></div>` };
