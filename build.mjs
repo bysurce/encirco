@@ -56,7 +56,7 @@ for (const d of ['css', 'fonts', 'assets', 'js']) cpSync(join(SRC, d), join(OUT,
 if (existsSync(join(SRC, 'root'))) cpSync(join(SRC, 'root'), OUT, { recursive: true });
 writeFileSync(join(OUT, 'site.webmanifest'), JSON.stringify({
   name: 'Encirco', short_name: 'Encirco', description: 'Start, run and grow a compliant business in Nigeria.',
-  start_url: '/', display: 'standalone', background_color: '#fcfcfc', theme_color: '#0061fe',
+  start_url: '/', display: 'standalone', background_color: '#fcfcfc', theme_color: '#111111',
   icons: [
     { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
     { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
@@ -136,9 +136,9 @@ ${article ? `<meta property="article:published_time" content="${article.publishe
 <meta name="twitter:description" content="${attr(desc)}">
 <meta name="twitter:image" content="${abs(image || OG_DEFAULT)}">
 <meta name="theme-color" content="#fcfcfc">
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/assets/icons/favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/Calamantus-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Calamantus-Medium.woff2" as="font" type="font/woff2" crossorigin>
