@@ -1,82 +1,413 @@
-<!--@head title="Create an invoice, Encirco API reference" desc="POST /v1/invoices creates a CAMA-compliant draft invoice with VAT, WHT and an optional NRS e-invoice IRN." body="w"-->
+<!--@head title="API reference, Encirco Docs" desc="The Encirco API lets you register Nigerian companies and business names from your own product: incorporations, people, documents, queries, webhooks and test mode." body="w"-->
 <!--@nav-->
 <div class="w-c">
 <!--@docsnav-->
 <div class="w-docs" data-docpage="api">
 <!--@docsside-->
-<main class="w-dmain" id="main">
-  <p class="crumb">API reference · Invoices</p>
-  <h1>Create an invoice</h1>
-  <p><span class="w-ep"><b>POST</b>/v1/invoices</span></p>
-  <p>Creates a draft invoice for one of your businesses. Encirco adds the registered name, RC number, registered office and directors from CAC, calculates VAT and WHT, and (if enabled) requests an NRS e-invoice IRN when the invoice is sent.</p>
+<main class="w-dmain w-api" id="main">
+  <p class="crumb">API reference</p>
+  <h1 id="overview">Encirco API</h1>
+  <p class="w-lead">Register Nigerian limited companies and business names from inside your own product. You collect the details in your own screens; Encirco reserves the name, files with the Corporate Affairs Commission, handles queries and sends back the certificate.</p>
 
-  <h2 id="params">Body parameters</h2>
-  <div class="w-params">
-    <div class="w-param"><p class="h"><code>business_id</code><span>string · required</span></p><p>The business issuing the invoice, e.g. bus_7741029</p></div>
-    <div class="w-param"><p class="h"><code>customer</code><span>object · required</span></p><p>name, email, and for companies rc_number and tin</p></div>
-    <div class="w-param"><p class="h"><code>line_items</code><span>array · required</span></p><p>description, quantity, unit_amount (kobo), vat_rate</p></div>
-    <div class="w-param"><p class="h"><code>due_date</code><span>date</span></p><p>Defaults to the business’s payment terms</p></div>
-    <div class="w-param"><p class="h"><code>withholding_tax</code><span>object</span></p><p>{ rate: 0.05 } to show WHT and the net balance due</p></div>
-    <div class="w-param"><p class="h"><code>send</code><span>boolean</span></p><p>true sends by email straight away</p></div>
-    <div class="w-param"><p class="h"><code>e_invoice</code><span>boolean</span></p><p>Request an IRN and QR from NRS MBS. Default: workspace setting</p></div>
-  </div>
+  <div class="w-url"><span class="lab">Base URL</span><code id="api-base">https://encir.co/api/v1</code><button class="copy" type="button" data-copy="#api-base">Copy</button></div>
+
+  <h2 id="how">How it works</h2>
+  <ol class="w-steps">
+    <li><b>Create an incorporation</b> with the proposed names, business details and people. It starts as a <code>draft</code>.</li>
+    <li><b>Add each person’s details</b> yourself, or <b>invite them</b> by email to add their own (and their NIN slip and signature).</li>
+    <li><b>Upload documents</b>: NIN slip, signature and passport photo for each person.</li>
+    <li><b>Check readiness</b>, then <b>submit</b>. Live registrations are billed to your partner account.</li>
+    <li><b>Listen to webhooks</b> as it moves through <code>submitted</code> → <code>filed</code> → <code>registered</code>. If the registry needs something, you get <code>incorporation.action_required</code> and a <b>query</b> to answer.</li>
+  </ol>
+
+  <h2 id="auth">Authentication</h2>
+  <p>Create API keys in the Partner portal under <b>API keys</b>. Send the key as a Bearer token on every request. Keys are secret: use them from your server, never from a browser or app.</p>
+  <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-auth">[[i:copy:13]]Copy</button></div>
+<pre id="ex-auth"><span class="p">$ curl https://encir.co/api/v1 \</span>
+  -H "Authorization: Bearer $ENCIRCO_KEY"</pre></div>
+<pre class="w-res">{
+  "object": "account",
+  "partner": { "id": "791e080a-…", "name": "Bolu &amp; Co", "type": "developer" },
+  "livemode": false,
+  "api_version": "2026-12-20",
+  "key": { "id": "…", "access": "full" }
+}</pre>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <thead><tr><th style="width:200px">Key</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>enc_test_…</code></td><td>Test mode. Nothing is filed and nobody is emailed. Move registrations through every status with <a href="#test">the advance endpoint</a>.</td></tr>
+      <tr><td><code>enc_live_…</code></td><td>Live mode. Registrations are filed with the Corporate Affairs Commission and billed to your partner account.</td></tr>
+      <tr><td>Read-only key</td><td>Can use <code>GET</code> endpoints only. Any change returns <code>403 read_only_key</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Test and live data are completely separate: a test key can’t see live registrations and the other way round.</p>
+
+  <h2 id="conventions">Requests and responses</h2>
+  <ul class="w-checks">
+    <li>[[i:check]]<span>Send JSON with <code>Content-Type: application/json</code>. Every response is JSON.</span></li>
+    <li>[[i:check]]<span>Amounts are whole naira in <code>NGN</code>, all in (government fees, Encirco fee and VAT).</span></li>
+    <li>[[i:check]]<span>Dates are ISO 8601 (<code>2026-12-20T10:15:00Z</code>); dates of birth are <code>YYYY-MM-DD</code>.</span></li>
+    <li>[[i:check]]<span>Every response has a <code>request-id</code> header. Include it when you contact us.</span></li>
+    <li>[[i:check]]<span>Lists return <code>{ "object": "list", "data": [...], "has_more", "next_cursor" }</code>. Pass <code>?cursor=</code> for the next page and <code>?limit=</code> (1–100, default 20).</span></li>
+    <li>[[i:check]]<span><b>Idempotency:</b> send an <code>Idempotency-Key</code> header on any <code>POST</code>. Retrying with the same key within 24 hours returns the first response (with <code>idempotent-replayed: true</code>) instead of doing it twice.</span></li>
+    <li>[[i:check]]<span><b>Rate limit:</b> 120 requests a minute per key. Over that you get <code>429 rate_limited</code>; the <code>ratelimit-remaining</code> header shows what’s left.</span></li>
+    <li>[[i:check]]<span><b>metadata</b>: up to 4 KB of your own key–value data on an incorporation. Set a key to <code>null</code> to remove it. <b>external_ref</b>: your own ID, unique per mode; filter lists with <code>?external_ref=</code>.</span></li>
+  </ul>
 
   <h2 id="errors">Errors</h2>
-  <div class="w-dtable-wrap">
-    <table class="w-dtable">
-      <thead><tr><th style="width:240px">Code</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td><code>business_not_verified</code></td><td>The business hasn’t finished KYC</td></tr>
-        <tr><td><code>missing_customer_tin</code></td><td>Company customers need a TIN for WHT</td></tr>
-        <tr><td><code>invoice_number_taken</code></td><td>Numbers are sequential and can’t be reused</td></tr>
-      </tbody>
-    </table>
-  </div>
-</main>
-<aside class="w-dcode" aria-label="Example request and response">
-  <div class="w-code">
-    <div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#req">[[i:copy:13]]Copy</button></div>
-<pre id="req"><span class="p">$ curl https://api.encir.co/v1/invoices \</span>
-  -H "Authorization: Bearer enc_live_…" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "business_id": "bus_7741029",
-    "customer": {
-      "name": "Kola Logistics Ltd",
-      "rc_number": "RC 1450021",
-      "tin": "19922804-0001"
-    },
-    "line_items": [{
-      "description": "Celebration cake, 8\"",
-      "quantity": 40,
-      "unit_amount": 850000,
-      "vat_rate": 0.075
-    }],
-    "withholding_tax": { "rate": 0.05 },
-    "send": true
-  }'</pre>
-  </div>
-  <div class="w-code">
-    <div class="w-code-h"><span>Response · 200</span><button class="copy" type="button" data-copy="#res">[[i:copy:13]]Copy</button></div>
-<pre id="res">{
-  "id": "inv_0042",
-  "number": "INV-0042",
-  "status": "sent",
-  "seller": {
-    "name": "Lagos Bakehouse Ltd",
-    "rc_number": "RC 7741029",
-    "directors": ["Chidera Okafor", "Amaka Eze"]
-  },
-  "subtotal": 34000000,
-  "vat": 2550000,
-  "total": 36550000,
-  "wht": 1700000,
-  "balance_due": 34850000,
-  "irn": "INV0042-7741029-20261213",
-  "pay_url": "https://pay.encir.co/inv-0042"
+  <p>Errors use standard HTTP status codes and a consistent body. <code>param</code> points at the field that needs fixing.</p>
+<pre class="w-res">{
+  "error": {
+    "type": "invalid_request_error",
+    "code": "name_missing_limited",
+    "message": "A limited company’s name must end with “Limited”, e.g. “Kpango Foods Limited”.",
+    "param": "names",
+    "request_id": "req_4c1f…"
+  }
 }</pre>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <thead><tr><th style="width:90px">Status</th><th style="width:220px">type</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>400</td><td><code>invalid_request_error</code></td><td>A field is missing or not allowed. See <code>code</code> and <code>param</code>.</td></tr>
+      <tr><td>401</td><td><code>authentication_error</code></td><td>Missing, invalid or revoked key.</td></tr>
+      <tr><td>403</td><td><code>permission_error</code></td><td>Read-only key, partner paused or not yet active for live, or a test-only endpoint called with a live key.</td></tr>
+      <tr><td>404</td><td><code>invalid_request_error</code></td><td><code>resource_missing</code>: no such incorporation, person, document or query in this mode.</td></tr>
+      <tr><td>409</td><td><code>invalid_request_error</code></td><td>The change conflicts with the current state, e.g. editing after submitting (<code>incorporation_not_editable</code>).</td></tr>
+      <tr><td>422</td><td><code>invalid_request_error</code></td><td><code>incorporation_incomplete</code> on submit, with a <code>problems</code> list.</td></tr>
+      <tr><td>429</td><td><code>rate_limit_error</code></td><td>Too many requests. Wait a few seconds and retry.</td></tr>
+      <tr><td>500</td><td><code>api_error</code></td><td>Something went wrong on our side. Safe to retry with the same <code>Idempotency-Key</code>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="incorporation-object">The incorporation object</h2>
+<pre class="w-res">{
+  "id": "6f1c2a4e-8b0d-4c55-9a3e-2b7f01d6c9a1",
+  "object": "incorporation",
+  "livemode": false,
+  "type": "company",                       // company | business_name
+  "status": "draft",                       // draft | submitted | filed | action_required | registered | rejected
+  "names": ["Kpango Foods Limited", "Kpango Kitchens Limited"],
+  "reserved_name": null,
+  "name_check": null,
+  "business": {
+    "nature_of_business": "Food processing",
+    "description": "We process and package cassava flour for retailers in Lagos.",
+    "registered_address": { "street": "12 Allen Avenue, Ikeja", "city": "Ikeja", "state": "Lagos" },
+    "email": "hello@kpango.ng",
+    "phone": "+2348035550100"
+  },
+  "share_capital": 1000000,
+  "people": [ /* person objects */ ],
+  "witness": { "provided_by": "encirco" },
+  "secretary": null,
+  "payment": { "amount": 50000, "currency": "NGN", "status": "unpaid", "method": null, "paid_at": null },
+  "registration": { "rc_number": null, "registry_reference": null },
+  "open_queries": 0,
+  "external_ref": "cust_8812",
+  "metadata": { "plan": "starter" },
+  "created_at": "2026-12-20T09:12:03Z",
+  "updated_at": "2026-12-20T09:12:03Z",
+  "submitted_at": null
+}</pre>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <thead><tr><th style="width:170px">status</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>draft</code></td><td>Being prepared. You can change everything.</td></tr>
+      <tr><td><code>submitted</code></td><td>With Encirco. We reserve the name and prepare the forms. People who were invited can still add their details.</td></tr>
+      <tr><td><code>filed</code></td><td>Filed with the Corporate Affairs Commission. <code>registration.registry_reference</code> is set.</td></tr>
+      <tr><td><code>action_required</code></td><td>The registry or our team needs something. Answer the open <a href="#queries">queries</a>.</td></tr>
+      <tr><td><code>registered</code></td><td>Done. <code>registration.rc_number</code> (RC or BN number) is set and the certificate is in <a href="#documents">documents</a>.</td></tr>
+      <tr><td><code>rejected</code></td><td>The registry didn’t accept it. We contact you about next steps.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="create">Create an incorporation</h2>
+  <p><span class="w-ep"><b>POST</b>/v1/incorporations</span></p>
+  <p>Everything except <code>type</code> and <code>names</code> can be added later with <a href="#update">PATCH</a> and the <a href="#people">people</a> endpoints.</p>
+  <div class="w-params">
+    <div class="w-param"><p class="h"><code>type</code><span>string · required</span></p><p><code>company</code> (private company limited by shares) or <code>business_name</code>.</p></div>
+    <div class="w-param"><p class="h"><code>names</code><span>array · required</span></p><p>One or two proposed names, first choice first. Company names must end with “Limited” (or “Ltd”).</p></div>
+    <div class="w-param"><p class="h"><code>business.nature_of_business</code><span>string</span></p><p>What the business does, e.g. “Food processing”.</p></div>
+    <div class="w-param"><p class="h"><code>business.description</code><span>string</span></p><p>A sentence or two about the business. At least 20 characters to submit.</p></div>
+    <div class="w-param"><p class="h"><code>business.registered_address</code><span>object</span></p><p><code>street</code>, <code>city</code> and <code>state</code>. State must be one of the 36 states or Abuja (FCT); we accept “Lagos”, “lagos state” or “FCT”.</p></div>
+    <div class="w-param"><p class="h"><code>business.email</code>, <code>business.phone</code><span>string</span></p><p>The business’s contact details.</p></div>
+    <div class="w-param"><p class="h"><code>share_capital</code><span>integer · companies</span></p><p>In naira. Default 1000000. Minimum 100000. Each extra ₦1,000,000 above ₦1,000,000 adds ₦20,000 to the price.</p></div>
+    <div class="w-param"><p class="h"><code>people</code><span>array</span></p><p>Directors, shareholders or proprietors. See <a href="#person-object">the person object</a>. Add <code>"invite": true</code> with an <code>email</code> to email them a link to add their own details.</p></div>
+    <div class="w-param"><p class="h"><code>witness</code><span>object</span></p><p><code>{ "provided_by": "encirco" }</code> (default, an Encirco agent witnesses the signatures, included in the price) or <code>{ "provided_by": "you", "name", "phone", "address", "occupation", "email" }</code>. A witness can’t be a director or shareholder.</p></div>
+    <div class="w-param"><p class="h"><code>secretary</code><span>object · optional</span></p><p><code>{ "type": "director", "person_id" }</code> or <code>{ "type": "individual", "name", "phone", "address", "email" }</code>. Leave out or <code>null</code> for none.</p></div>
+    <div class="w-param"><p class="h"><code>external_ref</code><span>string</span></p><p>Your own ID for this registration. Unique per mode.</p></div>
+    <div class="w-param"><p class="h"><code>metadata</code><span>object</span></p><p>Your own data, up to 4 KB.</p></div>
   </div>
-</aside>
+  <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-create">[[i:copy:13]]Copy</button></div>
+<pre id="ex-create"><span class="p">$ curl https://encir.co/api/v1/incorporations \</span>
+  -H "Authorization: Bearer $ENCIRCO_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: cust_8812-incorporate" \
+  -d '{
+    "type": "company",
+    "names": ["Kpango Foods Limited", "Kpango Kitchens Limited"],
+    "business": {
+      "nature_of_business": "Food processing",
+      "description": "We process and package cassava flour for retailers in Lagos.",
+      "registered_address": { "street": "12 Allen Avenue", "city": "Ikeja", "state": "Lagos" },
+      "email": "hello@kpango.ng",
+      "phone": "+2348035550100"
+    },
+    "share_capital": 1000000,
+    "people": [
+      {
+        "roles": ["director", "shareholder"],
+        "ownership_percent": 60,
+        "first_name": "Okiemute", "last_name": "Egokiphovwen",
+        "date_of_birth": "1992-04-18", "gender": "female",
+        "nationality": "Nigerian", "state_of_origin": "Delta",
+        "occupation": "Food technologist",
+        "email": "okiemute@kpango.ng", "phone": "+2348035550100",
+        "nin": "12345678901",
+        "address": { "house_number": "4", "street": "Bode Thomas Street", "city": "Surulere", "state": "Lagos", "country": "Nigeria" }
+      },
+      {
+        "roles": ["director", "shareholder"],
+        "ownership_percent": 40,
+        "first_name": "Ada", "last_name": "Obi",
+        "email": "ada@example.com",
+        "invite": true
+      }
+    ],
+    "witness": { "provided_by": "encirco" },
+    "external_ref": "cust_8812"
+  }'</pre></div>
+  <p>Returns <code>201</code> with the <a href="#incorporation-object">incorporation</a>.</p>
+
+  <h3 id="retrieve">Retrieve, list, update and delete</h3>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:340px"><span class="w-ep"><b>GET</b>/v1/incorporations/:id</span></td><td>One incorporation, with people, open query count and name-check result.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/incorporations</span></td><td>Newest first. Filter with <code>?status=</code> and <code>?external_ref=</code>; page with <code>?cursor=</code> and <code>?limit=</code>.</td></tr>
+      <tr id="update"><td><span class="w-ep"><b>PATCH</b>/v1/incorporations/:id</span></td><td>Change any field from <a href="#create">create</a> except <code>type</code> and <code>people</code> (use the people endpoints). Drafts only; after submitting it returns <code>409 incorporation_not_editable</code>.</td></tr>
+      <tr><td><span class="w-ep"><b>DELETE</b>/v1/incorporations/:id</span></td><td>Deletes a draft. Submitted registrations can’t be deleted.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="person-object">The person object</h2>
+  <p>Everyone on the registration: directors and shareholders for a company, proprietors for a business name. One person can be both director and shareholder. The Corporate Affairs Commission needs every field below except <code>other_names</code>.</p>
+<pre class="w-res">{
+  "id": "per_3f9a12c0b8d74e2a91c4",
+  "object": "person",
+  "roles": ["director", "shareholder"],      // director | shareholder | proprietor
+  "ownership_percent": 60,                    // shareholders only; all shareholders must add up to 100
+  "first_name": "Okiemute", "last_name": "Egokiphovwen", "other_names": null,
+  "full_name": "Okiemute Egokiphovwen",
+  "date_of_birth": "1992-04-18", "gender": "female",
+  "nationality": "Nigerian", "state_of_origin": "Delta", "occupation": "Food technologist",
+  "email": "okiemute@kpango.ng", "phone": "+2348035550100",
+  "nin_last4": "8901",                       // the full NIN is never returned
+  "address": { "house_number": "4", "street": "Bode Thomas Street", "city": "Surulere", "state": "Lagos", "country": "Nigeria" },
+  "details_status": "complete",               // complete | incomplete | invited
+  "invite": null,                             // or { "id", "status": "invited" | "completed", "sent_at" }
+  "documents": { "nin_slip": true, "signature": true, "passport_photo": false }
+}</pre>
+
+  <h2 id="people">People</h2>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:380px"><span class="w-ep"><b>GET</b>/v1/incorporations/:id/people</span></td><td>Everyone on the registration.</td></tr>
+      <tr><td><span class="w-ep"><b>POST</b>/v1/incorporations/:id/people</span></td><td>Add a person. Same fields as the person object, plus <code>invite: true</code> to email them. Drafts only.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/incorporations/:id/people/:person_id</span></td><td>One person.</td></tr>
+      <tr><td><span class="w-ep"><b>PATCH</b>/v1/incorporations/:id/people/:person_id</span></td><td>Change their details. For someone invited, you can only change <code>roles</code> and <code>ownership_percent</code>; they fill in the rest.</td></tr>
+      <tr><td><span class="w-ep"><b>DELETE</b>/v1/incorporations/:id/people/:person_id</span></td><td>Remove them (and cancel any open invite). Drafts only.</td></tr>
+      <tr id="invite"><td><span class="w-ep"><b>POST</b>/v1/incorporations/:id/people/:person_id/invite</span></td><td>Email them a link to add their own details, NIN slip and signature. Body: <code>{ "email" }</code> (optional if the person already has one). Sending again cancels the previous link. Returns the person plus <code>invite_url</code>; in test mode no email is sent, so open <code>invite_url</code> yourself.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="w-callout">An invited person signs in to Encirco with that email and sees only their own entry until they submit. After they submit, directors can see the company’s progress. You get a <code>person.submitted</code> webhook.</p>
+
+  <h2 id="documents">Documents</h2>
+  <p>Each person needs a NIN slip, a signature and a passport photo. Send files as base64 in JSON. PDF, PNG, JPEG or WebP, up to 10 MB.</p>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:380px"><span class="w-ep"><b>POST</b>/v1/incorporations/:id/documents</span></td><td>Upload. Body: <code>type</code> (<code>nin_slip</code>, <code>signature</code>, <code>passport_photo</code> or <code>other</code>), <code>person_id</code> (required except for <code>other</code>), <code>filename</code>, <code>content_type</code>, <code>data</code> (base64). Uploading the same type for the same person replaces it.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/incorporations/:id/documents</span></td><td>Everything on the registration, including the certificate once it’s registered.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/incorporations/:id/documents/:document_id</span></td><td>One document with a <code>download_url</code> that works for 5 minutes.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-doc">[[i:copy:13]]Copy</button></div>
+<pre id="ex-doc"><span class="p">$ curl https://encir.co/api/v1/incorporations/$ID/documents \</span>
+  -H "Authorization: Bearer $ENCIRCO_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{
+    \"type\": \"nin_slip\",
+    \"person_id\": \"per_3f9a12c0b8d74e2a91c4\",
+    \"filename\": \"nin.pdf\",
+    \"content_type\": \"application/pdf\",
+    \"data\": \"$(base64 -i nin.pdf)\"
+  }"</pre></div>
+
+  <h2 id="submit">Check readiness and submit</h2>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:380px"><span class="w-ep"><b>GET</b>/v1/incorporations/:id/readiness</span></td><td><code>{ "ready": bool, "problems": [{ "code", "message", "param" }] }</code>. Use it to show your users what’s missing.</td></tr>
+      <tr><td><span class="w-ep"><b>POST</b>/v1/incorporations/:id/submit</span></td><td>Sends it to Encirco. Calling it again on a submitted registration returns it unchanged.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Submitting checks the same rules as the Encirco app: names end with “Limited” for companies, a description, the registered address and state, at least one director and one shareholder, shares adding up to 100%, and every person either complete or invited. If anything’s missing you get <code>422 incorporation_incomplete</code> with the <code>problems</code> list. People who were invited can finish after you submit; we file once everyone is in.</p>
+  <p><b>Payment.</b> Live registrations are billed to your partner account at the price from <a href="#prices">prices</a> (<code>payment.method: "partner_account"</code>). In test mode they’re marked paid straight away.</p>
+
+  <h2 id="queries">Queries</h2>
+  <p>When the registry or our team needs something, we raise a query on the exact part that needs fixing: a field (like the description), a person’s detail (like a NIN), or a document. The registration moves to <code>action_required</code> and you get a <code>query.created</code> webhook. Answer with text, or by uploading a document and sending its id.</p>
+<pre class="w-res">{
+  "id": "0b8d7e5a-…",
+  "object": "query",
+  "status": "open",                           // open | answered | resolved
+  "about": { "section": "person", "field": "nin", "label": "Ada Obi: NIN", "person_id": "per_…" },
+  "message": "The NIN doesn’t match the name on the slip. Please check it.",
+  "answer_with": "text",                      // text | document
+  "answer": null,
+  "created_at": "2026-12-21T14:02:11Z"
+}</pre>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:420px"><span class="w-ep"><b>GET</b>/v1/incorporations/:id/queries</span></td><td>All queries. Filter with <code>?status=open</code>.</td></tr>
+      <tr><td><span class="w-ep"><b>POST</b>/v1/incorporations/:id/queries/:query_id/answer</span></td><td><code>{ "text": "12345678901" }</code> or <code>{ "document_id": "…" }</code>. A typed answer updates the registration straight away (for example, the person’s NIN).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="events-list">Timeline</h2>
+  <p><span class="w-ep"><b>GET</b>/v1/incorporations/:id/events</span> returns the registration’s history, newest first: created, invited, submitted, paid, filed, queries and answers.</p>
+
+  <h2 id="names">Name check</h2>
+  <p><span class="w-ep"><b>POST</b>/v1/names/check</span> Check up to 5 names before you create a registration. Body: <code>{ "type": "company", "names": ["Kpango Foods Limited"] }</code>.</p>
+<pre class="w-res">{
+  "object": "list",
+  "data": [{
+    "object": "name_check",
+    "name": "Kpango Foods Limited",
+    "result": "likely_available",             // likely_available | needs_consent | unlikely | unavailable
+    "reasons": [],
+    "consent_words": []
+  }],
+  "note": "Checked against Encirco records and CAC naming rules. The Corporate Affairs Commission makes the final decision when we reserve the name."
+}</pre>
+  <p><code>needs_consent</code> means the name has a word like “Bank”, “Insurance” or “Nigeria” that needs approval from a regulator. <code>unlikely</code> means it’s only generic words (“Global Ventures Limited”). The real reservation happens after you submit.</p>
+
+  <h2 id="prices">Prices</h2>
+  <p><span class="w-ep"><b>GET</b>/v1/prices</span> One all-in price per service in naira, with the typical time.</p>
+
+  <h2 id="webhooks">Webhooks</h2>
+  <p>We POST an event to your URL whenever something happens to a registration you created. Add endpoints in the Partner portal or with the API. Test-mode endpoints only get test events.</p>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <thead><tr><th style="width:280px">Event</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code>incorporation.submitted</code></td><td>You submitted it.</td></tr>
+      <tr><td><code>incorporation.paid</code></td><td>Payment confirmed.</td></tr>
+      <tr><td><code>incorporation.filed</code></td><td>Filed with the Corporate Affairs Commission.</td></tr>
+      <tr><td><code>incorporation.action_required</code></td><td>Something needs fixing. See its queries.</td></tr>
+      <tr><td><code>incorporation.registered</code></td><td>Registered. RC or BN number set; certificate in documents.</td></tr>
+      <tr><td><code>incorporation.rejected</code></td><td>Not accepted by the registry.</td></tr>
+      <tr><td><code>incorporation.updated</code></td><td>Registry reference added or changed.</td></tr>
+      <tr><td><code>query.created</code>, <code>query.answered</code>, <code>query.resolved</code></td><td>A query was raised, answered, or accepted.</td></tr>
+      <tr><td><code>person.submitted</code></td><td>An invited person added their details.</td></tr>
+    </tbody>
+  </table></div>
+<pre class="w-res">POST https://your-app.com/webhooks/encirco
+Encirco-Signature: t=1797716400,v1=5d2c…
+Encirco-Event: incorporation.registered
+
+{
+  "id": "evt_1a2b3c…",
+  "object": "event",
+  "api_version": "2026-12-20",
+  "type": "incorporation.registered",
+  "created": 1797716400,
+  "livemode": true,
+  "data": { "object": { /* the incorporation */ } }
+}</pre>
+  <h3 id="verify">Verify the signature</h3>
+  <p>Each endpoint has a signing secret (<code>whsec_…</code>), shown when you create it. Compute an HMAC-SHA256 of <code>t + "." + raw body</code> with the secret and compare it with <code>v1</code>. Reject events older than 5 minutes.</p>
+  <div class="w-code"><div class="w-code-h"><span>Node.js</span><button class="copy" type="button" data-copy="#ex-verify">[[i:copy:13]]Copy</button></div>
+<pre id="ex-verify">import crypto from "node:crypto";
+
+export function verify(rawBody, header, secret) {
+  const { t, v1 } = Object.fromEntries(header.split(",").map((p) => p.split("=")));
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+}</pre></div>
+  <p>Reply with any <code>2xx</code> within 10 seconds. If you don’t, we retry twice more. Events can arrive more than once or out of order: use <code>id</code> to skip duplicates and the incorporation’s <code>status</code> as the source of truth.</p>
+  <div class="w-dtable-wrap"><table class="w-dtable">
+    <tbody>
+      <tr><td style="width:420px"><span class="w-ep"><b>POST</b>/v1/webhook_endpoints</span></td><td><code>{ "url": "https://…", "events": ["incorporation.registered"] }</code>. Leave out <code>events</code> (or use <code>["*"]</code>) for all. Returns <code>signing_secret</code> once.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/webhook_endpoints</span></td><td>Your endpoints for this mode.</td></tr>
+      <tr><td><span class="w-ep"><b>PATCH</b>/v1/webhook_endpoints/:id</span></td><td>Change <code>url</code>, <code>events</code> or <code>enabled</code>.</td></tr>
+      <tr><td><span class="w-ep"><b>DELETE</b>/v1/webhook_endpoints/:id</span></td><td>Remove it.</td></tr>
+      <tr><td><span class="w-ep"><b>POST</b>/v1/webhook_endpoints/:id/test</span></td><td>Send a signed <code>ping</code> event now.</td></tr>
+      <tr><td><span class="w-ep"><b>GET</b>/v1/webhook_endpoints/:id/deliveries</span></td><td>Recent deliveries with status codes, for debugging.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="test">Test mode</h2>
+  <p>With a test key, move a registration through any status to try your screens and webhooks end to end. Nothing is filed.</p>
+  <p><span class="w-ep"><b>POST</b>/v1/test/incorporations/:id/advance</span> Body: <code>{ "status": "filed" }</code>. One of <code>submitted</code>, <code>paid</code>, <code>filed</code>, <code>action_required</code> (also raises a test query, optional <code>query_message</code>), <code>registered</code> (optional <code>rc_number</code>) or <code>rejected</code>.</p>
+
+  <h2 id="flow">A full flow</h2>
+  <div class="w-code"><div class="w-code-h"><span>Node.js</span><button class="copy" type="button" data-copy="#ex-flow">[[i:copy:13]]Copy</button></div>
+<pre id="ex-flow">const api = (path, method = "GET", body) =>
+  fetch(`https://encir.co/api/v1${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${process.env.ENCIRCO_KEY}`,
+      "Content-Type": "application/json",
+      ...(method === "POST" ? { "Idempotency-Key": crypto.randomUUID() } : {}),
+    },
+    body: body && JSON.stringify(body),
+  }).then(async (r) => {
+    const json = await r.json();
+    if (!r.ok) throw Object.assign(new Error(json.error.message), json.error);
+    return json;
+  });
+
+// 1. Check the name
+const [check] = (await api("/names/check", "POST", { type: "company", names: ["Kpango Foods Limited"] })).data;
+
+// 2. Create the registration
+const inc = await api("/incorporations", "POST", {
+  type: "company",
+  names: ["Kpango Foods Limited"],
+  business: { nature_of_business: "Food processing", description: "We process and package cassava flour for retailers.",
+              registered_address: { street: "12 Allen Avenue", city: "Ikeja", state: "Lagos" } },
+  people: [{ roles: ["director", "shareholder"], ownership_percent: 100, first_name: "Ada", last_name: "Obi",
+             email: "ada@example.com", invite: true }],
+  external_ref: "cust_8812",
+});
+
+// 3. See what's missing, then submit
+const { ready, problems } = await api(`/incorporations/${inc.id}/readiness`);
+if (ready) await api(`/incorporations/${inc.id}/submit`, "POST");
+
+// 4. Then react to webhooks: incorporation.filed, incorporation.action_required, incorporation.registered</pre></div>
+
+  <h2 id="mcp">AI agents</h2>
+  <p>Prefer to let an AI agent do this? The <a href="/docs/mcp/">Encirco MCP server</a> works with Claude, Cursor and any MCP client, with approval before anything is filed.</p>
+</main>
+<nav class="w-toc" aria-label="On this page"><div class="w-toc-in">
+  <p>On this page</p>
+  <a href="#overview">Overview</a>
+  <a href="#how">How it works</a>
+  <a href="#auth">Authentication</a>
+  <a href="#conventions">Requests</a>
+  <a href="#errors">Errors</a>
+  <a href="#incorporation-object">Incorporation</a>
+  <a href="#create">Create</a>
+  <a href="#person-object">Person</a>
+  <a href="#people">People</a>
+  <a href="#documents">Documents</a>
+  <a href="#submit">Submit</a>
+  <a href="#queries">Queries</a>
+  <a href="#names">Name check</a>
+  <a href="#prices">Prices</a>
+  <a href="#webhooks">Webhooks</a>
+  <a href="#test">Test mode</a>
+  <a href="#flow">Full flow</a>
+</div></nav>
 </div>
 </div>
 <!--@footer-->

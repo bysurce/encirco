@@ -18,28 +18,30 @@
 
   <h2 id="build">What you can build</h2>
   <ul class="w-checks">
-    <li>[[i:check]]Let customers register a company or business name inside your app, banks, accelerators, POS providers.</li>
+    <li>[[i:check]]Let customers register a company or business name inside your app: banks, accelerators, POS providers, accounting software.</li>
     <li>[[i:check]]Open a business bank account with Moniepoint, GTBank, Sterling, UBA or PremiumTrust as part of incorporation.</li>
     <li>[[i:check]]Keep client businesses compliant from your accounting software.</li>
     <li>[[i:check]]Give an AI agent approval-gated access to filings.</li>
   </ul>
 
   <h2 id="quickstart">Quickstart</h2>
-  <p id="auth">Create a test key in Settings → API keys. Test keys start with <code>enc_test_</code> and never reach CAC. Then check if a name is available:</p>
+  <p id="auth">Create a test key in the Partner portal under API keys. Test keys start with <code>enc_test_</code>: nothing is filed and nobody is emailed. Then check a name:</p>
   <div class="w-code">
     <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#qs-code">[[i:copy:13]]Copy</button></div>
-<pre id="qs-code"><span class="p">$ curl https://api.encir.co/v1/names/search \</span>
-    -H "Authorization: Bearer enc_test_7Qk…" \
-    -d name="Lagos Bakehouse Ltd" -d type=company
+<pre id="qs-code"><span class="p">$ curl https://encir.co/api/v1/names/check \</span>
+    -H "Authorization: Bearer $ENCIRCO_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{ "type": "company", "names": ["Lagos Bakehouse Limited"] }'
 
-{ "available": true, "likelihood": 0.94,
-  "similar": ["Lagos Bake House Ventures"] }</pre>
+{ "object": "list",
+  "data": [{ "name": "Lagos Bakehouse Limited", "result": "likely_available", "reasons": [] }] }</pre>
   </div>
-  <p class="w-callout" id="test-mode">In test mode every filing moves through its statuses automatically in about a minute, so you can try webhooks end to end.</p>
+  <p>Then <a href="/docs/api/#create">create an incorporation</a>, add people or invite them, upload their documents and submit.</p>
+  <p class="w-callout" id="test-mode">In test mode, move any registration to <code>filed</code>, <code>action_required</code> or <code>registered</code> with <a href="/docs/api/#test">the advance endpoint</a> to try your webhooks end to end.</p>
 
   <h2 id="next">Next steps</h2>
   <ul class="w-checks">
-    <li>[[i:arrow-right]]<span><a href="/docs/api/">Create an invoice</a>, the full request and response for <code>POST /v1/invoices</code>.</span></li>
+    <li>[[i:arrow-right]]<span><a href="/docs/api/">API reference</a>: incorporations, people, documents, queries and webhooks.</span></li>
     <li>[[i:arrow-right]]<span><a href="/docs/mcp/">Connect an AI agent</a>, let Claude, Claude Code or Cursor work with your filings.</span></li>
   </ul>
 </main>

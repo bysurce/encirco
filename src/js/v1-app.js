@@ -408,7 +408,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Boot ----------
 async function reload() {
-  const { data } = await sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false });
+  const { data } = await sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').is('partner_id', null).order('created_at', { ascending: false });
   D.filings = data || [];
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
@@ -454,8 +454,8 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   if (invM) return invitePage(CTX, invM[1]);
   const [pr, bz, fs, pc, inv, acc, pinv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
-    sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
-    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
+    sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').is('partner_id', null).order('created_at'),
+    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').is('partner_id', null).order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
     sb.rpc('enc_my_access'),

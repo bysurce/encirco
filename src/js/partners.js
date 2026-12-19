@@ -412,7 +412,7 @@ async function load(key, q) {
 const handoffs = () => load('handoffs', () => sb.from('enc_handoffs').select('id, ref, kind, status, summary, data, due_at, created_at, updated_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(500));
 const commissions = () => load('commissions', () => sb.from('enc_partner_commissions').select('id, description, amount_ngn, status, paid_at, created_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(1000));
 const apiKeys = () => load('keys', () => sb.from('enc_api_keys').select('id, name, prefix, env, scopes, last_used_at, created_at, revoked_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }));
-const hooks = () => load('hooks', () => sb.from('enc_webhooks').select('id, url, events, active, created_at').eq('partner_id', S.p.id).order('created_at'));
+const hooks = () => load('hooks', () => sb.from('enc_webhooks').select('id, url, events, active, created_at, secret, livemode').eq('partner_id', S.p.id).order('created_at'));
 async function deliveries(hookIds) {
   if (!hookIds.length) return { data: [] };
   return load('deliveries', () => sb.from('enc_webhook_deliveries').select('id, webhook_id, event, status_code, duration_ms, payload, at').in('webhook_id', hookIds).order('at', { ascending: false }).limit(200));
@@ -772,13 +772,13 @@ async function createKey({ name, env, scopes }) {
   return { key, id: data.id };
 }
 const MCP_URL = 'https://mcp.encir.co/mcp';
-const QUICK = `curl https://api.encir.co/v1/names/search \\
-  -H "Authorization: Bearer enc_test_…" \\
-  -d name="Lagos Bakehouse Ltd" \\
-  -d type=company
+const QUICK = `curl https://encir.co/api/v1/names/check \\
+  -H "Authorization: Bearer $ENCIRCO_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "type": "company", "names": ["Lagos Bakehouse Limited"] }'
 
-{ "available": true, "likelihood": 0.94,
-  "similar": ["Lagos Bake House Ventures"] }`;
+{ "object": "list",
+  "data": [{ "name": "Lagos Bakehouse Limited", "result": "likely_available", "reasons": [] }] }`;
 let shownKey = null; // the full key is shown once, right after it's made, then forgotten
 
 function envToggle() {
@@ -902,7 +902,7 @@ function devMcp() {
 // ======================================================================
 // Developer · PP7 Webhooks & logs
 // ======================================================================
-const EVENTS = ['filing.approved', 'filing.query', 'name.checked'];
+const EVENTS = ['incorporation.submitted', 'incorporation.paid', 'incorporation.filed', 'incorporation.action_required', 'incorporation.registered', 'incorporation.rejected', 'query.created', 'query.answered', 'query.resolved', 'person.submitted'];
 let logQuery = '';
 let openDelivery = null;
 async function devWebhooks() {
@@ -931,7 +931,7 @@ async function devWebhooks() {
         <p class="pp-msg"></p>
         <div class="pp-row"><button class="pp-sbtn acc" type="submit">Add endpoint</button><button class="pp-sbtn ghost" type="button" data-hook-cancel>Cancel</button></div>
       </form>
-      ${w.error ? failed(w.error) : !rows.length ? empty('link', 'No endpoints yet', 'Add an HTTPS endpoint and Encirco will POST to it when a filing is approved, queried or a name is checked.') : rows.map((h) => `<div class="pp-hook" data-hook="${esc(h.id)}">${ic('link', 15)}<div class="t"><span class="u">${esc(h.url)}</span><span class="e">${(h.events || []).map(esc).join(' · ') || 'No events'}</span></div>${health(h)}<button class="pp-toggle" type="button" role="switch" aria-checked="${!!h.active}" aria-label="${h.active ? 'Pause' : 'Turn on'} ${esc(h.url)}" data-active></button><button class="pp-sbtn ghost danger" type="button" data-remove>Remove</button></div>`).join('')}
+      ${w.error ? failed(w.error) : !rows.length ? empty('link', 'No endpoints yet', 'Add an HTTPS endpoint and Encirco will POST to it when a registration is submitted, filed, needs something or is registered.') : rows.map((h) => `<div class="pp-hook" data-hook="${esc(h.id)}">${ic('link', 15)}<div class="t"><span class="u">${esc(h.url)}</span><span class="e">${h.livemode === false ? 'Test · ' : ''}${(h.events || []).map(esc).join(' · ') || 'No events'}</span><details class="pp-sec"><summary>Signing secret</summary><code class="pp-mono">${esc(h.secret || '')}</code></details><span class="e" hidden></span></div>${health(h)}<button class="pp-toggle" type="button" role="switch" aria-checked="${!!h.active}" aria-label="${h.active ? 'Pause' : 'Turn on'} ${esc(h.url)}" data-active></button><button class="pp-sbtn ghost danger" type="button" data-remove>Remove</button></div>`).join('')}
       <p class="pp-msg" data-hooks-msg></p>
     </section>
     <div class="pp-filters"><h2 style="font-weight:400;font-size:16px;line-height:24px;letter-spacing:-0.5px;flex:1">Delivery log</h2><label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search event, status or ID" aria-label="Search deliveries" value="${esc(logQuery)}" data-q></label></div>
@@ -981,7 +981,7 @@ async function devWebhooks() {
     if (!events.length) return say(m, 'Pick at least one event.');
     const btn = $('button[type=submit]', hf);
     busy(btn, true, 'Adding…');
-    const { error } = await sb.from('enc_webhooks').insert({ partner_id: S.p.id, url, events, active: true });
+    const { error } = await sb.from('enc_webhooks').insert({ partner_id: S.p.id, url, events, active: true, livemode: S.env !== 'test' });
     busy(btn, false, 'Add endpoint');
     if (error) return say(m, friendly(error));
     delete S.cache.hooks; delete S.cache.deliveries;

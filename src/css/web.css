@@ -812,3 +812,10 @@ body.w{background:#fff}
   .w1-tabs{scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
   .w1-tabs::after{content:"";flex:none;width:24px}
 }
+/* API reference */
+.w-api .w-res{margin:0;padding:16px;border-radius:12px;background:var(--color-bg-panel);border:1px solid var(--color-border-default);overflow-x:auto;font-family:var(--font-mono);font-size:12px;line-height:20px;color:var(--color-text-primary);white-space:pre}
+.w-api .w-steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.w-api .w-steps li{font-size:16px;line-height:1.6}
+.w-api .w-steps b{font-weight:500}
+.w-api .w-dtable td .w-ep{white-space:nowrap;font-size:12px;padding:4px 8px}
+.w-api .w-code pre{white-space:pre}
