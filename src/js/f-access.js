@@ -206,7 +206,7 @@ document.addEventListener('change', async (e) => {
 });
 
 // Replaces the read-only Team screen in f-ops.js (its route sits later in the list).
-FLOW_ROUTES.unshift([/^\/dashboard\/ops\/team\/?$/, () => view('team', team), 'more']);
+// Team & roles now lives in f-ops.js (Figma "Access & roles", AD22).
 FLOW_ROUTES.unshift([/^\/dashboard\/ops\/plans\/?$/, () => view('plans', plans), 'more']);
 
 // Search on the Plans screen keeps focus while it filters.
