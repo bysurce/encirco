@@ -665,5 +665,5 @@ body.w{background:#fff}
 .w1-logos .row img{height:28px;width:auto;display:block}
 /* Customer logos: always one line */
 .w1-logos .row{flex-wrap:nowrap;justify-content:space-between;gap:clamp(20px,3vw,48px);max-width:1180px;margin:0 auto}
-.w1-logos .row img{height:clamp(18px,2.2vw,28px);min-width:0;flex:0 1 auto;max-width:14%}
+.w1-logos .row img{height:clamp(18px,2.2vw,28px);width:auto;min-width:0;flex:0 1 auto;max-width:14%;object-fit:contain}
 @media (max-width:700px){.w1-logos{padding:40px 16px}.w1-logos .row{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 85%,transparent)}.w1-logos .row::-webkit-scrollbar{display:none}.w1-logos .row img{max-width:none;height:22px;flex:none}}
