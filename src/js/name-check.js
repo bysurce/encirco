@@ -34,7 +34,7 @@
   function draw(r) {
     const head = r.bad ? [BAD, 'bad', `${esc(r.full)} breaks a CAC rule`] : r.warns ? [WARN, 'warn', `${esc(r.full)} needs a closer look`] : [OK, 'ok', `${esc(r.full)} passes CAC’s naming rules`];
     out.innerHTML = `<div class="l ${head[1]}"><div class="h">${head[0]}<b>${head[2]}</b></div>${r.rows.map(([t, a, b]) => `<div class="row ${t}">${t === 'ok' ? OK : t === 'bad' ? BAD : WARN}<span><b>${esc(a)}</b><small>${esc(b)}</small></span></div>`).join('')}</div>
-      <div class="r"><b class="t">Reserve it before someone else does</b><p>We hold the name for 60 days while you get your documents ready.</p><div class="p"><span>CAC reservation fee</span><span>₦1,500</span></div><div class="p"><span>Encirco fee</span><span>₦2,500</span></div>
+      <div class="r"><b class="t">Reserve it before someone else does</b><p>We hold the name for 60 days while you get your documents ready.</p><div class="p"><span>Price, all in</span><span>₦4,000</span></div>
       <a class="w-btn w-btn-acc w-btn-lg" href="/signup/?need=${f.kind.value === 'co' ? 'company' : 'business-name'}&amp;name=${encodeURIComponent(r.base)}">Reserve this name</a>
       <small>Or try one of these</small><div class="chips">${r.alts.map((a) => `<button type="button" data-alt="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>`;
     out.hidden = false;

@@ -207,7 +207,7 @@ const VIEWS = {
           <ul>${li('20 business emails included')}${li('10 team members, add more any time')}${li('20% off every filing')}${li('Annual returns filed automatically')}${li('Reminders for every deadline')}</ul></div>
       </div>
       <p class="k-err" role="alert" data-err></p>
-      <div class="ob1-trust"><span>★★★★★ 4.8 from 42 Google reviews</span><span>Government fees at cost</span><span>Cancel any time</span></div>
+      <div class="ob1-trust"><span>★★★★★ 4.8 from 42 Google reviews</span><span>One price, all in</span><span>Cancel any time</span></div>
     </div>`;
   },
 

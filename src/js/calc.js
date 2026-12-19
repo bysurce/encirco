@@ -1,5 +1,4 @@
-// Company cost calculator (Figma W20). Same fees as the order summary in the app: government fees at cost,
-// plan discount on Encirco's fee, and VAT at 7.5% on Encirco's fee.
+// Company cost calculator (Figma W20). Same totals as the app: one all-in price, Growth discount on our fee and its VAT.
 (() => {
   const f = document.querySelector('[data-calc]'); if (!f) return;
   const N = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
@@ -15,18 +14,16 @@
   function draw() {
     const k = f.svc.value, s = S[k], growth = f.plan.value === 'growth';
     f.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== k; });
+    // One all-in price per service; the government fee is never shown on its own.
     let gov = s.gov, fee = s.fee; const rows = [];
-    if (k === 'company') { const cap = num(f.cap.value); if (cap > 1000000) { const duty = Math.round((cap - 1000000) * 0.0075); rows.push(['Stamp duty on share capital', duty]); gov += 0; rows.unshift(['CAC filing fee', s.gov]); gov += duty; } else rows.unshift(['CAC filing fee', s.gov]); }
-    else if (k === 'trademark') { const c = Math.max(1, Math.min(10, num(f.classes.value) || 1)); gov = s.gov * c; fee = s.fee * c; rows.push([`${s.govLabel}${c > 1 ? `, ${c} classes` : ''}`, gov]); }
-    else if (k === 'annual-returns') { const y = Math.max(1, Math.min(10, num(f.years.value) || 1)); gov = s.gov * y; fee = s.fee * y; rows.push([`CAC fee${y > 1 ? `, ${y} years` : ''}`, gov]); }
-    else rows.push([s.govLabel || (k === 'bank-account' ? 'Bank fee' : 'CAC filing fee'), gov]);
-    rows.push(['Encirco fee', fee]);
+    if (k === 'company') { const cap = num(f.cap.value); if (cap > 1000000) gov += Math.round((cap - 1000000) * 0.0075); }
+    else if (k === 'trademark') { const c = Math.max(1, Math.min(10, num(f.classes.value) || 1)); gov = s.gov * c; fee = s.fee * c; }
+    else if (k === 'annual-returns') { const y = Math.max(1, Math.min(10, num(f.years.value) || 1)); gov = s.gov * y; fee = s.fee * y; }
+    const list = gov + fee + Math.round(fee * 0.075);
     // Growth: 10% off our fee and its VAT, the same as the app charges.
-    const off = growth ? Math.round(fee * 0.1) : 0;
-    if (off) rows.push(['Growth discount', -off]);
-    const vat = growth ? Math.round((fee + Math.round(fee * 0.075)) * 0.9) - (fee - off) : Math.round(fee * 0.075);
-    rows.push(['VAT 7.5%', vat]);
-    const total = gov + fee - off + vat;
+    const total = growth ? gov + Math.round((fee + Math.round(fee * 0.075)) * 0.9) : list;
+    rows.push(['Price, all in', list]);
+    if (list !== total) rows.push(['Growth discount', total - list]);
     f.querySelector('[data-rows]').innerHTML = rows.map(([a, b]) => `<div class="p${b < 0 ? ' g' : ''}"><span>${a}</span><span>${b < 0 ? '−' + N(-b) : N(b)}</span></div>`).join('');
     f.querySelector('[data-total]').textContent = total ? N(total) : 'Free';
     f.querySelector('[data-time]').textContent = s.time;

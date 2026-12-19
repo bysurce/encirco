@@ -345,7 +345,7 @@ export const T = {
       p(esc(st.line)),
       summary([["Filing", o.service || ""], ["Business", o.business || ""], ["Status", st.label], ...(o.submitted && o.total ? [["Total", naira(o.total)] as [string, string]] : []), ...(o.submitted && o.typical ? [["Usually takes", o.typical] as [string, string]] : [])]),
       button(o.status === "approved" ? "Open your Vault" : "Track filing", `${SITE}/dashboard/`),
-      ...(o.submitted && o.total ? [footnote("The total covers the government fee, our fee and VAT. We confirm with you before we pay the government fee.")] : [footnote("If there is a question about your filing, Queen sorts it out and tells you, usually without needing anything from you.")]),
+      ...(o.submitted && o.total ? [footnote("The total is all in, including VAT. You don’t pay anything else for this filing.")] : [footnote("If there is a question about your filing, Queen sorts it out and tells you, usually without needing anything from you.")]),
       queenSign(),
     ] }) };
   },
@@ -445,7 +445,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       if (!c.email) return;
       // A draft becoming "submitted" is the submission email, not a status change.
       const submitted = e.type === "filing_submitted" || r.status === "submitted";
-      const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: c.total_ngn, typical: c.typical_time });
+      const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time });
       const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m })];
       if (submitted) {
         // Introduce Queen once, with the customer's first filing.

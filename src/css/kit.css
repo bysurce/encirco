@@ -790,3 +790,4 @@ img.ph{object-fit:cover}
 }
 @media (min-width:861px){.ah1 .ms{display:none}}
 @media (max-width:860px){.rc1-h{flex-wrap:wrap;padding-top:20px}.rc1-h .lg{width:48px;height:48px;font-size:18px}.rc1-h .t{flex-basis:calc(100% - 64px)}.rc1-h>.k-btn,.rc1-h>a.k-btn{width:100%}.rc1-h h1{font-size:20px}.rc1-tabs{overflow-x:auto;white-space:nowrap}}
+.os1-n{display:block;margin-top:8px;font-size:12px;color:var(--text-tertiary)}
