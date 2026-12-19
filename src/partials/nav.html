@@ -1,6 +1,6 @@
 <a class="skip" href="#main">Skip to content</a>
 <div data-live="ann"><!--@live:ann--></div>
-<script>(function(){var w=document.currentScript.previousElementSibling;function chk(){var b=w.querySelector('.w-ann');if(!b)return;try{if(localStorage.getItem('enc-ann-dismissed')===b.dataset.ann)b.hidden=true}catch(e){}}chk();w.addEventListener('click',function(e){if(!e.target.closest('.x'))return;var b=w.querySelector('.w-ann');b.hidden=true;try{localStorage.setItem('enc-ann-dismissed',b.dataset.ann)}catch(e){}});document.addEventListener('content:updated',chk)})();</script>
+<script>/* Announcement bar: closing it hides it for this visit only; it returns the next time someone opens encir.co. */(function(){var w=document.currentScript.previousElementSibling;try{localStorage.removeItem('enc-ann-dismissed')}catch(e){}function chk(){var b=w.querySelector('.w-ann');if(!b)return;try{if(sessionStorage.getItem('enc-ann-dismissed')===b.dataset.ann)b.hidden=true}catch(e){}}chk();w.addEventListener('click',function(e){if(!e.target.closest('.x'))return;var b=w.querySelector('.w-ann');b.hidden=true;try{sessionStorage.setItem('enc-ann-dismissed',b.dataset.ann)}catch(e){}});document.addEventListener('content:updated',chk)})();</script>
 <header class="w-nav" data-wnav>
   <div class="w-nav-in">
     <a class="w-nav-logo" href="/" aria-label="Encirco home"><img src="/assets/icons/logo.svg" alt="encirco" width="112" height="25"></a>
