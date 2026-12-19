@@ -1,0 +1,125 @@
+// Paystack checkout for filing payments.
+//  POST {action:'init', filing_id, return_to}  (signed-in customer) → { url } to Paystack checkout, or { paid:true } if nothing to pay
+//  POST {action:'verify', reference}            (signed-in customer) → { status } after checking with Paystack
+//  POST from Paystack with x-paystack-signature  → webhook, marks the filing paid on charge.success
+// The amount always comes from the database (enc_request_payment), never from the browser.
+// A filing is only marked paid after Paystack itself confirms a successful NGN charge for exactly that amount.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const PSK = Deno.env.get("PAYSTACK_SECRET_KEY") || "";
+const ORIGINS = ["https://encir.co", "https://www.encir.co", "https://encircov2.vercel.app"];
+const admin = createClient(SB_URL, SRK, { auth: { persistSession: false } });
+
+const cors = (req: Request) => {
+  const o = req.headers.get("origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+};
+const json = (req: Request, body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json" } });
+
+async function ps(path: string, init: RequestInit = {}) {
+  const r = await fetch(`https://api.paystack.co${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${PSK}`, "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok || b.status === false) throw new Error(b.message || `Paystack error ${r.status}`);
+  return b.data;
+}
+
+async function hmac512(body: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(PSK), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Mark a filing paid from a Paystack transaction object. Safe to call more than once.
+async function settle(tx: Record<string, any>) {
+  if (tx?.status !== "success" || tx?.currency !== "NGN") return "not_paid";
+  const fid = tx?.metadata?.filing_id;
+  if (!fid) return "unknown";
+  const { data: f } = await admin.from("enc_filings").select("id, amount_ngn, payment_status, data").eq("id", fid).maybeSingle();
+  if (!f) return "unknown";
+  if (f.payment_status === "paid") return "paid";
+  if (Number(tx.amount) !== Number(f.amount_ngn) * 100) {
+    await admin.from("enc_filing_events").insert({ filing_id: f.id, kind: "payment", title: "Payment needs a check", detail: `Paystack ${tx.reference} was for ₦${(Number(tx.amount) / 100).toLocaleString("en-NG")}, the filing is ₦${Number(f.amount_ngn).toLocaleString("en-NG")}` });
+    return "mismatch";
+  }
+  const data = { ...(f.data || {}), paystack: { reference: tx.reference, channel: tx.channel, paid_at: tx.paid_at || tx.paidAt || null } };
+  const { error } = await admin.from("enc_filings")
+    .update({ payment_status: "paid", payment_method: "card", paid_at: tx.paid_at || tx.paidAt || new Date().toISOString(), updated_at: new Date().toISOString(), data })
+    .eq("id", f.id).neq("payment_status", "paid");
+  if (error) throw error;
+  return "paid";
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
+  if (!PSK) return json(req, { error: "Card payments aren’t switched on yet." }, 503);
+
+  const raw = await req.text();
+
+  // Webhook from Paystack
+  const sig = req.headers.get("x-paystack-signature");
+  if (sig) {
+    if (sig !== await hmac512(raw)) return new Response("bad signature", { status: 401 });
+    const ev = JSON.parse(raw || "{}");
+    if (ev.event === "charge.success") {
+      // Confirm with Paystack directly rather than trusting the webhook body alone.
+      const tx = await ps(`/transaction/verify/${encodeURIComponent(ev.data?.reference || "")}`).catch(() => null);
+      if (tx) await settle(tx);
+    }
+    return new Response("ok");
+  }
+
+  // Signed-in customer
+  const auth = req.headers.get("authorization") || "";
+  const user = createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data: { user: me } } = await user.auth.getUser();
+  if (!me) return json(req, { error: "Sign in again to pay." }, 401);
+  let body: Record<string, any> = {};
+  try { body = JSON.parse(raw || "{}"); } catch { /* empty */ }
+
+  try {
+    if (body.action === "init") {
+      const fid = String(body.filing_id || "");
+      const r = await user.rpc("enc_request_payment", { p_filing: fid, p_method: "card" });
+      if (r.error) return json(req, { error: r.error.message }, 400);
+      const { data: f } = await user.from("enc_filings").select("id, title, filing_slug, amount_ngn, payment_status, data").eq("id", fid).maybeSingle();
+      if (!f) return json(req, { error: "Filing not found" }, 404);
+      if (f.payment_status === "paid" || !f.amount_ngn) return json(req, { paid: true });
+      if (!me.email) return json(req, { error: "Add an email address to your account first." }, 400);
+      const back = String(body.return_to || "");
+      const callback_url = ORIGINS.some((o) => back.startsWith(o + "/dashboard/")) ? back : "https://encir.co/dashboard/";
+      const reference = `enc-${f.id.slice(0, 8)}-${Date.now()}`;
+      const tx = await ps("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email: me.email, amount: Number(f.amount_ngn) * 100, currency: "NGN", reference, callback_url,
+          metadata: { filing_id: f.id, user_id: me.id, custom_fields: [{ display_name: "Filing", variable_name: "filing", value: f.title || f.filing_slug }] },
+        }),
+      });
+      await admin.from("enc_filings").update({ data: { ...(f.data || {}), paystack: { reference, started_at: new Date().toISOString() } } }).eq("id", f.id);
+      return json(req, { url: tx.authorization_url, reference });
+    }
+    if (body.action === "verify") {
+      const ref = String(body.reference || "");
+      if (!/^[\w.-]{6,100}$/.test(ref)) return json(req, { error: "Unknown payment" }, 400);
+      const tx = await ps(`/transaction/verify/${encodeURIComponent(ref)}`);
+      if (tx?.metadata?.user_id && tx.metadata.user_id !== me.id) return json(req, { error: "Unknown payment" }, 403);
+      return json(req, { status: await settle(tx) });
+    }
+    return json(req, { error: "Unknown action" }, 400);
+  } catch (e) {
+    return json(req, { error: (e as Error).message || "Payment could not start" }, 502);
+  }
+});

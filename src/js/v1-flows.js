@@ -9,6 +9,15 @@ const REG = ['company', 'business-name'];
 const OTHER_REG = ['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'];
 const isReg = (f) => REG.includes(f.filing_slug) || OTHER_REG.includes(f.filing_slug);
 
+// After submitting: straight to Paystack if there is something to pay; back to the submitted page either way.
+export async function payNow(B, id) {
+  const f = C.D.filings.find((x) => x.id === id);
+  if (f && f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0) {
+    try { if (await C.pay(id, location.origin + `${B}${id}/submitted/`) === 'redirect') return; } catch (e) { C.toast(e.message); }
+  }
+  C.nav(`${B}${id}/submitted/`);
+}
+
 export function install(ctx) {
   C = ctx;
   C.ROUTES.registrations = registrations;
@@ -217,7 +226,7 @@ function newFlow(B, f, step) {
       <hr>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and the directors agree to this filing.</label>'}
-      ${note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and Queen sends the account to pay into. We file once it lands.')}</div>
+      ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
       <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
@@ -293,10 +302,10 @@ function bindFlow(B, f, step, S) {
       if (!fm.agree?.checked) return err('Tick the box to confirm the details.');
       return busy(async () => {
         if (!f.data.names?.length) throw new Error('Add a name first.');
-        const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r1.error) throw r1.error;
+        const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error;
         const r2 = await C.sb.rpc('enc_request_name_check', { p_filing: f.id, p_names: f.data.names }); if (r2.error && !/already/i.test(r2.error.message)) throw r2.error;
         const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
-        await C.reload(); C.nav(`${B}${f.id}/submitted/`);
+        await C.reload(); await payNow(B, f.id);
       });
     }
     const d = collect();
@@ -319,7 +328,7 @@ function submitted(B, f, cfg) {
   const p = f.payment_status;
   return {
     crumbs: [[cfg.label, B], [cfg.newTitle || 'New registration']],
-    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Queen sends the account to pay into.`} We will message you if ${cfg.regulator} asks anything.</p></div>
+    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Pay ${N(f.amount_ngn)} to start.`} We will message you if ${cfg.regulator} asks anything.</p></div>${C.payBox(f)}
       <div class="cd2"><div class="tl1">${cfg.timeline(f, null).map(([s, t, sub]) => `<div class="${s}">${ic(s === 'done' ? 'Check circle' : s === 'now' ? 'Spinner' : s === 'warn' ? 'Warning circle' : 'Clock', 20)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></div>
       <div class="acts1"><span class="sp"></span><a class="k-btn brand md" href="${B}${f.id}/" data-link>${cfg.viewLabel || 'View registration'}</a></div></div><aside class="sd1">${hand()}</aside></div>`,
   };
@@ -356,14 +365,14 @@ function record(B, f, tab, cfg) {
   const q = f.status === 'query';
   let body = '';
   if (T === 'overview') {
-    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+    body = `${C.payBox(f)}${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
       <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from Queen and the Corporate Affairs Commission appear here.</p>'}`;
   } else if (T === 'documents') {
     body = `<h2>Documents</h2>${x.docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="em1">Your certificate and CAC documents appear here once issued.</p>'}`;
   } else if (T === 'payments') {
     const pr = price(f.filing_slug);
-    body = `<h2>Payments</h2><div class="cd2">${dt('Total, all in', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Requested, waiting for your transfer' : 'Not paid')}</div>`;
+    body = `<h2>Payments</h2><div class="cd2">${dt('Total, all in', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Waiting for payment' : 'Not paid')}</div>${C.payBox(f)}`;
   } else {
     body = `<h2>Activity</h2>${act.map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">No activity yet.</p>'}
       <form class="cm1" data-msg><label class="sr" for="msgb">Message</label><textarea id="msgb" name="body" maxlength="2000" placeholder="Write a message to ${esc(agent ? agent.split(' ')[0] : 'Queen')}"></textarea><div class="bar"><button class="k-btn brand md" type="submit">Send</button></div></form>`;

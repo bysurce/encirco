@@ -2,7 +2,7 @@
 // One engine: list with tabs, empty state, numbered steps with an order summary, review and pay,
 // submitted, record page (shared with Registrations), reply to a query, certificate.
 // The trademark "search" step explains the registry search our agent runs; it never shows invented results.
-import { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon } from './v1-flows.js';
+import { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon, payNow } from './v1-flows.js';
 
 let C;
 export function install(ctx) {
@@ -239,7 +239,7 @@ function flow(cfg, B, f, step) {
     const pay = f?.payment_status && f.payment_status !== 'unpaid';
     return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><div class="cd2"><div>${cfg.review(d, f).map(([k, v]) => dt(k, esc(v))).join('')}</div><hr>
       ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(p.list_ngn ?? p.total_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
-      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${cfg.free ? '' : note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and Queen sends the account to pay into.')}</div>
+      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
       <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(false)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
@@ -268,9 +268,9 @@ function bind(cfg, B, f, step) {
   fm.addEventListener('submit', (e) => {
     e.preventDefault(); err('');
     if (step === 'review') return busy(async () => {
-      if (f.payment_status === 'unpaid') { const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r1.error) throw r1.error; }
+      if (f.payment_status === 'unpaid') { const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error; }
       const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
-      await C.reload(); C.nav(`${B}${f.id}/submitted/`);
+      await C.reload(); await payNow(B, f.id);
     });
     const d = cfg.collect(step, new FormData(fm), { ...(f?.data || {}) });
     const m = cfg.check(step, d); if (m) return err(m);

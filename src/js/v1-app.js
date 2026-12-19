@@ -407,7 +407,35 @@ async function reload() {
   D.filings = data || [];
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
-const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
+// ---------- Paystack: pay a filing by card, bank transfer or USSD ----------
+// The amount comes from the database; the filing is marked paid only after Paystack confirms the charge.
+async function pay(id, returnTo) {
+  const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'init', filing_id: id, return_to: returnTo || location.origin + location.pathname } });
+  if (error || data?.error) {
+    let m = data?.error; try { m = m || (await error.context?.json?.())?.error; } catch (_) { /* keep */ }
+    throw new Error(m || 'Payment could not start. Try again in a minute.');
+  }
+  if (data.paid) { await reload(); render(); return 'paid'; }
+  location.href = data.url; return 'redirect';
+}
+const payBox = (f) => (f && f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0
+  ? `<div class="bnr info">${ic('Credit card', 20)}<span class="c"><b>Pay ${naira(f.amount_ngn)} to start</b><small>Card, bank transfer or USSD, secured by Paystack. Queen starts as soon as it is paid.</small></span><button class="k-btn brand md" type="button" data-pay="${f.id}">Pay ${naira(f.amount_ngn)}</button></div>` : '');
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pay]'); if (!b) return;
+  e.preventDefault(); if (b.disabled) return;
+  const t = b.textContent; b.disabled = true; b.textContent = 'Opening Paystack…';
+  pay(b.dataset.pay).catch((x) => { toast(x.message); b.disabled = false; b.textContent = t; });
+});
+async function confirmPayment() {
+  const q = new URLSearchParams(location.search), ref = q.get('reference') || q.get('trxref');
+  if (!ref) return;
+  history.replaceState(null, '', location.pathname);
+  const { data } = await sb.functions.invoke('paystack', { body: { action: 'verify', reference: ref } });
+  if (data?.status === 'paid') { toast('Payment received. Queen is on it.'); await reload(); render(); }
+  else if (data?.status === 'mismatch') toast('We got your payment and Queen is checking the amount.');
+  else toast('We haven’t seen your payment yet. If you paid, it will show here in a few minutes.');
+}
+const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml, pay, payBox,
   nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Queen replies in about 10 minutes' };
 installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
 
@@ -433,4 +461,5 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
     D.events = ev || [];
   }
   render();
+  confirmPayment();
 }());

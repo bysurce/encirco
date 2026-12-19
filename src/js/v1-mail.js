@@ -97,7 +97,7 @@ function flow(f, step) {
     next = pay ? 'Payment requested' : c.total ? `Pay ${N(c.total)}` : 'Send to your email agent';
     body = `<div class="cd2"><div>${dt('Domain', `${esc(d.domain)}${d.domain_mode === 'own' ? ', you own it' : ', 1 year'}`)}${dt('Plan', `${d.tier === 'standard' ? 'Business Standard' : 'Business Starter'}, ${d.billing === 'monthly' ? 'monthly' : 'yearly'}`)}${dt('Mailboxes', esc((d.mailboxes || []).map((m) => `${m.local}@`).join(', ')))}${dt('Registered to', esc(biz?.name || 'Your business'))}${dt('Login details to', esc(d.send_to || ''))}</div><hr>
       ${orderSummary(d).replace('<div class="os1"><b>Order summary</b>', '<div class="os1 flat">')}
-      ${note('Info', c.total ? 'Card payments aren’t automatic yet. When you pay, Queen sends the account to pay into and starts as soon as it lands.' : 'Nothing to pay: your plan covers it. Queen starts right away.')}</div>`;
+      ${pay && c.total ? C.payBox(f) : note(c.total ? 'Lock' : 'Info', c.total ? 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen starts as soon as it is paid.' : 'Nothing to pay: your plan covers it. Queen starts right away.')}</div>`;
     return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>${title}</h1>${body}<div class="acts1">${btn('secondary', 'Back', href('mailboxes'))}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${next}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`, bind: () => bindFlow(f, step, d) };
   }
   return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>${title}</h1>${body}<div class="acts1">${idx > 0 ? btn('secondary', 'Back', href(S[idx - 1][0])) : ''}<span class="sp"></span>${f ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">${next}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1" data-sum>${orderSummary(d)}${hand()}</aside></div>`, bind: () => bindFlow(f, step, d) };
@@ -140,10 +140,13 @@ function bindFlow(f, step, d0) {
     e.preventDefault(); err('');
     const b = fm.querySelector('[type=submit]');
     if (step === 'review') return run(b, async () => {
-      if (f.payment_status === 'unpaid' && cost(f.data).total > 0) { const r = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r.error) throw r.error; }
+      if (f.payment_status === 'unpaid' && cost(f.data).total > 0) { const r = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r.error) throw r.error; }
       else if (f.payment_status === 'unpaid') { const r = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'wallet' }); if (r.error) throw r.error; }
       const r2 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r2.error) throw r2.error;
-      await C.reload(); C.nav(`${B()}setup/`);
+      await C.reload();
+      const g = C.D.filings.find((x) => x.id === f.id);
+      if (g && g.payment_status === 'awaiting' && Number(g.amount_ngn) > 0) { try { if (await C.pay(f.id, location.origin + `${B()}setup/`) === 'redirect') return; } catch (x) { C.toast(x.message); } }
+      C.nav(`${B()}setup/`);
     });
     const d = collect(step, fm, d0); const m = check(step, d); if (m) return err(m);
     run(b, async () => {
@@ -171,7 +174,7 @@ function space(f, tab, sub) {
   if (T === 'add') return addMailbox(f);
   if (T === 'mailboxes') {
     const mb = d.mailboxes || [];
-    body = `${tool()}${ready ? '' : `<div class="bnr info">${ic('Clock', 20)}<span class="c"><b>${f.payment_status === 'awaiting' ? 'Waiting for payment' : 'Queen is setting this up'}</b><small>${f.payment_status === 'awaiting' ? `Pay ${N(f.amount_ngn)} and we start. Queen sends the account details.` : 'Mailboxes go live once the domain is connected to Gmail, usually within a day.'}</small></span>${btn('secondary', 'See progress', `${B()}setup/`)}</div>`}
+    body = `${tool()}${ready ? '' : `<div class="bnr info">${ic('Clock', 20)}<span class="c"><b>${f.payment_status === 'awaiting' ? 'Waiting for payment' : 'Queen is setting this up'}</b><small>${f.payment_status === 'awaiting' ? `Pay ${N(f.amount_ngn)} and we start.` : 'Mailboxes go live once the domain is connected to Gmail, usually within a day.'}</small></span>${f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0 ? `<button class="k-btn brand md" type="button" data-pay="${f.id}">Pay ${N(f.amount_ngn)}</button>` : btn('secondary', 'See progress', `${B()}setup/`)}</div>`}
       <div class="tb2 mb2" role="table"><div class="tr th" role="row"><span>Mailbox</span><span class="hm">Role</span><span class="hm">Added</span><span>Status</span><span></span></div>
       ${mb.map((m, i) => `<div class="tr" role="row"><span class="nm"><span class="av1 s36">${esc((m.local || '?').slice(0, 2).toUpperCase())}</span><span style="min-width:0"><b>${esc(m.local)}@${esc(d.domain)}</b><small>${esc(m.owner || (i ? 'Member' : 'Admin'))}</small></span></span><span class="hm">${m.admin ? 'Admin' : 'Member'}</span><span class="hm">${dm(f.submitted_at || f.created_at)}</span><span>${m.removed ? tag('grey', 'Removal requested') : ready ? tag('green', 'Active') : tag('blue', 'Setting up')}</span>${ready && !m.removed ? `<span style="position:relative"><button class="k-more" type="button" aria-label="More for ${esc(m.local)}" data-mm>${ic('More', 18)}</button><div class="k-menu" role="menu" hidden><button type="button" role="menuitem" data-req="Reset the password for ${esc(m.local)}@${esc(d.domain)}">${ic('Lock', 16)}Reset password</button><button type="button" role="menuitem" data-req="Suspend ${esc(m.local)}@${esc(d.domain)}">${ic('Clock', 16)}Suspend mailbox</button><button type="button" role="menuitem" data-req="Delete ${esc(m.local)}@${esc(d.domain)} and keep a copy of its email">${ic('Trash', 16)}Delete mailbox</button></div></span>` : '<span></span>'}</div>`).join('')}</div>
       ${note('Info', `${allow() ? `${Math.min(mb.length, allow())} of ${allow()} mailboxes included in ${C.plan().name}.` : 'On Free each mailbox is ₦4,500 a month.'} Groups and extra addresses are free: ask Queen for sales@ or accounts@.`)}`;
