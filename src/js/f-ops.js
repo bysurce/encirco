@@ -42,7 +42,7 @@ const CSS = `.op{display:flex;flex-direction:column;gap:20px;width:1116px;max-wi
 .op-case{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}.op-side{display:flex;flex-direction:column;gap:16px}
 .op-checks{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid var(--blln);border-radius:12px;background:var(--blbg)}.op-checks b{margin-bottom:6px;font-size:14px;font-weight:500;color:var(--k)}
 .op-checks div{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px;color:var(--k)}.op-checks div span{flex:1}.op-checks div small{font-size:13px;color:var(--m)}.op-checks div.x small{color:var(--rd)}.op-checks .dk-i{flex:none;color:var(--bl)}.op-checks div.x .dk-i{color:var(--rd)}
-.op-kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:18px}.op-kv span:first-child{color:var(--m)}.op-kv span:last-child{color:var(--k);text-align:right;overflow-wrap:anywhere}
+.op-dl{display:flex;flex-direction:column;gap:8px}.op-dl .op-kv span:last-child{white-space:normal;word-break:break-word;max-width:62%}.op-dsub{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;margin:4px 0;text-align:left}.op-dsub b{font-weight:500;font-size:13px}.op-dsub .op-kv span:last-child{max-width:60%}.op-kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:18px}.op-kv span:first-child{color:var(--m)}.op-kv span:last-child{color:var(--k);text-align:right;overflow-wrap:anywhere}
 .op-note{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:8px;background:var(--mu2)}.op-note small{font-size:12px;color:var(--f)}.op-note p{margin:0;font-size:13px;line-height:18px;color:var(--k);white-space:pre-wrap}
 .op-in{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:var(--cd);box-sizing:border-box}.op-in input,.op-in select,.op-in textarea{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:14px;color:var(--k)}.op-in textarea{padding:8px 0;resize:vertical}
 .op-form{display:flex;flex-direction:column;gap:8px}.op-form label{font-size:13px;color:var(--m)}
@@ -202,6 +202,28 @@ function queue(tab = 'ready', mine) {
     ${tbl([['Ref'], ['Customer'], ['Service', 'hm'], ['Status'], ['Agent', 'hm'], ['SLA', 'hm'], ['Fee', 'hm rt']], rows.map((f) => `<tr data-href="${B()}case/${f.id}/"${late(f) ? ' class="hl"' : ''}>${td(ref(f), 'mono')}${td(nameCell(f))}${td(esc(svc(f)), 'hm')}${td(stPill(f))}${td(who(f.assignee), 'hm')}${td(slaTxt(f), 'hm')}${td(f.amount_ngn != null ? money(f.amount_ngn) : '—', 'hm rt')}</tr>`), mine ? 'No open cases are assigned to you. Pick some from the queue.' : 'Nothing here.')}`);
 }
 
+
+// Everything the customer typed into a filing, so nothing entered in the app is hidden from staff.
+const DLABEL = { names: 'Proposed names', reserved_name: 'Reserved name', type: 'Type', bn_type: 'Business name type', category: 'Category', activity: 'Main activity', description: 'What the business does', commencement: 'Start date', email: 'Email', phone: 'Phone', address: 'Address', proprietors: 'Proprietors', directors: 'Directors', secretary: 'Company secretary', share_capital: 'Share capital', shares: 'Shares', signed: 'Signed declaration', extras_ngn: 'Add-ons', pay_method: 'Payment method', prompt: 'What they asked Encirco AI', bank: 'Bank', account_type: 'Account type', signatories: 'Signatories', rule: 'Signing rule', business_id: 'Business', mark: 'Mark', mark_type: 'Mark type', classes: 'Classes', goods: 'Goods and services', owner: 'Owner', info: 'Extra information', domain: 'Domain', plan: 'Plan', count: 'Mailboxes', mailboxes: 'Mailboxes', first: 'First name', last: 'Last name', middle: 'Middle name', name: 'Name', dob: 'Date of birth', gender: 'Gender', nationality: 'Nationality', nin: 'NIN', bvn: 'BVN', occupation: 'Occupation', role: 'Role', street: 'Street', city: 'City', state: 'State', lga: 'LGA', mode: 'Mode', units: 'Units', percent: 'Share %', title: 'Title', rc_number: 'RC or BN number', team_size: 'Team size', tin: 'TIN', industry: 'Industry', created: 'Added' };
+const DSKIP = /^(id|precheck_|prechecked$|ai_plan_ok$|step$)/;
+const dlabel = (k) => DLABEL[k] || (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
+function dval(k, v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (/_ngn$/.test(k) && typeof v === 'number') return money(v);
+  if (Array.isArray(v)) {
+    if (v.every((x) => x == null || typeof x !== 'object')) return esc(v.filter((x) => x != null && x !== '').join(', '));
+    return v.map((x, i) => `<div class="op-dsub"><b>${esc(x?.first || x?.name ? `${x.first || ''} ${x.last || ''}`.trim() || x.name : `#${i + 1}`)}</b>${dlist(x)}</div>`).join('');
+  }
+  if (typeof v === 'object') return dlist(v);
+  if (k === 'business_id') return esc(O.biz?.find((b) => b.id === v)?.name || v);
+  return esc(String(v));
+}
+function dlist(o) {
+  const rows = Object.entries(o || {}).filter(([k, v]) => !DSKIP.test(k) && v != null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, dval(k, v)]).filter(([, v]) => v);
+  return rows.length ? `<div class="op-dl">${rows.map(([k, v]) => `<div class="op-kv"><span>${esc(dlabel(k))}</span><span>${v}</span></div>`).join('')}</div>` : '';
+}
+
 // ---------- AD3 · Case review ----------
 async function caseView(id) {
   const f = O.f.find((x) => x.id === id) || (await sb.from('enc_filings').select(FSEL).eq('id', id).maybeSingle()).data;
@@ -234,6 +256,7 @@ async function caseView(id) {
       <h2 class="op-h2">Documents</h2>
       ${tbl([['Document'], ['Person', 'hm'], ['Check'], ['']], D_.map((x) => `<tr>${td(`<div class="op-n"><b>${esc(x.name)}</b><small>${esc(x.kind || x.folder)} · ${x.verified ? 'From Encirco' : 'Uploaded by customer'}</small></div>`)}${td(esc(people.find((p_) => p_.id === x.person)?.name || '—'), 'hm')}${td(x.verified ? pill('g', 'checkc', 'Verified') : pill('a', 'eye', 'To check'))}${td(`${x.path ? `<button class="b b-ghost b-sm" type="button" data-op="view" data-path="${esc(x.path)}">View</button>` : ''}${x.verified ? '' : `<button class="b b-line b-sm" type="button" data-op="verify" data-id="${x.id}">Verify</button>`}`, 'rt')}</tr>`), 'No documents on this filing.')}
       <h2 class="op-h2">Filing details</h2><div class="op-card">${[['Service', svc(f)], ['Name', d.reserved_name || d.names?.join(' / ') || d.name || cust(f)], ['People', people.map((x) => x.name).join(', ') || '—'], ['Address', d.address ? [d.address.street, d.address.city, d.address.state].filter(Boolean).join(', ') || (d.address.mode === 'virtual' ? 'Encirco virtual office' : '—') : '—'], ['Share capital', d.share_capital ? `₦${N(String(d.share_capital).replace(/\D/g, ''))}` : '—'], ['Mode', f.mode === 'ai' ? 'Started with Encirco AI' : 'Form']].map(([k, v]) => `<div class="op-kv"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}</div>
+      <h2 class="op-h2">Everything the customer entered</h2><div class="op-card">${dlist(d) || '<p class="op-empty" style="padding:8px 0">Nothing entered yet.</p>'}</div>
       <h2 class="op-h2">Timeline</h2><div class="op-card op-tl">${(ev.data || []).map((e) => `<div><small>${dt(e.created_at)}</small><span>${esc(e.title)}${e.detail ? `<em>${esc(e.detail)}</em>` : ''}${e.actor ? `<em>by ${esc(e.actor)}</em>` : ''}</span></div>`).join('') || '<p class="op-empty" style="padding:8px 0">No events yet.</p>'}</div>
     </div>
     <aside class="op-side"><div class="op-card"><h2>Actions</h2>${acts.join('') || '<p style="margin:0;font-size:13px;color:var(--m)">Nothing to do, this case is closed.</p>'}
@@ -279,7 +302,7 @@ async function kyc(docId) {
 // ---------- AD6 · Customers & AD7/AD14 · Customer 360 ----------
 async function customers() {
   const { data, error } = await sb.rpc('enc_admin_customers'); if (error) throw error;
-  const bz = (await sb.from('enc_businesses').select('id, owner_id, name, kind, status, rc_number')).data || [];
+  const bz = (await sb.from('enc_businesses').select('*')).data || [];
   O.cust = data || []; O.biz = bz;
   const fl = W.opCf || 'all', q = (W.opCq || '').toLowerCase();
   const health = (u) => { const fs = O.f.filter((f) => f.owner_id === u.user_id); return fs.some((f) => f.status === 'query') ? ['p', 'Query open'] : fs.some((f) => f.payment_status === 'awaiting') ? ['a', 'Payment to confirm'] : fs.some(late) ? ['r', 'Over SLA'] : ['g', 'Good']; };
@@ -292,18 +315,39 @@ async function customers() {
     ${tbl([['Workspace'], ['Businesses', 'hm'], ['Plan', 'hm'], ['Open filings', 'hm'], ['Paid to date', 'hm'], ['Health'], ['Joined', 'hm']], rows.slice(0, 300).map((u) => { const fs = O.f.filter((f) => f.owner_id === u.user_id), h = health(u); return `<tr data-href="${B()}customer/${u.user_id}/">${td(`<div class="op-n"><b>${esc(u.workspace_name || u.full_name || u.email)}</b><small>${esc(u.email)}</small></div>`)}${td(bz.filter((b) => b.owner_id === u.user_id).length, 'hm')}${td(esc((u.plan || 'starter')[0].toUpperCase() + (u.plan || 'starter').slice(1)), 'hm')}${td(fs.filter(open).length, 'hm')}${td(money(fs.filter((f) => f.payment_status === 'paid').reduce((s, f) => s + (f.amount_ngn || 0), 0)), 'hm')}${td(pill(h[0], h[0] === 'g' ? 'checkc' : 'alert', h[1]))}${td(new Date(u.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }), 'hm')}</tr>`; }), 'No customers match.')}`);
 }
 async function customer(uid, tab = 'businesses') {
-  if (!O.cust) { const { data } = await sb.rpc('enc_admin_customers'); O.cust = data || []; O.biz = (await sb.from('enc_businesses').select('id, owner_id, name, kind, status, rc_number')).data || []; }
+  if (!O.cust) { const { data } = await sb.rpc('enc_admin_customers'); O.cust = data || []; O.biz = (await sb.from('enc_businesses').select('*')).data || []; }
   const u = O.cust.find((x) => x.user_id === uid);
   if (!u) return shell('customers', [['Customers', `${B()}customers/`], ['Not found']], '<p>Customer not found.</p>');
+  const [pr, inv, rq, dc, fb, ap] = await Promise.all([
+    q(sb.from('enc_profiles').select('*').eq('id', uid).maybeSingle()),
+    q(sb.from('enc_invites').select('*').eq('owner_id', uid).order('created_at', { ascending: false })),
+    q(sb.from('enc_support_requests').select('*').eq('owner_id', uid).order('created_at', { ascending: false })),
+    q(sb.from('enc_documents').select('*').eq('owner_id', uid).order('created_at', { ascending: false }).limit(300)),
+    q(sb.from('enc_feedback').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
+    q(sb.from('enc_partner_applications').select('*').eq('user_id', uid).order('created_at', { ascending: false })),
+  ]);
+  const P = pr || {}, ob = P.onboarding || {};
   const bz = O.biz.filter((b) => b.owner_id === uid), fs = O.f.filter((f) => f.owner_id === uid), paid = fs.filter((f) => f.payment_status === 'paid');
+  const invs = inv || [], reqs = rq || [], docs = dc || [], fbs = fb || [], apps = ap || [];
   const tot = paid.reduce((s, f) => s + (f.amount_ngn || 0), 0), gov = paid.reduce((s, f) => s + Math.min(f.amount_ngn || 0, price(f.filing_slug).gov_fee_ngn || 0), 0);
-  const tabs = [['businesses', 'Businesses', bz.length], ['filings', 'Filings', fs.length], ['payments', 'Payments', paid.length]];
-  const body = tab === 'filings' ? tbl([['Ref'], ['Service'], ['Status'], ['Updated', 'hm']], fs.map((f) => `<tr data-href="${B()}case/${f.id}/">${td(ref(f), 'mono')}${td(esc(svc(f)))}${td(stPill(f))}${td(short(f.updated_at), 'hm')}</tr>`), 'No filings.')
-    : tab === 'payments' ? tbl([['Date'], ['For'], ['Method', 'hm'], ['Amount', 'rt']], paid.map((f) => `<tr data-href="${B()}case/${f.id}/">${td(short(f.paid_at))}${td(`${esc(svc(f))} · ${ref(f)}`)}${td(esc(f.payment_method || '—'), 'hm')}${td(money(f.amount_ngn || 0), 'rt')}</tr>`), 'No payments.')
-      : tbl([['Business'], ['Type', 'hm'], ['Status'], ['Open filings', 'hm']], bz.map((b) => `<tr>${td(`<div class="op-n"><b>${esc(shortCo(b.name))}</b><small>${esc(b.rc_number ? rcTxt(b.rc_number) : 'Not registered yet')}</small></div>`)}${td(b.kind === 'company' ? 'Private company' : 'Business name', 'hm')}${td(b.status === 'registered' ? pill('g', 'checkc', 'Registered') : pill('b', 'clock', 'Registering'))}${td(fs.filter((f) => f.business_id === b.id && open(f)).length, 'hm')}</tr>`), 'No businesses.');
-  shell('customers', [['Customers', `${B()}customers/`], [u.workspace_name || u.full_name || u.email]], `${head(esc(u.workspace_name || u.full_name || u.email), `Owner ${esc(u.full_name || '—')} · ${esc(u.email)}${u.phone ? ` · ${esc(u.phone)}` : ''} · ${esc((u.plan || 'starter')[0].toUpperCase() + (u.plan || 'starter').slice(1))} plan since ${new Date(u.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`, `${isAdmin() ? `<a class="b b-line b-sm" href="${B()}plans/" data-link data-plansq="${esc(u.email)}">Change plan</a>` : ''}<a class="b b-line b-sm" href="mailto:${esc(u.email)}">${di('message', 14)}Email</a>`)}
+  const NEED = { register: 'Register a business', email: 'Business email', trademark: 'Trademark', scuml: 'SCUML certificate', bank: 'Business bank account' };
+  const tabs = [['businesses', 'Businesses', bz.length], ['profile', 'Profile', ''], ['filings', 'Filings', fs.length], ['payments', 'Payments', paid.length], ['team', 'Team', invs.length], ['support', 'Support', reqs.length], ['documents', 'Documents', docs.length]];
+  const kv = (rows) => `<div class="op-card">${rows.filter(([, v]) => v != null && v !== '').map(([k, v]) => `<div class="op-kv"><span>${esc(k)}</span><span>${v}</span></div>`).join('') || '<p class="op-empty" style="padding:8px 0">Nothing yet.</p>'}</div>`;
+  const notif = ob.notif && typeof ob.notif === 'object' ? Object.entries(ob.notif).map(([k, v]) => `${dlabel(k)}: ${v ? 'on' : 'off'}`).join(', ') : '';
+  let body;
+  if (tab === 'filings') body = tbl([['Ref'], ['Service'], ['Status'], ['Updated', 'hm']], fs.map((f) => `<tr data-href="${B()}case/${f.id}/">${td(ref(f), 'mono')}${td(esc(svc(f)))}${td(stPill(f))}${td(short(f.updated_at), 'hm')}</tr>`), 'No filings.');
+  else if (tab === 'payments') body = tbl([['Date'], ['For'], ['Method', 'hm'], ['Amount', 'rt']], paid.map((f) => `<tr data-href="${B()}case/${f.id}/">${td(short(f.paid_at))}${td(`${esc(svc(f))} · ${ref(f)}`)}${td(esc(f.payment_method || '—'), 'hm')}${td(money(f.amount_ngn || 0), 'rt')}</tr>`), 'No payments.');
+  else if (tab === 'profile') body = `<h2 class="op-h2">Account</h2>${kv([['Full name', esc(P.full_name || '')], ['Email', esc(u.email || '')], ['Phone', esc(P.phone || '')], ['Role', esc(P.role || '')], ['Country', esc(P.country || '')], ['Workspace', esc(P.workspace_name || '')], ['Plan', esc((P.plan || 'starter')[0].toUpperCase() + (P.plan || 'starter').slice(1))], ['Trial ends', P.trial_ends_at ? short(P.trial_ends_at) : ''], ['Finished onboarding', P.onboarded_at ? short(P.onboarded_at) : 'Not yet'], ['Joined', short(u.created_at)], ['Profile photo', ob.avatar_path ? `<button class="b b-ghost b-sm" type="button" data-op="view" data-path="${esc(ob.avatar_path)}">View photo</button>` : '']])}
+      <h2 class="op-h2">What they told us at sign-up</h2>${kv([['What they need', esc((ob.needs || []).map((n) => NEED[n] || n).join(', '))], ['Time zone', esc(ob.tz || '')], ['Notifications', esc(notif)], ['Onboarding step', esc(ob.step || '')]])}
+      ${apps.length ? `<h2 class="op-h2">Partner application</h2>${apps.map((a) => kv([['Kind', esc(APPKIND[a.kind] || a.kind || '')], ['Company', esc(a.company || '')], ['Work email', esc(a.work_email || a.email || '')], ['Clients', esc(a.clients || '')], ['Status', esc(a.status || '')], ['Sent', short(a.created_at)]])).join('')}` : ''}
+      ${fbs.length ? `<h2 class="op-h2">Feedback</h2>${tbl([['Score'], ['What they said'], ['When', 'hm']], fbs.map((x) => `<tr>${td(esc(String(x.score ?? '—')))}${td(`<span style="white-space:normal">${esc(x.body || x.comment || x.text || '')}</span>`)}${td(short(x.created_at), 'hm')}</tr>`), '')}` : ''}`;
+  else if (tab === 'team') body = tbl([['Email'], ['Role'], ['Businesses', 'hm'], ['Note', 'hm'], ['Sent', 'hm']], invs.map((i) => `<tr>${td(esc(i.email))}${td(esc(i.role))}${td(esc((i.business_ids || []).map((id) => O.biz.find((b) => b.id === id)?.name || '').filter(Boolean).join(', ') || 'All'), 'hm')}${td(`<span style="white-space:normal">${esc(i.note || '—')}</span>`, 'hm')}${td(short(i.created_at), 'hm')}</tr>`), 'No team invites.');
+  else if (tab === 'support') body = tbl([['Request'], ['Topic', 'hm'], ['Status'], ['Sent', 'hm']], reqs.map((r) => `<tr data-href="${B()}inbox/r/${r.id}/">${td(`<div class="op-n"><b>${esc(r.subject)}</b><small>${esc(r.ref || '')}</small></div>`)}${td(esc(TOPIC[r.topic] || r.topic || ''), 'hm')}${td(esc(r.status || ''))}${td(short(r.created_at), 'hm')}</tr>`), 'No support requests.');
+  else if (tab === 'documents') body = tbl([['Document'], ['Folder', 'hm'], ['Uploaded', 'hm'], ['']], docs.map((x) => `<tr>${td(`<div class="op-n"><b>${esc(x.name)}</b><small>${esc(x.kind || '')}${x.verified ? ' · verified' : ''}</small></div>`)}${td(esc(x.folder || '—'), 'hm')}${td(short(x.created_at), 'hm')}${td(x.path ? `<button class="b b-ghost b-sm" type="button" data-op="view" data-path="${esc(x.path)}">View</button>` : '', 'rt')}</tr>`), 'No documents.');
+  else body = bz.length ? bz.map((b) => `<div class="op-card"><div class="op-n" style="margin-bottom:6px"><b>${esc(b.name)}</b><small>${b.status === 'registered' ? 'Registered' : 'Registering'} · ${fs.filter((f) => f.business_id === b.id && open(f)).length} open filing${fs.filter((f) => f.business_id === b.id && open(f)).length === 1 ? '' : 's'}</small></div>${dlist({ type: b.kind === 'company' ? 'Private company' : b.kind === 'trustees' ? 'Incorporated trustees' : 'Business name', rc_number: b.rc_number ? rcTxt(b.rc_number) : '', industry: b.industry, state: b.state, team_size: b.team_size, tin: b.tin, address: b.address, created: short(b.created_at) })}${b.logo_path ? `<button class="b b-ghost b-sm" type="button" data-op="view" data-path="${esc(b.logo_path)}">View logo</button>` : ''}</div>`).join('') : '<div class="op-card"><p class="op-empty">No businesses.</p></div>';
+  shell('customers', [['Customers', `${B()}customers/`], [u.workspace_name || u.full_name || u.email]], `${head(esc(u.workspace_name || u.full_name || u.email), `Owner ${esc(u.full_name || '—')} · ${esc(u.email)}${u.phone ? ` · ${esc(u.phone)}` : ''}${P.role ? ` · ${esc(P.role)}` : ''} · ${esc((u.plan || 'starter')[0].toUpperCase() + (u.plan || 'starter').slice(1))} plan since ${new Date(u.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`, `${isAdmin() ? `<a class="b b-line b-sm" href="${B()}plans/" data-link data-plansq="${esc(u.email)}">Change plan</a>` : ''}<a class="b b-line b-sm" href="mailto:${esc(u.email)}">${di('message', 14)}Email</a>`)}
     <div class="op-kpis">${kpi('Businesses', bz.length, `${bz.filter((b) => b.kind === 'company').length} Ltd · ${bz.filter((b) => b.kind !== 'company').length} business name`)}${kpi('Filings', fs.length, `${fs.filter(open).length} open · ${fs.filter((f) => f.status === 'approved').length} done`)}${kpi('Lifetime spend', money(tot), `Fees ${big(tot - gov)} · Govt ${big(gov)}`)}${kpi('Last activity', fs[0] ? short(fs[0].updated_at) : '—', fs[0] ? `${esc(svc(fs[0]))} · ${fs[0].status}` : 'No filings yet')}</div>
-    <nav class="op-tabs">${tabs.map(([k, t, n]) => `<a href="${B()}customer/${uid}/${k === 'businesses' ? '' : k + '/'}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${body}`);
+    <nav class="op-tabs">${tabs.map(([k, t, n]) => `<a href="${B()}customer/${uid}/${k === 'businesses' ? '' : k + '/'}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}${n === '' ? '' : `<span>${n}</span>`}</a>`).join('')}</nav>${body}`);
 }
 
 // ---------- AD8 · Payments ----------
@@ -544,7 +588,7 @@ async function insights() {
   const topics = Object.entries((fb30.length ? fb30 : fb || []).filter((x) => x.topic && (x.score == null || x.score <= 6)).reduce((a, x) => ((a[x.topic] = (a[x.topic] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const latest = (fb || []).filter((x) => x.comment).slice(0, 3);
   const bzName = (x) => O.biz?.find((b) => b.id === x.business_id)?.name || O.cust?.find((u) => u.user_id === x.user_id)?.workspace_name || O.cust?.find((u) => u.user_id === x.user_id)?.full_name || 'Customer';
-  if (latest.some((x) => x.business_id) && !O.biz) O.biz = (await q(sb.from('enc_businesses').select('id, owner_id, name, kind, status, rc_number'))) || [];
+  if (latest.some((x) => x.business_id) && !O.biz) O.biz = (await q(sb.from('enc_businesses').select('*'))) || [];
   shell('insights', [['CX insights']], `${head('Customer experience', 'How customers feel, where they get stuck, and who needs a call, last 30 days', `<button class="b b-line b-sm" type="button" data-op="fbcsv"${fb && fb.length ? '' : ' disabled'}>Export</button><button class="b b-blue b-sm" type="button" disabled title="Surveys need email sending, which isn’t switched on yet">Send NPS survey</button>`)}
     <div class="op-kpis">${kp}</div>
     <div class="op-split"><div class="op-card" style="gap:10px"><h2 class="op-ct">Sign-up funnel · where people drop off</h2><small style="margin-top:-6px;font-size:12px;color:var(--f)">All accounts to date</small>${fun}</div>
@@ -581,7 +625,8 @@ async function inbox(tab, id) {
     return shell('inbox', [['Inbox', `${B()}inbox/`], [r.ref]], `${head(esc(r.subject), `${esc(r.ref)} · ${esc(pn(r.owner_id))} · ${esc(TOPIC[r.topic] || r.topic)} · ${age(r.created_at)} ago`, opPl(RQS[r.status][0], RQS[r.status][1]))}
       <div class="op-split"><div class="op-card"><h2 class="op-ct">What they wrote</h2><p style="white-space:pre-wrap;font-size:14px;line-height:21px;margin:0">${esc(r.body)}</p>
         ${r.attachment_path ? `<div><button class="b b-line b-sm" type="button" data-op="view" data-path="${esc(r.attachment_path)}">${di('doc', 14)}Open attachment</button></div>` : ''}
-        ${f ? `<div><a class="b b-line b-sm" href="${B()}case/${f.id}/" data-link>Open ${esc(ref(f))}</a></div>` : ''}</div>
+        ${r.business_id ? `<p style="margin:0;font-size:13px;color:var(--m)">Business: ${esc(O.biz?.find((b) => b.id === r.business_id)?.name || (await q(sb.from('enc_businesses').select('name').eq('id', r.business_id)))?.[0]?.name || '—')}</p>` : ''}${f ? `<div><a class="b b-line b-sm" href="${B()}case/${f.id}/" data-link>Open ${esc(ref(f))}</a></div>` : ''}</div>
+        <div><a class="b b-ghost b-sm" href="${B()}customer/${r.owner_id}/" data-link>Customer 360</a></div>
       <div class="op-card"><h2 class="op-ct">Status</h2><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.entries(RQS).map(([k, [, t]]) => `<button class="b ${k === r.status ? 'b-blue' : 'b-line'} b-sm" type="button" data-op="rqst" data-id="${r.id}" data-v="${k}"${k === r.status ? ' disabled' : ''}>${t}</button>`).join('')}</div>
         <small style="font-size:12px;color:var(--f)">The customer sees this status on their request. Reply to them by phone${people.find((x) => x.id === r.owner_id)?.phone ? ` (${esc(people.find((x) => x.id === r.owner_id).phone)})` : ''} or from your own email until sending is switched on.</small></div></div>`);
   }
@@ -607,7 +652,7 @@ FLOW_ROUTES.unshift(
   [/^\/dashboard\/ops\/kyc\/([0-9a-f-]{36})\/?$/, (id) => view('kyc', () => kyc(id)), 'more'],
   [/^\/dashboard\/ops\/customers\/?$/, () => view('customers', customers), 'more'],
   [/^\/dashboard\/ops\/customer\/([0-9a-f-]{36})\/?$/, (id) => view('customers', () => customer(id)), 'more'],
-  [/^\/dashboard\/ops\/customer\/([0-9a-f-]{36})\/(filings|payments)\/?$/, (id, t) => view('customers', () => customer(id, t)), 'more'],
+  [/^\/dashboard\/ops\/customer\/([0-9a-f-]{36})\/(filings|payments|profile|team|support|documents)\/?$/, (id, t) => view('customers', () => customer(id, t)), 'more'],
   [/^\/dashboard\/ops\/payments\/?$/, () => view('payments', () => payments('confirm')), 'more'],
   [/^\/dashboard\/ops\/payments\/(paid|refunded)\/?$/, (t) => view('payments', () => payments(t)), 'more'],
   [/^\/dashboard\/ops\/pricing\/?$/, () => view('pricing', pricing), 'more'],
