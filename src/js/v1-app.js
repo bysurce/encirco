@@ -3,6 +3,8 @@
 // Everything shown comes from the account: profile, businesses, filings and filing events.
 import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } from './sb.js';
 import { ic } from './v1-icons.js';
+import { install as installFlows } from './v1-flows.js';
+const ROUTES = {};
 
 const BASE = '/dashboard/';
 const $ = (s, el = document) => el.querySelector(s);
@@ -98,7 +100,7 @@ function drawSide(path) {
 function drawHead(crumbs) {
   const name = D.profile?.full_name || D.user?.email;
   head.innerHTML = `<div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
-    <div class="ah1-r"><a class="ib1" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-theme>${ic(getTheme() === 'dark' ? 'Sun' : 'Moon', 16)}${getTheme() === 'dark' ? 'Light mode' : 'Dark mode'}</button><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
+    <div class="ah1-r"><a class="ib1" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
 }
 
 // ---------- Pieces ----------
@@ -174,8 +176,8 @@ function startNew() {
   return `<div class="ct1" style="gap:24px">
     <div><h1 class="h20">What do you want to start?</h1><p class="sub15">Pick one. We guide you through it on the next page and you only pay at the end.</p></div>
     <div class="nw-grid">
-      ${card(`${BASE}registrations/new/business-name/`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
-      ${card(`${BASE}registrations/new/company/`, 'Briefcase', 'Register a company', 'Limited company with CAC. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
+      ${card(`${BASE}registrations/new/?type=business-name`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
+      ${card(`${BASE}registrations/new/?type=company`, 'Briefcase', 'Register a company', 'Limited company with CAC. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
       ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
       ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
       ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
@@ -237,7 +239,6 @@ function settingsView(sub) {
       <div><button class="k-btn primary md" type="submit">Save changes</button></div>
     </form>
     <div class="k-card" style="padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span><b style="font-weight:500">Plan</b><br><small style="color:var(--text-secondary)">${pl.name}</small></span>${btn('secondary', 'Plan and billing', `${BASE}settings/billing/`)}</div>
-    <div class="k-card" style="padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px"><b style="font-weight:500">Appearance</b><div class="k-seg" role="group" aria-label="Appearance">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, t]) => `<button type="button" data-th="${k}" aria-pressed="${getTheme() === k}">${t}</button>`).join('')}</div></div>
     <div>${btn('ghost', 'Log out', '', 'data-signout')}</div></div>`;
 }
 const supportView = () => `<div class="ct1" style="max-width:820px"><div><h1 class="h20">Support</h1><p class="sub15">Talk to a filing agent by phone or chat.</p></div>
@@ -299,7 +300,9 @@ function render() {
   path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : '';
   const [a = '', b = '', c = ''] = path.split('/');
   let html, crumbs;
-  if (!a) { html = home(); crumbs = [['Home']]; }
+  let after = null;
+  if (ROUTES[a]) { const r = ROUTES[a](path.split('/').filter(Boolean).slice(1)); html = r.html; crumbs = r.crumbs; after = r.bind; }
+  else if (!a) { html = home(); crumbs = [['Home']]; }
   else if (a === 'new') { html = startNew(); crumbs = [['New']]; }
   else if (a === 'notifications') { html = notifications(b); crumbs = [['Notifications']]; }
   else if (SECTIONS[a]) { const f = D.filings.find((x) => x.id === b); html = section(a, b === 'new' ? (c ? 'new/' + c : 'new') : b || ''); crumbs = [[SECTIONS[a][0], f || b ? `${BASE}${a}/` : ''], ...(f ? [[D.biz.find((x) => x.id === f.business_id)?.name || SERVICE[f.filing_slug]]] : b === 'new' ? [['New']] : [])]; }
@@ -313,6 +316,7 @@ function render() {
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
   app.classList.remove('open');
   if (a === 'compass') bindCompass();
+  after?.();
 }
 function nav(href) { history.pushState(null, '', href); render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 window.addEventListener('popstate', render);
@@ -345,8 +349,6 @@ document.addEventListener('click', async (e) => {
   const me = t.closest('[data-me]');
   if (me) { const m = $('[data-memenu]'); m.hidden = !m.hidden; me.setAttribute('aria-expanded', String(!m.hidden)); return; }
   if (!t.closest('[data-memenu]')) { const m = $('[data-memenu]'); if (m) m.hidden = true; }
-  if (t.closest('[data-theme]')) { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); render(); return; }
-  const th = t.closest('[data-th]'); if (th) { setTheme(th.dataset.th); render(); return; }
   if (t.closest('[data-signout]')) { await sb.auth.signOut().catch(() => {}); location.replace('/login/'); return; }
   const nn = t.closest('[data-notnow]'); if (nn) { store.set('enc-notnow-' + nn.dataset.notnow, '1'); render(); return; }
   if (t.closest('[data-readall]')) {
@@ -370,6 +372,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- Boot ----------
+async function reload() {
+  const { data } = await sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false });
+  D.filings = data || [];
+  if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
+}
+installFlows({ D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
+  nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Replies in about 10 minutes, 8am to 8pm' });
+
 (async function boot() {
   if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }
   const { data: { session } } = await sb.auth.getSession();
@@ -378,7 +388,7 @@ document.addEventListener('keydown', (e) => {
   const [pr, bz, fs, pc, inv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered').order('created_at'),
-    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, data, amount_ngn, payment_status, submitted_at, registry_ref, rc_number, query_text, created_at, updated_at').order('created_at', { ascending: false }),
+    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time').eq('published', true),
     sb.from('enc_invites').select('email, role').eq('owner_id', D.user.id),
   ]);

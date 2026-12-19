@@ -1,0 +1,412 @@
+// V1 · 03 Registrations (Figma 412:269): list, empty state, new registration in six steps
+// (type, name, business details, directors and shareholders, IDs and signatures, review and pay),
+// submitted, record page (overview, documents, payments, activity), CAC query, reply, registered.
+// Filings are real rows in enc_filings; payment, name check and submission use the existing RPCs.
+// Nothing here claims a check or a payment that did not happen.
+
+let C;
+const REG = ['company', 'business-name'];
+const OTHER_REG = ['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'];
+const isReg = (f) => REG.includes(f.filing_slug) || OTHER_REG.includes(f.filing_slug);
+
+export function install(ctx) {
+  C = ctx;
+  C.ROUTES.registrations = registrations;
+}
+
+// ---------- shared kit pieces ----------
+export const esc = (s) => C.esc(s);
+const ic = (n, s = 18, c = '') => C.ic(n, s, c);
+const N = (n) => C.naira(n || 0);
+const dm = (iso, t = false) => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (t ? `, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''); };
+const dmy = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+export const field = (label, name, v = '', { type = 'text', ph = '', attrs = '', hint = '', pre = '' } = {}) => `<label class="k-field"><span>${label}</span><span class="k-box">${pre ? `<span class="pre">${pre}</span>` : ''}<input name="${name}" type="${type}" value="${esc(v)}" placeholder="${esc(ph)}" ${attrs}></span>${hint ? `<small class="k-hint">${hint}</small>` : ''}</label>`;
+export const area = (label, name, v = '', max = 500, ph = '') => `<label class="k-ta"><span class="k-label">${label}</span><textarea name="${name}" maxlength="${max}" placeholder="${esc(ph)}" data-count>${esc(v)}</textarea><span class="cnt" data-cnt>${String(v || '').length} / ${max}</span></label>`;
+export const select = (label, name, opts, v) => `<label class="k-field"><span>${label}</span><span class="k-box"><select name="${name}">${opts.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>${ic('Chevron down', 16)}</span></label>`;
+export const note = (icon, t, cls = '') => `<p class="nt1 ${cls}">${ic(icon, 16)}<span>${t}</span></p>`;
+export const steps = (title, list, cur, done, hrefOf) => `<nav class="stp" aria-label="${esc(title)} steps"><p>${esc(title)}</p>${list.map(([k, t], i) => { const st = k === cur ? 'cur' : done(k, i) ? 'done' : ''; const icon = st === 'cur' ? 'Radio button' : st === 'done' ? 'Check circle solid' : 'Circle'; return hrefOf && st !== 'cur' && (st === 'done' || i < list.findIndex((x) => x[0] === cur)) ? `<a class="${st}" href="${hrefOf(k)}" data-link>${ic(icon, 18)}${t}</a>` : `<span class="${st}"${st === 'cur' ? ' aria-current="step"' : ''}>${ic(icon, 18)}${t}</span>`; }).join('')}</nav>`;
+export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b>${p.gov_fee_ngn != null ? `<div class="r"><span>${p.gov_label || 'CAC fee'}</span><span style="color:var(--text-primary)">${N(p.gov_fee_ngn)}</span></div>` : ''}<div class="r"><span>Encirco service fee</span><span style="color:var(--text-primary)">${N(p.encirco_fee_ngn)}</span></div><div class="r"><span>VAT</span><span style="color:var(--text-primary)">${N(p.vat_ngn)}</span></div>${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div></div>` : '');
+export const hand = () => `<a class="nh1" href="${C.BASE}support/" data-link><span class="av1 s36" aria-hidden="true">${ic('Headphones', 18).replace('k-i', 'k-i" style="color:#fff')}</span><span class="c"><b>Need a hand?</b><small>${esc(C.agentLine())}</small></span>${ic('Chat', 18)}</a>`;
+export const actions = ({ back, draft = true, next = 'Continue', extra = '' } = {}) => `<div class="acts1">${back ? `<a class="k-btn secondary md" href="${back}" data-link>Back</a>` : ''}<span class="sp"></span>${extra}${draft ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">${next}</button></div><p class="k-err" role="alert" data-err></p>`;
+const docRow = (title, sub, ok, act = '') => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ok ? ic('Check circle', 18, 'ok') : act}</div>`;
+const dt = (k, v) => `<div class="dt1"><span>${esc(k)}</span><span>${v}</span></div>`;
+
+// Counter for textareas, inside the current view
+export function bindCommon(root) {
+  root.querySelectorAll('[data-count]').forEach((t) => t.addEventListener('input', () => { const c = t.parentElement.querySelector('[data-cnt]'); if (c) c.textContent = `${t.value.length} / ${t.maxLength}`; }));
+}
+
+// ---------- filings data ----------
+const price = (slug) => C.D.prices[slug] || null;
+const bizOf = (f) => C.D.biz.find((b) => b.id === f.business_id) || null;
+async function saveFiling(f, patch = {}) {
+  const row = { data: f.data, title: f.title, step: f.step, business_id: f.business_id, ...patch, updated_at: new Date().toISOString() };
+  const { data, error } = await C.sb.from('enc_filings').update(row).eq('id', f.id).select('*').single();
+  if (error) throw error;
+  Object.assign(f, data);
+  const i = C.D.filings.findIndex((x) => x.id === f.id); if (i >= 0) C.D.filings[i] = f; else C.D.filings.unshift(f);
+  return f;
+}
+async function createFiling(slug, data, title) {
+  const b = C.curBiz();
+  const { data: f, error } = await C.sb.from('enc_filings').insert({ owner_id: C.D.user.id, business_id: b?.id || null, filing_slug: slug, status: 'draft', payment_status: 'unpaid', title, step: 'name', data }).select('*').single();
+  if (error) throw error;
+  C.D.filings.unshift(f);
+  return f;
+}
+async function loadExtra(f) {
+  const [ev, docs, msgs, nc] = await Promise.all([
+    C.sb.from('enc_filing_events').select('*').eq('filing_id', f.id).order('created_at', { ascending: false }),
+    C.sb.from('enc_documents').select('id, name, path, size_bytes, mime, kind, person, verified, created_at').eq('filing_id', f.id).order('created_at'),
+    C.sb.from('enc_messages').select('*').eq('filing_id', f.id).order('created_at'),
+    C.sb.from('enc_name_checks').select('*').eq('filing_id', f.id).order('created_at', { ascending: false }).limit(1),
+  ]);
+  return { events: ev.data || [], docs: docs.data || [], msgs: msgs.data || [], nc: nc.data?.[0] || null };
+}
+const shortName = (d) => (d.names?.[0] || '').trim();
+const fullName = (f) => { const n = shortName(f.data || {}); if (!n) return f.title || C.SERVICE[f.filing_slug]; return f.filing_slug === 'company' && !/\b(ltd|limited)\b/i.test(n) ? `${n} Ltd` : n; };
+const pname = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
+
+// ---------- Registrations ----------
+const RSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Directors and shareholders'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
+const BNSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Proprietors'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
+
+function registrations(parts) {
+  const B = `${C.BASE}registrations/`;
+  const [a, b] = parts;
+  if (!a) return list(B);
+  if (a === 'new') {
+    const id = new URLSearchParams(location.search).get('id');
+    const f = id && C.D.filings.find((x) => x.id === id);
+    const step = b && RSTEPS.some((s) => s[0] === b) ? b : 'type';
+    if (step !== 'type' && !f) { history.replaceState(null, '', `${B}new/`); return newFlow(B, null, 'type'); }
+    if (f && f.status !== 'draft' && step !== 'review') return record(B, f, 'overview');
+    return newFlow(B, f, step);
+  }
+  const f = C.D.filings.find((x) => x.id === a);
+  if (!f) return list(B);
+  if (f.status === 'draft' && b !== 'reply') { const s = f.step && RSTEPS.some((x) => x[0] === f.step) ? f.step : 'type'; return newFlow(B, f, s); }
+  if (b === 'submitted') return submitted(B, f);
+  if (b === 'reply') return reply(B, f);
+  if (b === 'registered' || (f.status === 'approved' && !b)) return registered(B, f);
+  return record(B, f, b || 'overview');
+}
+
+function list(B) {
+  const tab = new URLSearchParams(location.search).get('t') || 'all';
+  const q = (new URLSearchParams(location.search).get('q') || '').toLowerCase();
+  const all = C.D.filings.filter(isReg);
+  const P = (s) => price(s)?.total_ngn;
+  if (!all.length) {
+    return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business with CAC</h1><p>A business name or a limited company. We check the name, prepare every form and file with CAC for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, including CAC fees and VAT.</small>` : ''}</div></div>` };
+  }
+  const rows = all.filter((f) => (tab === 'all' || (tab === 'co' ? f.filing_slug === 'company' : f.filing_slug === 'business-name')) && (!q || `${fullName(f)} ${f.rc_number || ''}`.toLowerCase().includes(q)));
+  const sub = (f) => (f.rc_number ? (f.filing_slug === 'company' ? `RC ${f.rc_number}` : `BN ${f.rc_number}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
+  const typ = (f) => ({ company: 'Limited company', 'business-name': 'Business name' }[f.filing_slug] || C.SERVICE[f.filing_slug]);
+  const upd = (f) => { const d = new Date(f.updated_at || f.created_at); return d.toDateString() === new Date().toDateString() ? 'Today' : dm(d); };
+  const tabs = [['all', 'All'], ['co', 'Companies'], ['bn', 'Business names']];
+  return { crumbs: [['Registrations']], html: `<div class="ls1">
+    <nav class="k-tabs" aria-label="Filter">${tabs.map(([k, t]) => `<a href="${B}${k === 'all' ? '' : `?t=${k}`}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+    <form class="k-tool" data-search role="search"><label class="k-search">${ic('Search', 16)}<input name="q" value="${esc(q)}" placeholder="Search registrations..." aria-label="Search registrations"></label><span class="sp"></span><a class="k-btn brand md" href="${B}new/" data-link>New registration</a></form>
+    <div class="tb2" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>
+    ${rows.map((f) => `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(f.filing_slug === 'business-name' ? 'Briefcase' : 'Building', 18)}</span><span style="min-width:0"><b>${esc(fullName(f))}</b><small>${esc(sub(f))}</small></span></span><span class="hm">${typ(f)}</span><span class="hm">${upd(f)}</span><span>${C.pill(f)}</span>${ic('Chevron right', 16)}</a>`).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">No registrations match.</span></div>'}</div></div>`,
+  bind: () => { const f = document.querySelector('[data-search]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); }); } };
+}
+
+// CAC naming rules we can apply on the spot (the real check is done by an agent with CAC after payment)
+const WEAK = /\b(global|nigeria|nig|services|enterprises?|ventures?|international|limited|ltd)\b/gi;
+const CONSENT = ['bank', 'insurance', 'federal', 'national', 'state', 'government', 'university', 'polytechnic', 'church', 'mosque', 'foundation', 'microfinance', 'mortgage', 'pharmacy', 'security', 'investment', 'oil', 'gas', 'petroleum', 'chartered'];
+function nameRules(n) {
+  const v = String(n || '').trim();
+  if (!v) return null;
+  if (v.length < 3) return ['bad', 'Warning circle', 'Use at least 3 letters.'];
+  const core = v.replace(WEAK, '').replace(/\s+/g, ' ').trim();
+  if (!core) return ['bad', 'Warning circle', 'Add a distinctive word. Names made only of words like Global, Nigeria, Services or Enterprises are refused.'];
+  const hit = CONSENT.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(v));
+  if (hit) return ['bad', 'Warning circle', `“${hit[0].toUpperCase() + hit.slice(1)}” needs consent from a regulator before CAC accepts it.`];
+  return ['', 'Info', 'We check this name with CAC after you pay, before anything is filed.'];
+}
+
+function newFlow(B, f, step) {
+  const d = f?.data || {};
+  const slug = f?.filing_slug || d.type || (new URLSearchParams(location.search).get('type') === 'business-name' ? 'business-name' : 'company');
+  const co = slug === 'company';
+  const S = co ? RSTEPS : BNSTEPS;
+  const idx = S.findIndex((s) => s[0] === step);
+  const doneUpto = S.findIndex((s) => s[0] === (f?.step || 'type'));
+  const href = (k) => `${B}new/${k === 'type' ? '' : k + '/'}${f ? `?id=${f.id}` : ''}`;
+  const pr = price(slug);
+  const side = `<aside class="sd1">${summary(pr ? { ...pr, gov_label: 'CAC fee' } : null)}${hand()}</aside>`;
+  const back = idx > 0 ? href(S[idx - 1][0]) : null;
+  const wrap = (title, body, opts = {}) => ({ crumbs: [['Registrations', B], ['New registration']], html: `<div class="fl1">${steps('New registration', S, step, (k, i) => i < Math.max(doneUpto, idx) || (f && i <= doneUpto && k !== step), f ? href : null)}<form class="fm1" novalidate data-flow><h1>${title}</h1>${body}${actions({ back, ...opts })}</form>${side}</div>`, bind: () => bindFlow(B, f, step, S) });
+  const opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="type" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
+  if (step === 'type') {
+    const P = (s) => price(s);
+    return wrap('New registration', `<div class="cd2"><p class="q">What would you like to register?</p>
+      ${opt('business-name', 'Business name', P('business-name') ? `${N(P('business-name').total_ngn)} · usually ${P('business-name').typical_time}` : 'For sole traders and partnerships', slug === 'business-name')}
+      ${opt('company', 'Limited company', P('company') ? `${N(P('company').total_ngn)} · usually ${P('company').typical_time}` : 'Shares, directors and MEMART', slug === 'company')}
+      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '') || '', { ph: 'Chidera Ventures', attrs: 'required maxlength="120"' })}
+      ${field('Second choice (optional)', 'n2', d.names?.[1] || '', { ph: 'Chidera Fashion House', attrs: 'maxlength="120"' })}</div>`, { draft: Boolean(f) });
+  }
+  if (step === 'name') {
+    const r1 = nameRules(d.names?.[0]), r2 = nameRules(d.names?.[1]);
+    const sug = (d.names?.[0] || '').replace(WEAK, '').trim();
+    return wrap('Choose a name', `<div class="cd2"><p class="lead">CAC asks for two names in case the first is refused. We check both with CAC after you pay.</p>
+      ${field('First choice', 'n1', d.names?.[0] || '', { attrs: 'required maxlength="120" data-rule' })}<div data-r1>${r1 ? note(r1[1], esc(r1[2]), r1[0]) : ''}</div>
+      ${field('Second choice', 'n2', d.names?.[1] || '', { attrs: 'maxlength="120" data-rule' })}<div data-r2>${r2 ? note(r2[1], esc(r2[2]), r2[0]) : ''}</div>
+      ${r1?.[0] === 'bad' && sug ? `<p class="q" style="font-size:14px">Try one of these</p><div class="chips1">${[`${sug} Ventures`, `${sug} Atelier`, `${sug} Global Trading`].map((s) => `<button type="button" data-chip="${esc(s)}">${ic('Sparkle', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
+      ${note('Timer', 'After you pay, we reserve the name with CAC. You will see a 5 minute timer while we confirm it.')}
+      ${note('Info', 'Names that differ only by Global, Nigeria, Services or Enterprises are usually refused.')}</div>`);
+  }
+  if (step === 'details') {
+    const a = d.address || {};
+    return wrap(co ? 'About the business' : 'About the business', `<div class="cd2">
+      ${field('What does the business do?', 'activity', d.activity || C.curBiz()?.industry || '', { ph: 'Fashion design and retail of clothing', attrs: 'required maxlength="160"' })}
+      ${area('Describe it in your own words', 'description', d.description || '', 500, 'We design and sell ready-to-wear clothing for women in Lagos, online and from our studio in Ikeja.')}
+      ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja, Lagos', attrs: 'required maxlength="200" autocomplete="street-address"' })}
+      <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
+      ${co ? `${field('Share capital', 'share_capital', d.share_capital ? Number(d.share_capital).toLocaleString('en-NG') : '1,000,000', { pre: '₦', attrs: 'inputmode="numeric" required', hint: 'Minimum ₦100,000' })}${note('Info', 'Share capital above ₦1M adds stamp duty. Most small companies start at ₦1M.')}` : ''}</div>`);
+  }
+  if (step === 'people') {
+    const ds = d.directors || [];
+    const tot = Number(d.share_capital) || 1000000;
+    const row = (p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(pname(p)))}</span><span class="c"><b>${esc(pname(p))}</b><small>${esc(co ? `${p.role || 'Director'}${p.shares ? ` / ${Number(p.shares).toLocaleString('en-NG')} shares, ${Math.round((p.shares / tot) * 100)}%` : ''}` : p.role || 'Proprietor')}</small></span>${p.me ? '<span class="k-pill green">You</span>' : p.email ? '<span class="k-pill grey">Added</span>' : ''}<button type="button" class="ed" data-editp="${i}" aria-label="Edit ${esc(pname(p))}">${ic('Edit', 16)}</button></div>`;
+    return wrap(co ? 'Directors and shareholders' : 'Proprietors', `<div class="cd2"><div class="k-stack" data-people>${ds.map(row).join('') || '<p class="lead">Add everyone who will own or run the business.</p>'}</div>
+      <div data-pform hidden></div>
+      <button class="addl" type="button" data-addp>${ic('Plus', 16)}${co ? 'Add a director or shareholder' : 'Add a proprietor'}</button>
+      ${co ? select('Company secretary', 'secretary', [['none', 'Not needed for a small company'], ['director', 'One of the directors'], ['other', 'Someone else, we will ask for their details']], d.secretary || 'none') : ''}
+      ${ds.some((p) => !p.me) ? note('User plus', 'Your agent contacts each person to collect their ID and signature. You can also upload them on the next step.') : ''}</div>`);
+  }
+  if (step === 'ids') {
+    const ds = d.directors || [];
+    const have = (who, kind) => (C.docsCache || []).find((x) => x.person === who && x.kind === kind);
+    const up = (who, kind, label) => { const doc = have(who, kind); return docRow(`${who}, ${label}`, doc ? `Uploaded ${dm(doc.created_at)}` : `Waiting for ${who.split(' ')[0]}`, Boolean(doc), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${esc(who)}|${kind}"></label>`); };
+    return wrap('IDs and signatures', `<div class="cd2">${ds.map((p) => up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'signature', 'signature')).join('') || '<p class="lead">Add the people on the last step first.</p>'}
+      ${docRow('Passport photos', 'Taken from the ID, no upload needed', true)}
+      ${note('Bell', 'You can pay now. We file once everyone has signed, and remind them every day.')}</div>`);
+  }
+  // review
+  const ds = d.directors || [];
+  const tot = Number(d.share_capital) || 1000000;
+  const pay = f?.payment_status && f.payment_status !== 'unpaid';
+  return {
+    crumbs: [['Registrations', B], ['New registration']],
+    html: `<div class="fl1">${steps('New registration', S, 'review', () => true, f ? href : null)}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><div class="cd2">
+      ${dt(co ? 'Company' : 'Business name', esc(fullName(f)))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}
+      ${dt('Type', co ? `Limited company, ${tot <= 1000000 ? 'up to ₦1M shares' : `${N(tot)} shares`}` : 'Business name')}
+      ${dt(co ? 'Directors' : 'Proprietors', esc(ds.filter((p) => co ? /director/i.test(p.role || 'Director') : true).map(pname).join(', ') || '—'))}
+      ${co ? dt('Shareholders', esc(ds.filter((p) => p.shares).map((p) => `${pname(p)} ${Math.round((p.shares / tot) * 100)}%`).join(', ') || '—')) : ''}
+      ${dt('Address', esc(d.address?.street || '—'))}
+      <hr>
+      ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">CAC fee</span><span>${N(pr.gov_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(pr.encirco_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(pr.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
+      ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and the directors agree to this filing.</label>'}
+      ${note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and your agent sends the account to pay into. We file once it lands.')}</div>
+      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
+    bind: () => bindFlow(B, f, 'review', S),
+  };
+}
+
+function bindFlow(B, f, step, S) {
+  const fm = document.querySelector('[data-flow]'); if (!fm) return;
+  bindCommon(fm);
+  const err = (t) => { const e = fm.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
+  const idx = S.findIndex((s) => s[0] === step);
+  const nextHref = (ff) => `${B}new/${S[idx + 1][0]}/?id=${ff.id}`;
+  const busy = async (fn) => { const b = fm.querySelector('[type=submit]'); const t = b.textContent; b.disabled = true; b.textContent = 'Saving…'; try { await fn(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };
+  const collect = () => {
+    const d = { ...(f?.data || {}) };
+    const fd = new FormData(fm);
+    if (step === 'type') { d.type = fd.get('type') || 'company'; d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean); }
+    if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
+    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
+    if (step === 'people' && fd.has('secretary')) d.secretary = fd.get('secretary');
+    return d;
+  };
+  const check = (d) => {
+    if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
+    if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
+    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (!d.address?.street) return 'Add the registered address.'; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
+    if (step === 'people' && !(d.directors || []).length) return 'Add at least one person.';
+    return '';
+  };
+  // live name rules
+  fm.querySelectorAll('[data-rule]').forEach((inp, i) => inp.addEventListener('input', () => { const r = nameRules(inp.value); const box = fm.querySelector(i ? '[data-r2]' : '[data-r1]'); if (box) box.innerHTML = r ? note(r[1], esc(r[2]), r[0]) : ''; }));
+  fm.querySelectorAll('[data-chip]').forEach((b) => b.addEventListener('click', () => { fm.n1.value = b.dataset.chip; fm.n1.dispatchEvent(new Event('input')); }));
+  fm.querySelector('[data-draft]')?.addEventListener('click', () => busy(async () => { if (!f) return; await saveFiling(f, { data: collect() }); C.toast('Draft saved.'); }));
+  // people editor
+  if (step === 'people') {
+    const box = fm.querySelector('[data-pform]');
+    const co = f.filing_slug === 'company';
+    const open = (i) => {
+      const p = i != null ? f.data.directors[i] : { first: '', last: '', role: co ? 'Director and shareholder' : 'Proprietor', email: '', phone: '', shares: '' };
+      box.hidden = false;
+      box.innerHTML = `<div class="cd2" style="box-shadow:inset 0 0 0 1px var(--border-strong)"><div class="ob1-row">${field('First name', 'pf', p.first)}${field('Last name', 'pl', p.last)}</div>${co ? select('Role', 'pr', ['Director and shareholder', 'Director', 'Shareholder'], p.role) : ''}${co ? field('Shares', 'ps', p.shares || '', { attrs: 'inputmode="numeric"' }) : ''}<div class="ob1-row">${field('Email', 'pe', p.email || '', { type: 'email' })}${field('Phone', 'pp', p.phone || '', { type: 'tel' })}</div><div class="acts1">${i != null && !p.me ? '<button class="k-btn ghost md" type="button" data-pdel>Remove</button>' : ''}<span class="sp"></span><button class="k-btn secondary md" type="button" data-pcancel>Cancel</button><button class="k-btn primary md" type="button" data-psave>${i != null ? 'Save' : 'Add'}</button></div></div>`;
+      box.querySelector('[data-pcancel]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
+      box.querySelector('[data-pdel]')?.addEventListener('click', () => busy(async () => { f.data.directors.splice(i, 1); await saveFiling(f); C.render(); }));
+      box.querySelector('[data-psave]').onclick = () => busy(async () => {
+        const g = (n) => String(box.querySelector(`[name=${n}]`)?.value || '').trim();
+        const np = { ...p, id: p.id || crypto.randomUUID(), first: g('pf'), last: g('pl'), email: g('pe'), phone: g('pp') };
+        if (co) { np.role = g('pr'); np.shares = Number(g('ps').replace(/[^\d]/g, '')) || 0; }
+        if (!np.first || !np.last) return err('Add their first and last name.');
+        f.data.directors = f.data.directors || [];
+        if (i != null) f.data.directors[i] = np; else f.data.directors.push(np);
+        if (co) f.data.shareholders = f.data.directors.filter((x) => x.shares).map((x) => ({ name: pname(x), shares: x.shares }));
+        await saveFiling(f); C.render();
+      });
+      box.querySelector('input')?.focus();
+    };
+    fm.querySelector('[data-addp]').addEventListener('click', () => open(null));
+    fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
+  }
+  // uploads
+  if (step === 'ids') {
+    fm.querySelectorAll('[data-up]').forEach((inp) => inp.addEventListener('change', () => busy(async () => {
+      const file = inp.files?.[0]; if (!file) return;
+      if (file.size > 10 * 1024 * 1024) return err('Files up to 10 MB.');
+      const [who, kind] = inp.dataset.up.split('|');
+      const path = `${C.D.user.id}/${f.id}/${kind}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
+      const { error } = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error;
+      const { data: doc, error: e2 } = await C.sb.from('enc_documents').insert({ owner_id: C.D.user.id, business_id: f.business_id, filing_id: f.id, folder: 'Registration', name: `${who}, ${kind === 'nin' ? 'NIN slip' : 'signature'}`, path, size_bytes: file.size, mime: file.type, kind, person: who }).select('*').single(); if (e2) throw e2;
+      C.docsCache = [...(C.docsCache || []), doc]; C.render();
+    })));
+  }
+  fm.addEventListener('submit', (e) => {
+    e.preventDefault(); err('');
+    if (step === 'review') {
+      if (!fm.agree?.checked) return err('Tick the box to confirm the details.');
+      return busy(async () => {
+        if (!f.data.names?.length) throw new Error('Add a name first.');
+        const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r1.error) throw r1.error;
+        const r2 = await C.sb.rpc('enc_request_name_check', { p_filing: f.id, p_names: f.data.names }); if (r2.error && !/already/i.test(r2.error.message)) throw r2.error;
+        const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
+        await C.reload(); C.nav(`${B}${f.id}/submitted/`);
+      });
+    }
+    const d = collect();
+    const m = check(d); if (m) return err(m);
+    busy(async () => {
+      let ff = f;
+      if (!ff) ff = await createFiling(d.type, d, `Register ${d.names[0]}`);
+      else if (step === 'type' && d.type !== ff.filing_slug) await saveFiling(ff, { data: d, filing_slug: d.type });
+      else ff.data = d;
+      ff.step = S[idx + 1][0];
+      ff.title = `Register ${d.names?.[0] || ''}`.trim();
+      await saveFiling(ff, { data: ff.data });
+      if (step === 'people' || step === 'ids') { const { data } = await C.sb.from('enc_documents').select('*').eq('filing_id', ff.id); C.docsCache = data || []; }
+      C.nav(nextHref(ff));
+    });
+  });
+}
+
+function submitted(B, f) {
+  const p = f.payment_status;
+  return {
+    crumbs: [['Registrations', B], ['New registration']],
+    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Your agent sends the account to pay into.`} We will message you if CAC asks anything.</p></div>
+      <div class="cd2"><div class="tl1">${timeline(f).map(([s, t, sub]) => `<div class="${s}">${ic(s === 'done' ? 'Check circle' : s === 'now' ? 'Spinner' : s === 'warn' ? 'Warning circle' : 'Clock', 20)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></div>
+      <div class="acts1"><span class="sp"></span><a class="k-btn brand md" href="${B}${f.id}/" data-link>View registration</a></div></div><aside class="sd1">${hand()}</aside></div>`,
+  };
+}
+
+// Progress, from the real filing state
+function timeline(f, nc) {
+  const paid = f.payment_status === 'paid';
+  const n = nc || f.name_check;
+  const name = fullName(f);
+  const reserved = n?.status === 'reserved' || f.registry_ref || ['in_review', 'query', 'approved'].includes(f.status);
+  const filed = Boolean(f.registry_ref) || ['in_review', 'query', 'approved'].includes(f.status);
+  return [
+    [paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
+    [reserved ? 'done' : paid ? 'now' : 'wait', 'Name reserved', reserved ? `${n?.reserved_name || name}${n?.decided_at ? ', ' + dm(n.decided_at) : ''}` : 'Checked with CAC after payment'],
+    [filed ? 'done' : 'wait', 'Filed with CAC', f.registry_ref ? `Reference ${f.registry_ref}` : 'Your agent files the documents'],
+    [f.status === 'query' ? 'warn' : f.status === 'approved' ? 'done' : filed ? 'now' : 'wait', 'CAC review', f.status === 'query' ? 'Query raised, waiting for you' : f.status === 'approved' ? 'Approved' : `Usually ${price(f.filing_slug)?.typical_time || '2 to 5 working days'}`],
+    [f.status === 'approved' ? 'done' : 'wait', f.filing_slug === 'company' ? 'Certificate, CTC and TIN' : 'Certificate', f.status === 'approved' ? 'In your documents' : 'We send them here'],
+  ];
+}
+
+function record(B, f, tab) {
+  const name = fullName(f), biz = bizOf(f), co = f.filing_slug === 'company';
+  const X = C.extra?.[f.id];
+  if (!X) { loadExtra(f).then((x) => { C.extra = { ...(C.extra || {}), [f.id]: x }; C.render(); }); }
+  const x = X || { events: [], docs: [], msgs: [], nc: null };
+  const tabs = [['overview', 'Overview'], ['documents', 'Documents'], ['payments', 'Payments'], ['activity', 'Activity']];
+  const T = tabs.some((t) => t[0] === tab) ? tab : 'overview';
+  const tl = timeline(f, x.nc);
+  const act = [...x.events.map((e) => ({ t: e.title, at: e.created_at })), ...x.msgs.map((m) => ({ t: `${m.sender === 'customer' ? 'You' : m.author_name || 'Your agent'}: ${m.body}`, at: m.created_at }))].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const ds = f.data?.directors || [];
+  const tot = Number(f.data?.share_capital) || 0;
+  const agent = f.assignee_name || x.nc?.agent_name || null;
+  const q = f.status === 'query';
+  let body = '';
+  if (T === 'overview') {
+    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>CAC raised a query</b><small>Reply within 30 days or the application is cancelled.</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>From CAC</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+      <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
+      <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from your agent and CAC appear here.</p>'}`;
+  } else if (T === 'documents') {
+    body = `<h2>Documents</h2>${x.docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="em1">Your certificate and CAC documents appear here once issued.</p>'}`;
+  } else if (T === 'payments') {
+    const pr = price(f.filing_slug);
+    body = `<h2>Payments</h2><div class="cd2">${pr ? `${dt('CAC fee', N(pr.gov_fee_ngn))}${dt('Encirco service fee', N(pr.encirco_fee_ngn))}${dt('VAT', N(pr.vat_ngn))}<hr>` : ''}${dt('Total', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Requested, waiting for your transfer' : 'Not paid')}</div>`;
+  } else {
+    body = `<h2>Activity</h2>${act.map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">No activity yet.</p>'}
+      <form class="cm1" data-msg><label class="sr" for="msgb">Message</label><textarea id="msgb" name="body" maxlength="2000" placeholder="Write a message to ${esc(agent ? agent.split(' ')[0] : 'your agent')}"></textarea><div class="bar"><button class="k-btn brand md" type="submit">Send</button></div></form>`;
+  }
+  const crumbs = [['Registrations', B], [name]];
+  return {
+    crumbs,
+    html: `<div class="rc1"><div class="rc1-m"><div class="rc1-h"><span class="lg">${esc(C.initials(name))}</span><div class="t"><h1>${esc(name)}</h1><span>${C.pill(f)}</span></div><a class="k-btn secondary md" href="${B}${f.id}/activity/" data-link>Message agent</a></div>
+      <div class="rc1-tabs"><nav class="k-tabs" aria-label="Registration">${tabs.map(([k, t]) => `<a href="${B}${f.id}/${k === 'overview' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>
+      <div class="rc1-b">${body}</div></div>
+      <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><span class="ph">${esc(C.initials(agent || 'Encirco'))}</span><span><b>${esc(agent || 'Encirco filing team')}</b><small>Filing agent, CAC</small></span></div><p>${esc(C.agentLine())}</p><a class="k-btn secondary md block" href="${B}${f.id}/activity/" data-link>Message ${esc(agent ? agent.split(' ')[0] : 'your agent')}</a></div>
+      <h3>Properties</h3>${ds.length ? `<h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(co ? `${/director/i.test(p.role || '') ? 'Director' : 'Shareholder'}${p.shares && tot ? `, ${Math.round((p.shares / tot) * 100)}%` : ''}` : 'Proprietor')}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
+      <h4>Details</h4>${dt('Type', co ? 'Limited company' : 'Business name')}${dt(co ? 'RC number' : 'BN number', esc(f.rc_number || 'Issued after approval'))}${co && tot ? dt('Share capital', N(tot)) : ''}${dt('Address', esc(f.data?.address?.street || biz?.state || '—'))}${f.registry_ref ? dt('Reference', esc(f.registry_ref)) : ''}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
+    bind: () => {
+      document.querySelector('[data-msg]')?.addEventListener('submit', async (e) => {
+        e.preventDefault(); const fm = e.target; const body = fm.body.value.trim(); if (!body) return;
+        const { data, error } = await C.sb.from('enc_messages').insert({ filing_id: f.id, owner_id: C.D.user.id, sender: 'customer', body }).select('*').single();
+        if (error) return C.toast(C.friendly(error));
+        C.extra[f.id].msgs.push(data); C.toast('Sent to your agent.'); C.render();
+      });
+      document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); }));
+    },
+  };
+}
+
+function reply(B, f) {
+  const sug = f.data?.query_suggestion || '';
+  return {
+    crumbs: [['Registrations', B], ['Reply to CAC']],
+    html: `<div class="fl1 wide" style="padding-left:48px"><form class="fm1" novalidate data-reply><h1>Reply to CAC</h1>${f.query_text ? `<div class="qb1"><b>From CAC</b><p>${esc(f.query_text)}</p></div>` : ''}<div class="cd2">
+      ${area('Your reply', 'body', sug, 1000, 'Fashion design and retail of clothing and accessories')}
+      ${sug ? `<label class="k-ocard"><input type="checkbox" name="use" checked>${ic('Check circle', 22)}<span class="t"><b>Use the suggested wording</b><small>Our agent checked it against CAC codes</small></span></label>` : ''}
+      ${note('Info', 'No extra fee. Your agent refiles and CAC usually answers in 2 working days.')}</div>
+      <div class="acts1"><a class="k-btn secondary md" href="${B}${f.id}/" data-link>Cancel</a><span class="sp"></span><button class="k-btn brand md" type="submit">Send reply</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
+    bind: () => {
+      const fm = document.querySelector('[data-reply]'); bindCommon(fm);
+      fm.addEventListener('submit', async (e) => {
+        e.preventDefault(); const body = fm.body.value.trim(); if (!body) { fm.querySelector('[data-err]').textContent = 'Write your reply.'; return; }
+        const { error } = await C.sb.from('enc_messages').insert({ filing_id: f.id, owner_id: C.D.user.id, sender: 'customer', kind: 'query_reply', body });
+        if (error) { fm.querySelector('[data-err]').textContent = C.friendly(error); return; }
+        C.extra = { ...(C.extra || {}) }; delete C.extra[f.id];
+        C.toast('Reply sent to your agent. They refile it with CAC.'); C.nav(`${B}${f.id}/`);
+      });
+    },
+  };
+}
+
+function registered(B, f) {
+  const name = fullName(f), co = f.filing_slug === 'company';
+  const X = C.extra?.[f.id];
+  if (!X) loadExtra(f).then((x) => { C.extra = { ...(C.extra || {}), [f.id]: x }; C.render(); });
+  const docs = X?.docs || [];
+  return {
+    crumbs: [['Registrations', B], [`${name} is registered`]],
+    html: `<div class="fl1 wide" style="padding-left:48px"><div class="fm1"><span class="okb">${ic('Certificate', 28)}</span><h1>${esc(name)} is registered</h1><div class="cd2">
+      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${f.rc_number}` : 'Your agent adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
+      ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="lead">Your certificate and CAC documents appear here once your agent uploads them.</p>'}
+      <p class="q" style="font-size:14px">What most businesses do next</p>
+      <div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a></div></div>
+      <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See all documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
+    bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); })),
+  };
+}

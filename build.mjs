@@ -145,7 +145,7 @@ ${article ? `<meta property="article:published_time" content="${article.publishe
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-${body === 'ob-page' || body === 'app' || body === 'pp' || /^v1\b/.test(body || '') ? '<script>try{var t=localStorage.getItem("enc-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>\n' : ''}${/^v1\b/.test(body || '') ? '<link rel="stylesheet" href="/css/kit.css">\n' : `<link rel="stylesheet" href="/css/styles.css">
+${body === 'ob-page' || body === 'app' || body === 'pp' ? '<script>try{var t=localStorage.getItem("enc-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>\n' : ''}${/^v1\b/.test(body || '') ? '<link rel="stylesheet" href="/css/kit.css">\n' : `<link rel="stylesheet" href="/css/styles.css">
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/web.css">
 <link rel="stylesheet" href="/css/motion.css">
