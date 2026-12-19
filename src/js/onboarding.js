@@ -113,7 +113,7 @@ document.querySelectorAll('[data-oauth]').forEach((btn) => btn.addEventListener(
   const m = msg('email');
   if (needsConfig(m)) return;
   const provider = btn.dataset.oauth;
-  const label = provider === 'google' ? 'Google' : 'Apple';
+  const label = provider === 'google' ? 'Google' : 'X';
   const p = await getProviders();
   if (!p[provider]) return setMsg(m, `${label} sign-in isn’t available yet. Continue with your email instead.`);
   btn.disabled = true;
