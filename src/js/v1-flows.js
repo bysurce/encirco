@@ -110,6 +110,11 @@ const witnessBlock = (w = {}) => { const own = w.by === 'own'; return `<fieldset
     ${field('Home address', 'w_address', w.address || '', { attrs: 'required maxlength="200"' })}
     ${field('Occupation', 'w_occ', w.occupation || '', { attrs: 'required maxlength="60"' })}
   </div></fieldset>`; };
+// Share capital in words, as CAC forms write it: 1000000 -> "One million naira".
+const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const w999 = (n) => { const h = Math.floor(n / 100), r = n % 100; const t = r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? '-' + ONES[r % 10] : ''); return [h ? ONES[h] + ' hundred' : '', t].filter(Boolean).join(h && t ? ' and ' : ''); };
+export const nairaWords = (v) => { let n = Math.floor(Number(v) || 0); if (!n) return 'Zero naira'; const parts = []; for (const [k, u] of [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [1, '']]) { const q = Math.floor(n / k); if (q) { parts.push(w999(q) + (u ? ' ' + u : '')); n %= k; } } const s = parts.join(' ').replace(/\s+/g, ' ').trim() + ' naira'; return s[0].toUpperCase() + s.slice(1); };
 const fullAddr = (a) => [a?.street, a?.state].filter(Boolean).join(', ');
 const hasLtd = (n) => /\b(limited|ltd\.?)\s*$/i.test(String(n || '').trim());
 const addLtd = (n) => `${String(n || '').trim().replace(/\s+(ltd\.?|limited)\s*$/i, '')} Limited`;
@@ -143,7 +148,7 @@ const REGCFG = {
   label: 'Registrations', role: 'Your agent at Encirco', regulator: 'the Corporate Affairs Commission',
   name: (f) => fullName(f), sub: (f) => (f.filing_slug === 'company' ? 'Private company limited by shares' : 'Business name'),
   timeline: (f, x) => timeline(f, x?.nc), queryTitle: 'A quick question about your filing', queryFrom: 'From the Corporate Affairs Commission', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen refiles and the Corporate Affairs Commission usually answers in 2 working days.',
-  props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', N(tot)]] : []), ['Address', fullAddr(f.data?.address) || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
+  props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', `${N(tot)}, ${nairaWords(tot).toLowerCase()}`]] : []), ['Address', fullAddr(f.data?.address) || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
   people: true, gov_label: 'CAC fee',
 };
 export { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic };
@@ -242,7 +247,7 @@ function newFlow(B, f, step) {
       ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja', attrs: 'required maxlength="200" autocomplete="street-address"' })}
       ${field('State', 'state', a.state || C.curBiz()?.state || '', { ph: 'Start typing, e.g. Lagos', attrs: 'required maxlength="40" list="ng-states" autocomplete="address-level1"' })}<datalist id="ng-states">${NG_STATES.map((x) => `<option value="${x}">`).join('')}</datalist>
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
-      ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label>`; })()}
+      ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span><small class="k-hint" data-scw>In words: ${nairaWords(cur)}</small></label>`; })()}
         <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>`);
   }
   if (step === 'people') {
@@ -295,7 +300,7 @@ function newFlow(B, f, step) {
       <p class="lead">Check everything below before you pay. This is what we send to the Corporate Affairs Commission.</p>
       ${probs.length ? `<div class="rv1-x">${ic('Warning circle', 18)}<div><b>Fix ${probs.length === 1 ? 'this' : 'these'} before you pay</b>${probs.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>` : ''}
       ${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
-      ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', esc(N(tot))) : ''}`)}
+      ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
       ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc({ none: 'Not needed for a small company', director: 'One of the directors', other: 'Someone else' }[d.secretary || 'none'])) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}
       ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
       <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
@@ -312,6 +317,7 @@ function bindFlow(B, f, step, S) {
   bindCommon(fm);
   // Type step: switching between business name and company updates the name label and the order summary straight away.
   fm.querySelector('[data-sc]')?.addEventListener('change', (e) => {
+    const w = fm.querySelector('[data-scw]'); if (w) w.textContent = `In words: ${nairaWords(e.target.value)}`;
     const os = document.querySelector('.sd1 .os1'), p = withSC(price('company'), e.target.value);
     if (os && p) os.outerHTML = summary({ ...p, gov_label: 'CAC fee' });
   });
