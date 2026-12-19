@@ -448,7 +448,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
     sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
-    sb.from('enc_filing_prices').select('slug, total_ngn, typical_time').eq('published', true),
+    sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
     sb.rpc('enc_my_access'),
   ]);

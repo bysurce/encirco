@@ -235,6 +235,14 @@ function newFlow(B, f, step) {
 function bindFlow(B, f, step, S) {
   const fm = document.querySelector('[data-flow]'); if (!fm) return;
   bindCommon(fm);
+  // Type step: switching between business name and company updates the name label and the order summary straight away.
+  if (step === 'type') fm.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', () => {
+    const co = r.value === 'company';
+    const lab = fm.querySelector('input[name=n1]')?.closest('.k-field')?.firstElementChild;
+    if (lab) lab.textContent = co ? 'Company name' : 'Business name';
+    const os = document.querySelector('.sd1 .os1'), p = price(r.value);
+    if (os && p) os.outerHTML = summary({ ...p, gov_label: 'CAC fee' });
+  }));
   const err = (t) => { const e = fm.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
   const idx = S.findIndex((s) => s[0] === step);
   const nextHref = (ff) => `${B}new/${S[idx + 1][0]}/?id=${ff.id}`;
