@@ -772,7 +772,7 @@ async function createKey({ name, env, scopes }) {
   return { key, id: data.id };
 }
 const MCP_URL = 'https://mcp.encir.co/mcp';
-const QUICK = `curl https://encir.co/api/v1/names/check \\
+const QUICK = `curl https://encir.co/v1/names/check/ \\
   -H "Authorization: Bearer $ENCIRCO_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{ "type": "company", "names": ["Lagos Bakehouse Limited"] }'

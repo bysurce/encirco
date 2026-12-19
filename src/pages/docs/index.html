@@ -28,7 +28,7 @@
   <p id="auth">Create a test key in the Partner portal under API keys. Test keys start with <code>enc_test_</code>: nothing is filed and nobody is emailed. Then check a name:</p>
   <div class="w-code">
     <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#qs-code">[[i:copy:13]]Copy</button></div>
-<pre id="qs-code"><span class="p">$ curl https://encir.co/api/v1/names/check \</span>
+<pre id="qs-code"><span class="p">$ curl https://encir.co/v1/names/check/ \</span>
     -H "Authorization: Bearer $ENCIRCO_KEY" \
     -H "Content-Type: application/json" \
     -d '{ "type": "company", "names": ["Lagos Bakehouse Limited"] }'

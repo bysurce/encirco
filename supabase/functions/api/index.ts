@@ -1,5 +1,5 @@
 // Encirco API v1 — embed Nigerian company and business-name registration in your own product.
-// Base URL: https://encir.co/api/v1  (also https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1)
+// Base URL: https://encir.co/v1  (also https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1)
 // Auth:     Authorization: Bearer enc_live_… | enc_test_…   (keys from the Partner portal → API keys)
 // Test keys create sandbox registrations: nothing is filed, nobody is emailed, and you can move them through
 // every status with POST /v1/test/incorporations/:id/advance.

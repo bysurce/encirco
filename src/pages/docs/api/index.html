@@ -9,7 +9,7 @@
   <h1 id="overview">Encirco API</h1>
   <p class="w-lead">Register Nigerian limited companies and business names from inside your own product. You collect the details in your own screens; Encirco reserves the name, files with the Corporate Affairs Commission, handles queries and sends back the certificate.</p>
 
-  <div class="w-url"><span class="lab">Base URL</span><code id="api-base">https://encir.co/api/v1</code><button class="copy" type="button" data-copy="#api-base">Copy</button></div>
+  <div class="w-url"><span class="lab">Base URL</span><code id="api-base">https://encir.co/v1/</code><button class="copy" type="button" data-copy="#api-base">Copy</button></div>
 
   <h2 id="how">How it works</h2>
   <ol class="w-steps">
@@ -23,7 +23,7 @@
   <h2 id="auth">Authentication</h2>
   <p>Create API keys in the Partner portal under <b>API keys</b>. Send the key as a Bearer token on every request. Keys are secret: use them from your server, never from a browser or app.</p>
   <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-auth">[[i:copy:13]]Copy</button></div>
-<pre id="ex-auth"><span class="p">$ curl https://encir.co/api/v1 \</span>
+<pre id="ex-auth"><span class="p">$ curl https://encir.co/v1/ \</span>
   -H "Authorization: Bearer $ENCIRCO_KEY"</pre></div>
 <pre class="w-res">{
   "object": "account",
@@ -45,6 +45,7 @@
   <h2 id="conventions">Requests and responses</h2>
   <ul class="w-checks">
     <li>[[i:check]]<span>Send JSON with <code>Content-Type: application/json</code>. Every response is JSON.</span></li>
+    <li>[[i:check]]<span>End paths with a slash, like <code>/v1/incorporations/</code>. Without it you get a <code>308</code> redirect to the same path with the slash (most HTTP clients follow it; with curl add <code>-L</code>).</span></li>
     <li>[[i:check]]<span>Amounts are whole naira in <code>NGN</code>, all in (government fees, Encirco fee and VAT).</span></li>
     <li>[[i:check]]<span>Dates are ISO 8601 (<code>2026-12-20T10:15:00Z</code>); dates of birth are <code>YYYY-MM-DD</code>.</span></li>
     <li>[[i:check]]<span>Every response has a <code>request-id</code> header. Include it when you contact us.</span></li>
@@ -139,7 +140,7 @@
     <div class="w-param"><p class="h"><code>metadata</code><span>object</span></p><p>Your own data, up to 4 KB.</p></div>
   </div>
   <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-create">[[i:copy:13]]Copy</button></div>
-<pre id="ex-create"><span class="p">$ curl https://encir.co/api/v1/incorporations \</span>
+<pre id="ex-create"><span class="p">$ curl https://encir.co/v1/incorporations/ \</span>
   -H "Authorization: Bearer $ENCIRCO_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: cust_8812-incorporate" \
@@ -231,7 +232,7 @@
     </tbody>
   </table></div>
   <div class="w-code"><div class="w-code-h"><span>Request</span><button class="copy" type="button" data-copy="#ex-doc">[[i:copy:13]]Copy</button></div>
-<pre id="ex-doc"><span class="p">$ curl https://encir.co/api/v1/incorporations/$ID/documents \</span>
+<pre id="ex-doc"><span class="p">$ curl https://encir.co/v1/incorporations/$ID/documents/ \</span>
   -H "Authorization: Bearer $ENCIRCO_KEY" \
   -H "Content-Type: application/json" \
   -d "{
@@ -351,7 +352,7 @@ export function verify(rawBody, header, secret) {
   <h2 id="flow">A full flow</h2>
   <div class="w-code"><div class="w-code-h"><span>Node.js</span><button class="copy" type="button" data-copy="#ex-flow">[[i:copy:13]]Copy</button></div>
 <pre id="ex-flow">const api = (path, method = "GET", body) =>
-  fetch(`https://encir.co/api/v1${path}`, {
+  fetch(`https://encir.co/v1${path}/`, {
     method,
     headers: {
       Authorization: `Bearer ${process.env.ENCIRCO_KEY}`,
