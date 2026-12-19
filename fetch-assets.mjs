@@ -40,6 +40,11 @@ const files = {
   // Share thumbnail (Figma frame "THumbnail", Favicon page); cropped to 1200x630 by gen-raster.mjs
   'og-source.png': A + '7303ae79-21f9-4452-af93-f079741bdec9.png',
   'mark-blue.svg': A + '3e169289-7fe0-41da-b718-5416c440e741/4cb8f5a91d08ba24.svg',
+  // V1 · 01 Onboarding photo panels (Figma 81:1030)
+  'v1-verify.jpg': A + '5faf65e7-fe08-43ae-91fc-19c6d084a998',
+  'v1-about.jpg': A + '693d3826-3774-47c8-8c95-65d73f295cec',
+  'v1-need.jpg': A + '5d74f79e-bab0-4354-b735-4226588bcc43',
+  'v1-business.jpg': A + '05324c92-864b-4790-875a-556991b4b156',
   'bank-premiumtrust.png': A + '9a89448d-0c09-4148-a93b-3da92e0e6d14',
 };
 

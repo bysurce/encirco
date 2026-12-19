@@ -1,0 +1,394 @@
+// Encirco V1 web app: Kit / Sidebar + Kit / App header shell and the V1 · 02 Home page (Figma 412:265):
+// Home (with plan banners from V1 · 01 10a–10c), Start something new, Notifications, Search (⌘K) and the business switcher.
+// Everything shown comes from the account: profile, businesses, filings and filing events.
+import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } from './sb.js';
+import { ic } from './v1-icons.js';
+
+const BASE = '/dashboard/';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const app = $('[data-app]'), side = $('[data-side]'), head = $('[data-head]'), view = $('[data-view]'), layer = $('[data-layer]'), toastEl = $('[data-toast]');
+const naira = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
+const first = (s) => String(s || '').trim().split(/\s+/)[0] || '';
+const initials = (s) => String(s || '?').trim().split(/\s+/).filter((w) => /[a-z0-9]/i.test(w) && !/^(ltd|limited|plc|and|&)$/i.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const toast = (t) => { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true; }, 4200); };
+
+const D = { user: null, profile: null, biz: [], filings: [], events: [], prices: {}, invites: [] };
+const SERVICE = { company: 'Company registration', 'business-name': 'Business name', scuml: 'SCUML certificate', trademark: 'Trademark', 'annual-returns': 'Annual returns', 'change-of-directors': 'Change of directors', 'change-of-address': 'Change of registered address', 'share-capital': 'Increase share capital', 'bank-account': 'Business bank account' };
+const REG = ['company', 'business-name'];
+const OPEN = (f) => !['approved', 'rejected', 'draft'].includes(f.status);
+
+// ---------- Plan ----------
+function plan() {
+  const p = D.profile || {};
+  const onTrial = p.trial_ends_at && new Date(p.trial_ends_at) > new Date();
+  if (!p.plan || p.plan === 'starter' || (p.trial_ends_at && !onTrial && p.plan !== 'starter' && p.trial_used && !p.paid)) return { slug: 'starter', name: 'Free', trial: false };
+  return { slug: p.plan, name: { growth: 'Growth', firms: 'Scale', enterprise: 'Enterprise' }[p.plan] || 'Growth', trial: Boolean(onTrial), ends: p.trial_ends_at ? new Date(p.trial_ends_at) : null };
+}
+const curBiz = () => D.biz.find((b) => b.id === store.get('enc-biz')) || D.biz[0] || null;
+const bizName = (b = curBiz()) => b?.name || 'your business';
+
+// ---------- Dates ----------
+const time = (d) => d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', ' ').toLowerCase();
+function when(iso, { short = false } = {}) {
+  const d = new Date(iso), now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 864e5);
+  if (short) return diff === 0 ? time(d) : diff < 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  if (diff === 0) return `Today, ${time(d)}`;
+  if (diff === 1) return `Yesterday, ${time(d)}`;
+  if (diff < 7) return `${d.toLocaleDateString('en-GB', { weekday: 'short' })}, ${time(d)}`;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+
+// ---------- Status language ----------
+function status(f) {
+  const s = f.filing_slug;
+  if (f.status === 'query') return ['red', 'Needs you', 'CAC has a question'];
+  if (f.status === 'approved') return ['green', 'Approved', s === 'bank-account' ? 'Active' : 'Certificate ready'];
+  if (f.status === 'rejected') return ['red', 'Rejected', 'Not accepted'];
+  if (f.status === 'draft') return ['grey', 'Draft', 'Draft, not sent yet'];
+  if (s === 'scuml') return ['blue', 'With EFCC', 'With EFCC, usually 5–10 days'];
+  if (s === 'trademark') return ['grey', 'Waiting', 'Registry review, 3–6 months'];
+  if (s === 'bank-account') return ['blue', 'With the bank', 'Usually 1–2 days'];
+  if (f.status === 'in_review' || f.registry_ref) return ['purple', 'With CAC', 'In review with CAC'];
+  return ['blue', 'In review', 'With Encirco, we check it before it goes to CAC'];
+}
+const pill = (f) => { const [t, l] = status(f); return `<span class="k-pill ${t}">${l}</span>`; };
+const fTitle = (f) => `${f.filing_slug === 'trademark' && f.data?.mark ? `Trademark “${esc(f.data.mark)}”` : esc(f.title || SERVICE[f.filing_slug] || 'Filing')}${D.biz.find((b) => b.id === f.business_id) && f.filing_slug !== 'trademark' ? `, ${esc(D.biz.find((b) => b.id === f.business_id).name)}` : ''}`;
+const sectionOf = (slug) => (REG.includes(slug) || slug?.startsWith('change') || slug === 'annual-returns' || slug === 'share-capital' ? 'registrations' : slug === 'scuml' ? 'scuml' : slug === 'trademark' ? 'trademarks' : slug === 'bank-account' ? 'bank-accounts' : 'registrations');
+const fHref = (f) => `${BASE}${sectionOf(f.filing_slug)}/${f.id}/`;
+
+// ---------- Notifications (derived from filings and their events) ----------
+function notes() {
+  const readAt = new Date(D.profile?.onboarding?.notif_read_at || 0);
+  const biz = (f) => D.biz.find((b) => b.id === f.business_id)?.name || '';
+  const need = D.filings.filter((f) => f.status === 'query').map((f) => ({ id: 'q' + f.id, at: f.updated_at || f.created_at, need: true, icon: 'Alert', tone: 'warn', title: `CAC has a question about ${biz(f) || 'your filing'}`, sub: f.query_text ? String(f.query_text).slice(0, 120) : 'Reply so your filing keeps its place', btn: ['brand', 'Respond', fHref(f)] }))
+    .concat(D.filings.filter((f) => f.payment_status === 'awaiting').map((f) => ({ id: 'p' + f.id, at: f.updated_at || f.created_at, need: true, icon: 'Credit card', tone: 'warn', title: `Payment needed for ${SERVICE[f.filing_slug] || 'your filing'}`, sub: biz(f) ? `${biz(f)} · we start once it is paid` : 'We start once it is paid', btn: ['secondary', 'Pay', fHref(f)] })));
+  const upd = D.events.map((e) => {
+    const f = D.filings.find((x) => x.id === e.filing_id) || {};
+    const ok = ['approved', 'certificate'].includes(e.kind);
+    return { id: 'e' + e.id, at: e.created_at, need: false, icon: ok ? 'Check circle' : f.filing_slug === 'bank-account' ? 'Bank' : f.filing_slug === 'scuml' ? 'Shield' : f.filing_slug === 'trademark' ? 'Trademark' : 'File text', tone: ok ? 'ok' : '', title: e.title, sub: [biz(f), e.detail].filter(Boolean).join(' · '), actor: e.actor, btn: ok ? ['secondary', 'View', fHref(f)] : null };
+  });
+  return need.concat(upd).sort((a, b) => new Date(b.at) - new Date(a.at)).map((n) => ({ ...n, unread: new Date(n.at) > readAt }));
+}
+
+// ---------- Shell ----------
+const NAV = [
+  ['', 'Home', 'Home'], ['compass/', 'Compass', 'Sparkle', 'new'], ['notifications/', 'Notifications', 'Bell', 'count'],
+  null,
+  ['registrations/', 'Registrations', 'Building'], ['scuml/', 'SCUML', 'Shield'], ['trademarks/', 'Trademarks', 'Trademark'], ['bank-accounts/', 'Bank accounts', 'Bank'], ['business-email/', 'Business email', 'Mail'],
+];
+function drawSide(path) {
+  const b = curBiz(), n = notes().filter((x) => x.unread).length, p = plan();
+  const item = ([h, t, i, badge]) => `<a class="nv1" href="${BASE}${h}" data-link${(h === '' ? path === '' : path.startsWith(h)) ? ' aria-current="page"' : ''}>${ic(i, 18)}${t}${badge === 'new' ? '<span class="bd new">New</span>' : badge === 'count' && n ? `<span class="bd">${n}</span>` : ''}</a>`;
+  side.innerHTML = `<div class="sb1-ws"><button type="button" data-switch aria-haspopup="menu" aria-expanded="false"><span class="sb1-lg">${b?.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : esc(initials(b?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(b?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button><button class="col" type="button" data-closeside aria-label="Close menu">${ic('Sidebar', 18)}</button></div>
+    <button class="sb1-search" type="button" data-search>${ic('Search', 16)}Search<kbd>⌘K</kbd></button>
+    <div class="gap10"></div>
+    ${NAV.slice(0, 3).map(item).join('')}
+    <div class="gap18"></div>
+    <p class="sb1-grp">Your business</p>
+    ${NAV.slice(4).map(item).join('')}
+    <div class="push"></div>
+    ${p.slug === 'starter' ? `<a class="nv1 up" href="${BASE}settings/billing/" data-link>${ic('Arrow up circle', 18)}Upgrade</a>` : ''}
+    ${item(['settings/', 'Settings', 'Settings'])}${item(['support/', 'Support', 'Help'])}`;
+}
+function drawHead(crumbs) {
+  const name = D.profile?.full_name || D.user?.email;
+  head.innerHTML = `<div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
+    <div class="ah1-r"><a class="ib1" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-theme>${ic(getTheme() === 'dark' ? 'Sun' : 'Moon', 16)}${getTheme() === 'dark' ? 'Light mode' : 'Dark mode'}</button><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
+}
+
+// ---------- Pieces ----------
+const btn = (style, label, href, attrs = '') => (href ? `<a class="k-btn ${style} md" href="${href}" data-link ${attrs}>${label}</a>` : `<button class="k-btn ${style} md" type="button" ${attrs}>${label}</button>`);
+const stat = (label, n, detail, href) => `<a class="k-stat" href="${href}" data-link><span>${label}</span><b>${n}</b><small>${detail}</small></a>`;
+const check = ({ icon, title, sub, done, href }) => `<a class="k-check${done ? ' done' : ''}" href="${href}" data-link><span class="k-ibox">${ic(icon, 20)}</span><span class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${done ? ic('Check circle solid', 22, 'ok') : '<span class="go">Start</span>'}</a>`;
+const perk = (icon, title, sub, right = '') => `<div><div class="row"><span class="bg">${ic(icon, 16)}</span>${right}</div><b>${title}</b><small>${sub}</small></div>`;
+const banner = (cls, icon, title, sub, btns) => `<div class="bn1 ${cls}"><span class="bdg">${ic(icon, 20)}</span><div class="c"><b>${title}</b><small>${sub}</small></div>${btns}</div>`;
+
+function checklist() {
+  const b = curBiz(), mine = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
+  const has = (slugs) => mine.filter((f) => slugs.includes(f.filing_slug) && f.status !== 'draft').sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
+  const order = D.profile?.onboarding?.needs?.length ? [...D.profile.onboarding.needs, ...['register', 'email', 'trademark', 'scuml', 'bank'].filter((k) => !D.profile.onboarding.needs.includes(k))] : ['register', 'email', 'trademark', 'scuml', 'bank'];
+  const regDone = b?.registered || has(REG);
+  const items = {
+    register: () => { const f = has(REG); return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : b?.registered ? 'Already registered with CAC' : 'Business name or limited company with CAC', done: Boolean(regDone), href: f ? fHref(f) : `${BASE}registrations/new/` }; },
+    email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Gmail on your own domain, with Google Workspace', done: false, href: `${BASE}business-email/` }),
+    trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? 'Filed, waiting on the registry' : 'Protect your business name and logo', done: Boolean(f), href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
+    scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: Boolean(f), href: f ? fHref(f) : `${BASE}scuml/new/` }; },
+    bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with Moniepoint, GTBank and 3 more', done: Boolean(f), href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },
+  };
+  return order.map((k) => items[k]?.()).filter(Boolean);
+}
+
+// ---------- Views ----------
+function home() {
+  const p = plan(), pr = D.profile || {}, b = curBiz();
+  const fs = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const q = fs.find((f) => f.status === 'query' && !store.get('enc-notnow-' + f.id));
+  const fresh = pr.onboarded_at && Date.now() - new Date(pr.onboarded_at) < 30 * 864e5;
+  const ar = `30 Jun ${new Date().getMonth() > 5 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`;
+  const P = (s) => D.prices[s]?.total_ngn;
+  let top = '', perks = '';
+  if (q) top = banner('warn', 'Alert', `CAC has a question about ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Respond to CAC', fHref(q))}`);
+  if (p.slug === 'starter') {
+    top += banner('', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}settings/billing/`)}`);
+    perks = perk('Ask', 'Compass', '20 questions a month on Free', '<span class="k-tag grey">Free</span>') + perk('File text', 'Pay per filing', P('company') ? `Company registration ${naira(P('company'))}, government fee included` : 'Government fees at cost') + perk('Mail', 'Business email', '₦4,500 a mailbox a month on Free');
+  } else if (p.slug === 'growth' && (p.trial || fresh)) {
+    top += banner('ok', 'Check circle', `Welcome to Growth, ${esc(first(pr.full_name))}`, `${p.trial && p.ends ? `Your free trial runs until ${p.ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}Your 10% discount is on, and we will file the annual returns for ${esc(bizName(b))} before 30 Jun.`, btn('secondary', 'See what is included', '/pricing/'));
+    perks = perk('Mail', '2 business emails included', `Set up ${esc((first(pr.full_name) || 'you').toLowerCase())}@ and one more address`, btn('secondary', 'Set up', `${BASE}business-email/`)) + perk('Calendar', 'Annual returns, handled', `We file by ${ar}. Nothing for you to do.`, '<span class="k-tag blue">Scheduled</span>') + perk('Percent', '10% off every filing', P('scuml') ? `Your SCUML filing is now ${naira(P('scuml') * 0.9)}` : 'Applied at checkout', '<span class="k-tag green">On</span>');
+  } else if (p.slug === 'firms' && (p.trial || fresh)) {
+    const inv = D.invites;
+    const names = inv.map((i) => i.email.split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toUpperCase()));
+    top += banner('ok', 'Check circle', `Welcome to Scale, ${esc(first(pr.full_name))}`, '20% off every filing, annual returns filed automatically, and reminders for every deadline across your team.', btn('secondary', 'Invite more people', `${BASE}settings/team/`));
+    perks = perk('Users', `${inv.length + 1} of 10 team members`, inv.length ? `${esc(names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0])} ${names.length > 1 ? 'are' : 'is'} invited` : 'Invite your team from Settings', `<span class="avs">${inv.slice(0, 3).map((i) => `<span class="av1 s24">${esc(initials(i.email))}</span>`).join('')}</span>`)
+      + perk('Mail', '20 business emails', 'Set up addresses for your team', btn('secondary', 'Manage', `${BASE}business-email/`)) + perk('Refresh', 'Annual returns, automatic', 'Filed for every business, every year', '<span class="k-tag blue">Auto</span>') + perk('Percent', '20% off every filing', 'Applied at checkout', '<span class="k-tag green">On</span>');
+  }
+  const count = (slugs) => fs.filter((f) => slugs.includes(f.filing_slug));
+  const regs = count(REG.concat(['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'])), sc = count(['scuml']), tm = count(['trademark']), bk = count(['bank-account']);
+  const detail = (list, none) => { const o = list.find(OPEN) || list[0]; return o ? `${list.filter((x) => x.status === 'in_review').length && o.filing_slug !== 'scuml' ? `${list.filter((x) => x.status === 'in_review').length} in review with CAC` : status(o)[2]}` : none; };
+  const items = checklist(), done = items.filter((i) => i.done).length;
+  const up = fs.filter(OPEN).slice(0, 3);
+  const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
+  return `<div class="ct1">
+    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
+    ${top}
+    ${perks ? `<div class="pk1">${perks}</div>` : ''}
+    <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
+    <div class="hm-cols">
+      <section class="cd1" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map(check).join('')}</section>
+      <div class="hm-right">
+        <section class="cd1" aria-labelledby="cu-h"><div class="hd"><b id="cu-h">Coming up</b></div>${up.length ? up.map((f) => `<a class="cu1" href="${fHref(f)}" data-link><span><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</a>`).join('') : '<p class="em1">Nothing in progress yet. Filings you start show up here.</p>'}</section>
+        <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1"><span class="av1 s28">${esc(initials(e.actor || 'Encirco'))}</span><div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates from CAC, EFCC and the banks appear here.</p>'}</section>
+      </div>
+    </div>
+  </div>`;
+}
+
+function startNew() {
+  const P = (s) => D.prices[s]?.total_ngn;
+  const card = (href, icon, t, d, pr) => `<a class="nw1" href="${href}" data-link><div class="row"><span class="bg">${ic(icon, 22)}</span>${ic('Arrow right', 18)}</div><b>${t}</b><p>${d}</p><span class="pr">${pr}</span></a>`;
+  return `<div class="ct1" style="gap:24px">
+    <div><h1 class="h20">What do you want to start?</h1><p class="sub15">Pick one. We guide you through it on the next page and you only pay at the end.</p></div>
+    <div class="nw-grid">
+      ${card(`${BASE}registrations/new/business-name/`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
+      ${card(`${BASE}registrations/new/company/`, 'Briefcase', 'Register a company', 'Limited company with CAC. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
+      ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
+      ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
+      ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
+      ${card(`${BASE}business-email/`, 'Mail', 'Business email', 'Gmail on your own domain. We set it all up.', 'From ₦4,500 a mailbox')}
+    </div>
+    <div class="bn1"><span class="bdg">${ic('Ask', 20)}</span><div class="c"><b>Not sure what you need?</b><small>Tell Compass about your business and it will suggest the right filings.</small></div>${btn('secondary', 'Compass', `${BASE}compass/`)}</div>
+  </div>`;
+}
+
+function notifications(tab) {
+  const all = notes(), list = tab === 'needs' ? all.filter((n) => n.need) : tab === 'updates' ? all.filter((n) => !n.need) : all;
+  const unread = all.some((n) => n.unread);
+  const t = (k, label, n) => `<a href="${BASE}notifications/${k ? k + '/' : ''}" data-link${(tab || '') === k ? ' aria-current="page"' : ''}>${label}${n ? ` <i>${n}</i>` : ''}</a>`;
+  const day = (n) => (new Date(n.at).toDateString() === new Date().toDateString() ? 'Today' : 'Earlier');
+  let last = '';
+  const rows = list.map((n) => { const g = day(n) !== last ? `<p class="gp">${(last = day(n))}</p>` : ''; return `${g}<div class="it${n.unread ? ' unread' : ''}">${n.actor && !n.tone ? `<span class="av1 s36">${esc(initials(n.actor))}</span>` : `<span class="bg ${n.tone}">${ic(n.icon, 18)}</span>`}<div class="c"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></div><div class="rt">${n.btn ? btn(n.btn[0], n.btn[1], n.btn[2]) : ''}${when(n.at, { short: true })}<span class="dot"></span></div></div>`; }).join('');
+  return `<div class="ct1">
+    <div class="nt-head"><h1 class="h20">Notifications</h1>${unread ? btn('secondary', 'Mark all as read', '', 'data-readall') : ''}${btn('ghost', 'Settings', `${BASE}settings/notifications/`)}</div>
+    <nav class="tb1" aria-label="Notifications">${t('', 'All', all.length)}${t('needs', 'Needs you', all.filter((n) => n.need).length)}${t('updates', 'Updates', all.filter((n) => !n.need).length)}</nav>
+    ${list.length ? `<div class="nl1">${rows}</div>` : `<div class="ep1"><span class="bg">${ic('Check circle', 32)}</span><b>You are all caught up</b><p>We will let you know when CAC, EFCC or a bank needs you.</p></div>`}
+  </div>`;
+}
+
+// Sections that are rebuilt next (Figma V1 · 03–08): a Kit table of this account's filings for now.
+const SECTIONS = {
+  registrations: ['Registrations', 'Building', (f) => REG.includes(f.filing_slug) || ['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'].includes(f.filing_slug), 'New registration', `${BASE}new/`],
+  scuml: ['SCUML', 'Shield', (f) => f.filing_slug === 'scuml', 'Get a SCUML certificate', `${BASE}scuml/new/`],
+  trademarks: ['Trademarks', 'Trademark', (f) => f.filing_slug === 'trademark', 'Register a trademark', `${BASE}trademarks/new/`],
+  'bank-accounts': ['Bank accounts', 'Bank', (f) => f.filing_slug === 'bank-account', 'Open an account', `${BASE}bank-accounts/new/`],
+};
+function section(key, rest) {
+  const [title, icon, match, cta, href] = SECTIONS[key];
+  const fs = D.filings.filter(match);
+  const f = rest && fs.find((x) => x.id === rest);
+  if (rest === 'new' || rest?.startsWith('new/')) return soon(title, `Starting a ${title === 'Registrations' ? 'registration' : title.toLowerCase().replace(/s$/, '')} here`);
+  if (f) {
+    const [, label, longText] = status(f);
+    return `<div class="ct1"><div><h1 class="h20">${fTitle(f)}</h1><p class="sub15">${esc(longText)}</p></div><div class="k-card" style="padding:20px 24px;display:flex;flex-direction:column;gap:4px">${[['Status', label], ['Started', new Date(f.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })], ['RC or BN number', f.rc_number || '—'], ['Registry reference', f.registry_ref || '—'], ['Amount', f.amount_ngn ? naira(f.amount_ngn) : '—'], ['Payment', f.payment_status || '—']].map(([k, v]) => `<div style="display:flex;gap:16px;padding:8px 0;font-size:15px"><span style="width:200px;color:var(--text-secondary)">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>${f.status === 'query' && f.query_text ? banner('warn', 'Alert', 'CAC has a question', esc(f.query_text), '') : ''}</div>`;
+  }
+  return `<div class="ct1"><div class="nt-head"><h1 class="h20">${title}</h1>${btn('brand', cta, href)}</div>
+    ${fs.length ? `<div class="tbl1" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>${fs.map((x) => `<a class="tr" role="row" href="${fHref(x)}" data-link><span class="nm"><span class="k-ibox">${ic(icon, 18)}</span><span><b>${fTitle(x)}</b><small>${esc(SERVICE[x.filing_slug] || '')}</small></span></span><span class="hm">${esc(SERVICE[x.filing_slug] || '')}</span><span class="hm">${new Date(x.updated_at || x.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span>${pill(x)}</span>${ic('Chevron right', 16)}</a>`).join('')}</div>`
+    : `<div class="ep1" style="padding-top:64px"><span class="bg" style="background:var(--bg-accent-subtle)">${ic(icon, 32).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><b>Nothing here yet</b><p>When you start one it shows up here with its status.</p>${btn('brand', cta, href)}</div>`}</div>`;
+}
+const soon = (title, what) => `<div class="ct1"><div class="ep1"><span class="bg" style="background:var(--bg-accent-subtle)">${ic('Clock', 32).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><b>Arriving soon</b><p>${esc(what)} is being rebuilt in the new design. Ask your filing agent and we will do it for you meanwhile.</p>${btn('secondary', 'Contact support', `${BASE}support/`)}</div></div>`;
+
+function compassView() {
+  return `<div class="ct1" style="max-width:820px"><div><h1 class="h20">Compass</h1><p class="sub15">Ask about CAC, SCUML, tax or your filings. Compass answers from Nigerian rules and your workspace.</p></div>
+    <div data-thread style="display:flex;flex-direction:column;gap:16px"></div>
+    <form class="k-field" data-ask><label class="sr" for="cq">Your question</label><textarea id="cq" name="q" rows="3" maxlength="2000" placeholder="Do I need SCUML to open a business account?" required></textarea><div style="display:flex;justify-content:flex-end"><button class="k-btn brand md" type="submit">Ask Compass</button></div></form></div>`;
+}
+function settingsView(sub) {
+  const p = D.profile || {}, pl = plan();
+  if (sub === 'billing') return `<div class="ct1" style="max-width:820px"><div><h1 class="h20">Plan and billing</h1><p class="sub15">You are on ${pl.name}${pl.trial && pl.ends ? `, free trial until ${pl.ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}.</p></div>${banner('', 'Clock', 'Card and bank payments are arriving soon', 'Until then, message us to change plan and we will set it up for you.', btn('secondary', 'Compare plans', '/pricing/'))}</div>`;
+  return `<div class="ct1" style="max-width:640px"><h1 class="h20">Settings</h1>
+    <form class="k-card" style="padding:24px;display:flex;flex-direction:column;gap:16px" data-profile>
+      <label class="k-field"><span>Full name</span><span class="k-box"><input name="full_name" value="${esc(p.full_name || '')}" maxlength="80" required></span></label>
+      <label class="k-field"><span>Phone number</span><span class="k-box"><input name="phone" type="tel" value="${esc(p.phone || '')}" maxlength="20"></span></label>
+      <label class="k-field"><span>Email</span><span class="k-box"><input value="${esc(D.user?.email || '')}" disabled></span></label>
+      <div><button class="k-btn primary md" type="submit">Save changes</button></div>
+    </form>
+    <div class="k-card" style="padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span><b style="font-weight:500">Plan</b><br><small style="color:var(--text-secondary)">${pl.name}</small></span>${btn('secondary', 'Plan and billing', `${BASE}settings/billing/`)}</div>
+    <div class="k-card" style="padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px"><b style="font-weight:500">Appearance</b><div class="k-seg" role="group" aria-label="Appearance">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, t]) => `<button type="button" data-th="${k}" aria-pressed="${getTheme() === k}">${t}</button>`).join('')}</div></div>
+    <div>${btn('ghost', 'Log out', '', 'data-signout')}</div></div>`;
+}
+const supportView = () => `<div class="ct1" style="max-width:820px"><div><h1 class="h20">Support</h1><p class="sub15">Talk to a filing agent by phone or chat.</p></div>
+  <div class="pk1">${perk('Mail', 'Email us', 'hello@encir.co', btn('secondary', 'Email', 'mailto:hello@encir.co'))}${perk('Ask', 'Ask Compass', 'Quick answers about CAC, SCUML and tax', btn('secondary', 'Open', `${BASE}compass/`))}${perk('Book', 'Help centre', 'Guides for every filing', btn('secondary', 'Read', '/docs/'))}</div></div>`;
+
+// ---------- Overlays: feedback modal, search palette, business switcher ----------
+function feedback() {
+  layer.innerHTML = `<div class="k-ov" data-ov><form class="k-modal" role="dialog" aria-modal="true" aria-labelledby="fb-h" data-fb><button class="k-close" type="button" aria-label="Close" data-x>${ic('Close', 20)}</button><h2 id="fb-h">Share feedback</h2>
+    <div class="k-field"><span id="fb-s">How is Encirco working for you?</span><div class="sc1" role="group" aria-labelledby="fb-s">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-score="${n}" aria-pressed="false">${n}</button>`).join('')}</div></div>
+    <label class="k-field"><span>What should we know?</span><textarea name="comment" maxlength="2000" placeholder="What worked, what did not, what you wish we did"></textarea></label>
+    <p class="k-err" role="alert" data-err></p><div style="display:flex;justify-content:flex-end;gap:10px">${btn('ghost', 'Cancel', '', 'data-x')}<button class="k-btn brand md" type="submit">Send feedback</button></div></form></div>`;
+  const f = $('[data-fb]', layer); let score = null;
+  $$('[data-score]', f).forEach((b) => b.addEventListener('click', () => { score = +b.dataset.score; $$('[data-score]', f).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const comment = f.comment.value.trim();
+    if (!score && !comment) return ($('[data-err]', f).textContent = 'Pick a score or write a note.');
+    const { error } = await sb.from('enc_feedback').insert({ user_id: D.user.id, business_id: curBiz()?.id || null, score, comment: comment || null, topic: 'app' });
+    if (error) return ($('[data-err]', f).textContent = friendly(error));
+    close(); toast('Thanks, your feedback reached the team.');
+  });
+  f.comment.focus();
+}
+function palette() {
+  layer.innerHTML = `<div class="pl1-ov" data-ov><div class="pl1" role="dialog" aria-modal="true" aria-label="Search"><div class="pl1-in">${ic('Search', 20)}<input data-q placeholder="Search businesses, filings and actions" aria-label="Search" autocomplete="off"><span class="k-tag grey">esc</span></div><hr><div class="pl1-res" role="listbox" data-res></div><hr><p class="pl1-ft">↑↓ to move · Enter to open · Esc to close</p></div></div>`;
+  const q = $('[data-q]', layer), res = $('[data-res]', layer);
+  let sel = 0;
+  const draw = () => {
+    const s = q.value.trim().toLowerCase();
+    const bz = D.biz.filter((b) => !s || b.name.toLowerCase().includes(s)).slice(0, 4);
+    const fs = D.filings.filter((f) => !s || `${SERVICE[f.filing_slug]} ${f.title || ''} ${D.biz.find((b) => b.id === f.business_id)?.name || ''}`.toLowerCase().includes(s)).slice(0, 5);
+    const row = (href, icon, t, sm, attrs = '') => `<a role="option" href="${href}" data-link ${attrs}>${ic(icon, 18)}<span class="c"><b>${t}</b>${sm ? `<small>${sm}</small>` : ''}</span><span class="en">Enter</span></a>`;
+    res.innerHTML = (bz.length ? `<p class="gp">Businesses</p>${bz.map((b) => row(`${BASE}`, 'Building', esc(b.name), [b.rc_number && `RC ${esc(b.rc_number)}`, plan().name].filter(Boolean).join(' · '), `data-pickbiz="${b.id}"`)).join('')}` : '')
+      + (fs.length ? `<p class="gp">Filings</p>${fs.map((f) => row(fHref(f), f.filing_slug === 'scuml' ? 'Shield' : 'File text', esc(SERVICE[f.filing_slug] || f.title || 'Filing'), `${esc(D.biz.find((b) => b.id === f.business_id)?.name || '')} · ${status(f)[1].toLowerCase()}`)).join('')}` : '')
+      + `<p class="gp">Actions</p>${s ? row(`${BASE}compass/?q=${encodeURIComponent(q.value.trim())}`, 'Ask', `Ask Compass about “${esc(q.value.trim())}”`) : ''}${row(`${BASE}new/`, 'Plus', 'Start something new')}`;
+    const opts = $$('[role="option"]', res); sel = Math.min(sel, opts.length - 1);
+    opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === sel)));
+  };
+  q.addEventListener('input', () => { sel = 0; draw(); });
+  q.addEventListener('keydown', (e) => {
+    const opts = $$('[role="option"]', res);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === sel))); opts[sel]?.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter') { e.preventDefault(); opts[sel]?.click(); }
+  });
+  draw(); q.focus();
+}
+function switcher(btnEl) {
+  const open = $('.sw1', side);
+  if (open) { open.remove(); btnEl.setAttribute('aria-expanded', 'false'); return; }
+  const p = plan(), cur = curBiz();
+  btnEl.setAttribute('aria-expanded', 'true');
+  btnEl.parentElement.insertAdjacentHTML('beforeend', `<div class="sw1" role="menu"><p class="h">Your businesses</p>${D.biz.map((b) => `<button type="button" role="menuitem" data-pickbiz="${b.id}" aria-current="${b.id === cur?.id}"><span class="lg">${esc(initials(b.name))}</span><span class="c"><b>${esc(b.name)}</b><small>Owner · ${p.name}</small></span>${b.id === cur?.id ? ic('Check', 16) : ''}</button>`).join('') || '<p class="h">No businesses yet</p>'}<hr><a role="menuitem" href="${BASE}new/" data-link>${ic('Plus', 16)}Add a business</a><a role="menuitem" href="${BASE}settings/" data-link>${ic('Settings', 16)}Business settings</a></div>`);
+}
+const close = () => { layer.innerHTML = ''; };
+
+// ---------- Router ----------
+let path = '';
+function render() {
+  path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : '';
+  const [a = '', b = '', c = ''] = path.split('/');
+  let html, crumbs;
+  if (!a) { html = home(); crumbs = [['Home']]; }
+  else if (a === 'new') { html = startNew(); crumbs = [['New']]; }
+  else if (a === 'notifications') { html = notifications(b); crumbs = [['Notifications']]; }
+  else if (SECTIONS[a]) { const f = D.filings.find((x) => x.id === b); html = section(a, b === 'new' ? (c ? 'new/' + c : 'new') : b || ''); crumbs = [[SECTIONS[a][0], f || b ? `${BASE}${a}/` : ''], ...(f ? [[D.biz.find((x) => x.id === f.business_id)?.name || SERVICE[f.filing_slug]]] : b === 'new' ? [['New']] : [])]; }
+  else if (a === 'business-email') { html = soon('Business email', 'Business email setup'); crumbs = [['Business email']]; }
+  else if (a === 'compass') { html = compassView(); crumbs = [['Compass']]; }
+  else if (a === 'settings') { html = settingsView(b); crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
+  else if (a === 'support') { html = supportView(); crumbs = [['Support']]; }
+  else { html = home(); crumbs = [['Home']]; history.replaceState(null, '', BASE); }
+  drawSide(path); drawHead(crumbs);
+  view.innerHTML = html;
+  document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
+  app.classList.remove('open');
+  if (a === 'compass') bindCompass();
+}
+function nav(href) { history.pushState(null, '', href); render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+window.addEventListener('popstate', render);
+
+function bindCompass() {
+  const f = $('[data-ask]'), th = $('[data-thread]'), hist = [];
+  const ask = async (q) => {
+    th.insertAdjacentHTML('beforeend', `<div class="k-card" style="padding:16px 20px;align-self:flex-end;max-width:80%;background:var(--bg-muted);box-shadow:none">${esc(q)}</div><div class="k-card" style="padding:16px 20px" data-a><span style="color:var(--text-secondary)">Compass is thinking…</span></div>`);
+    const a = $$('[data-a]', th).pop();
+    try { const r = await compass({ q, history: hist, business_id: curBiz()?.id }); a.innerHTML = aiHtml(r); hist.push({ role: 'user', content: q }, { role: 'assistant', content: r }); } catch (e) { a.textContent = e.message || 'Compass could not answer just now. Try again in a minute.'; }
+  };
+  f.addEventListener('submit', (e) => { e.preventDefault(); const q = f.q.value.trim(); if (!q) return; f.q.value = ''; ask(q); });
+  const pre = new URLSearchParams(location.search).get('q');
+  if (pre) ask(pre);
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  const link = t.closest('a[data-link]');
+  const pick = t.closest('[data-pickbiz]');
+  if (pick) { e.preventDefault(); store.set('enc-biz', pick.dataset.pickbiz); close(); $('.sw1', side)?.remove(); nav(BASE); return; }
+  if (link && !e.metaKey && !e.ctrlKey && link.origin === location.origin && link.pathname.startsWith(BASE)) { e.preventDefault(); close(); nav(link.pathname + link.search); return; }
+  if (t.closest('[data-switch]')) return switcher(t.closest('[data-switch]'));
+  if (!t.closest('.sw1')) $('.sw1', side)?.remove();
+  if (t.closest('[data-search]')) return palette();
+  if (t.closest('[data-feedback]')) return feedback();
+  if (t.closest('[data-x]') || (t.matches('[data-ov]'))) return close();
+  if (t.closest('[data-openside]')) return app.classList.add('open');
+  if (t.closest('[data-closeside]')) return app.classList.remove('open');
+  const me = t.closest('[data-me]');
+  if (me) { const m = $('[data-memenu]'); m.hidden = !m.hidden; me.setAttribute('aria-expanded', String(!m.hidden)); return; }
+  if (!t.closest('[data-memenu]')) { const m = $('[data-memenu]'); if (m) m.hidden = true; }
+  if (t.closest('[data-theme]')) { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); render(); return; }
+  const th = t.closest('[data-th]'); if (th) { setTheme(th.dataset.th); render(); return; }
+  if (t.closest('[data-signout]')) { await sb.auth.signOut().catch(() => {}); location.replace('/login/'); return; }
+  const nn = t.closest('[data-notnow]'); if (nn) { store.set('enc-notnow-' + nn.dataset.notnow, '1'); render(); return; }
+  if (t.closest('[data-readall]')) {
+    const onboarding = { ...(D.profile.onboarding || {}), notif_read_at: new Date().toISOString() };
+    const { error } = await sb.from('enc_profiles').update({ onboarding }).eq('id', D.user.id);
+    if (error) return toast(friendly(error));
+    D.profile.onboarding = onboarding; render();
+  }
+});
+document.addEventListener('submit', async (e) => {
+  if (!e.target.matches('[data-profile]')) return;
+  e.preventDefault();
+  const f = e.target, row = { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() || null };
+  const { error } = await sb.from('enc_profiles').update(row).eq('id', D.user.id);
+  if (error) return toast(friendly(error));
+  Object.assign(D.profile, row); toast('Saved.'); render();
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(); }
+  if (e.key === 'Escape') { close(); $('.sw1', side)?.remove(); app.classList.remove('open'); }
+});
+
+// ---------- Boot ----------
+(async function boot() {
+  if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return location.replace(`/login/?next=${encodeURIComponent(location.pathname)}`);
+  D.user = session.user;
+  const [pr, bz, fs, pc, inv] = await Promise.all([
+    sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
+    sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered').order('created_at'),
+    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, data, amount_ngn, payment_status, submitted_at, registry_ref, rc_number, query_text, created_at, updated_at').order('created_at', { ascending: false }),
+    sb.from('enc_filing_prices').select('slug, total_ngn, typical_time').eq('published', true),
+    sb.from('enc_invites').select('email, role').eq('owner_id', D.user.id),
+  ]);
+  D.profile = pr.data || {};
+  if (!D.profile.onboarded_at) return location.replace('/signup/');
+  D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || [];
+  (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
+  if (D.filings.length) {
+    const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40);
+    D.events = ev || [];
+  }
+  render();
+}());

@@ -36,3 +36,11 @@ if (existsSync(SRC)) {
   console.log('share image: wordmark card (thumbnail not found)');
 }
 console.log('raster images drawn');
+
+// V1 onboarding photo panels: shown 720 px wide, so keep 1440 px for sharp screens and recompress.
+for (const n of ['v1-verify', 'v1-about', 'v1-need', 'v1-business']) {
+  const f = `src/assets/img/${n}.jpg`;
+  if (!existsSync(f)) continue;
+  const buf = await sharp(f).resize({ width: 1440, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true, progressive: true }).toBuffer();
+  await sharp(buf).toFile(f);
+}
