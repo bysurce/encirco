@@ -25,7 +25,7 @@ export const area = (label, name, v = '', max = 500, ph = '') => `<label class="
 export const select = (label, name, opts, v) => `<label class="k-field"><span>${label}</span><span class="k-box"><select name="${name}">${opts.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>${ic('Chevron down', 16)}</span></label>`;
 export const note = (icon, t, cls = '') => `<p class="nt1 ${cls}">${ic(icon, 16)}<span>${t}</span></p>`;
 export const steps = (title, list, cur, done, hrefOf) => `<nav class="stp" aria-label="${esc(title)} steps"><p>${esc(title)}</p>${list.map(([k, t], i) => { const st = k === cur ? 'cur' : done(k, i) ? 'done' : ''; const icon = st === 'cur' ? 'Radio button' : st === 'done' ? 'Check circle solid' : 'Circle'; return hrefOf && st !== 'cur' && (st === 'done' || i < list.findIndex((x) => x[0] === cur)) ? `<a class="${st}" href="${hrefOf(k)}" data-link>${ic(icon, 18)}${t}</a>` : `<span class="${st}"${st === 'cur' ? ' aria-current="step"' : ''}>${ic(icon, 18)}${t}</span>`; }).join('')}</nav>`;
-export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b>${p.gov_fee_ngn != null ? `<div class="r"><span>${p.gov_label || 'CAC fee'}</span><span style="color:var(--text-primary)">${N(p.gov_fee_ngn)}</span></div>` : ''}<div class="r"><span>Encirco service fee</span><span style="color:var(--text-primary)">${N(p.encirco_fee_ngn)}</span></div><div class="r"><span>VAT</span><span style="color:var(--text-primary)">${N(p.vat_ngn)}</span></div>${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div></div>` : '');
+export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b>${p.gov_fee_ngn != null ? `<div class="r"><span>${p.gov_label || 'CAC fee'}</span><span style="color:var(--text-primary)">${Number(p.gov_fee_ngn) ? N(p.gov_fee_ngn) : 'Free'}</span></div>` : ''}<div class="r"><span>Encirco service fee</span><span style="color:var(--text-primary)">${N(p.encirco_fee_ngn)}</span></div><div class="r"><span>VAT</span><span style="color:var(--text-primary)">${N(p.vat_ngn)}</span></div>${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div></div>` : '');
 export const hand = () => `<a class="nh1" href="${C.BASE}support/" data-link><span class="av1 s36" aria-hidden="true">${ic('Headphones', 18).replace('k-i', 'k-i" style="color:#fff')}</span><span class="c"><b>Need a hand?</b><small>${esc(C.agentLine())}</small></span>${ic('Chat', 18)}</a>`;
 export const actions = ({ back, draft = true, next = 'Continue', extra = '' } = {}) => `<div class="acts1">${back ? `<a class="k-btn secondary md" href="${back}" data-link>Back</a>` : ''}<span class="sp"></span>${extra}${draft ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">${next}</button></div><p class="k-err" role="alert" data-err></p>`;
 const docRow = (title, sub, ok, act = '') => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ok ? ic('Check circle', 18, 'ok') : act}</div>`;
@@ -71,6 +71,14 @@ const pname = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || ''
 const RSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Directors and shareholders'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
 const BNSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Proprietors'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
 
+const REGCFG = {
+  label: 'Registrations', role: 'Filing agent, CAC', regulator: 'CAC',
+  name: (f) => fullName(f), sub: (f) => (f.filing_slug === 'company' ? 'Private company limited by shares' : 'Business name'),
+  timeline: (f, x) => timeline(f, x?.nc), queryTitle: 'CAC raised a query', queryFrom: 'From CAC', replyTitle: 'Reply to CAC', replyNote: 'No extra fee. Your agent refiles and CAC usually answers in 2 working days.',
+  props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', N(tot)]] : []), ['Address', f.data?.address?.street || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
+  people: true, gov_label: 'CAC fee',
+};
+export { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic };
 function registrations(parts) {
   const B = `${C.BASE}registrations/`;
   const [a, b] = parts;
@@ -80,16 +88,16 @@ function registrations(parts) {
     const f = id && C.D.filings.find((x) => x.id === id);
     const step = b && RSTEPS.some((s) => s[0] === b) ? b : 'type';
     if (step !== 'type' && !f) { history.replaceState(null, '', `${B}new/`); return newFlow(B, null, 'type'); }
-    if (f && f.status !== 'draft' && step !== 'review') return record(B, f, 'overview');
+    if (f && f.status !== 'draft' && step !== 'review') return record(B, f, 'overview', REGCFG);
     return newFlow(B, f, step);
   }
   const f = C.D.filings.find((x) => x.id === a);
   if (!f) return list(B);
   if (f.status === 'draft' && b !== 'reply') { const s = f.step && RSTEPS.some((x) => x[0] === f.step) ? f.step : 'type'; return newFlow(B, f, s); }
-  if (b === 'submitted') return submitted(B, f);
-  if (b === 'reply') return reply(B, f);
+  if (b === 'submitted') return submitted(B, f, REGCFG);
+  if (b === 'reply') return reply(B, f, REGCFG);
   if (b === 'registered' || (f.status === 'approved' && !b)) return registered(B, f);
-  return record(B, f, b || 'overview');
+  return record(B, f, b || 'overview', REGCFG);
 }
 
 function list(B) {
@@ -298,13 +306,13 @@ function bindFlow(B, f, step, S) {
   });
 }
 
-function submitted(B, f) {
+function submitted(B, f, cfg) {
   const p = f.payment_status;
   return {
-    crumbs: [['Registrations', B], ['New registration']],
-    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Your agent sends the account to pay into.`} We will message you if CAC asks anything.</p></div>
-      <div class="cd2"><div class="tl1">${timeline(f).map(([s, t, sub]) => `<div class="${s}">${ic(s === 'done' ? 'Check circle' : s === 'now' ? 'Spinner' : s === 'warn' ? 'Warning circle' : 'Clock', 20)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></div>
-      <div class="acts1"><span class="sp"></span><a class="k-btn brand md" href="${B}${f.id}/" data-link>View registration</a></div></div><aside class="sd1">${hand()}</aside></div>`,
+    crumbs: [[cfg.label, B], [cfg.newTitle || 'New registration']],
+    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Your agent sends the account to pay into.`} We will message you if ${cfg.regulator} asks anything.</p></div>
+      <div class="cd2"><div class="tl1">${cfg.timeline(f, null).map(([s, t, sub]) => `<div class="${s}">${ic(s === 'done' ? 'Check circle' : s === 'now' ? 'Spinner' : s === 'warn' ? 'Warning circle' : 'Clock', 20)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></div>
+      <div class="acts1"><span class="sp"></span><a class="k-btn brand md" href="${B}${f.id}/" data-link>${cfg.viewLabel || 'View registration'}</a></div></div><aside class="sd1">${hand()}</aside></div>`,
   };
 }
 
@@ -324,14 +332,14 @@ function timeline(f, nc) {
   ];
 }
 
-function record(B, f, tab) {
-  const name = fullName(f), biz = bizOf(f), co = f.filing_slug === 'company';
+function record(B, f, tab, cfg) {
+  const name = cfg.name(f), co = f.filing_slug === 'company';
   const X = C.extra?.[f.id];
   if (!X) { loadExtra(f).then((x) => { C.extra = { ...(C.extra || {}), [f.id]: x }; C.render(); }); }
   const x = X || { events: [], docs: [], msgs: [], nc: null };
   const tabs = [['overview', 'Overview'], ['documents', 'Documents'], ['payments', 'Payments'], ['activity', 'Activity']];
   const T = tabs.some((t) => t[0] === tab) ? tab : 'overview';
-  const tl = timeline(f, x.nc);
+  const tl = cfg.timeline(f, x);
   const act = [...x.events.map((e) => ({ t: e.title, at: e.created_at })), ...x.msgs.map((m) => ({ t: `${m.sender === 'customer' ? 'You' : m.author_name || 'Your agent'}: ${m.body}`, at: m.created_at }))].sort((a, b) => new Date(b.at) - new Date(a.at));
   const ds = f.data?.directors || [];
   const tot = Number(f.data?.share_capital) || 0;
@@ -339,27 +347,27 @@ function record(B, f, tab) {
   const q = f.status === 'query';
   let body = '';
   if (T === 'overview') {
-    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>CAC raised a query</b><small>Reply within 30 days or the application is cancelled.</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>From CAC</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days or the application is cancelled.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
       <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from your agent and CAC appear here.</p>'}`;
   } else if (T === 'documents') {
     body = `<h2>Documents</h2>${x.docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="em1">Your certificate and CAC documents appear here once issued.</p>'}`;
   } else if (T === 'payments') {
     const pr = price(f.filing_slug);
-    body = `<h2>Payments</h2><div class="cd2">${pr ? `${dt('CAC fee', N(pr.gov_fee_ngn))}${dt('Encirco service fee', N(pr.encirco_fee_ngn))}${dt('VAT', N(pr.vat_ngn))}<hr>` : ''}${dt('Total', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Requested, waiting for your transfer' : 'Not paid')}</div>`;
+    body = `<h2>Payments</h2><div class="cd2">${pr ? `${dt(cfg.gov_label, pr.gov_fee_ngn ? N(pr.gov_fee_ngn) : 'Free')}${dt('Encirco service fee', N(pr.encirco_fee_ngn))}${dt('VAT', N(pr.vat_ngn))}<hr>` : ''}${dt('Total', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Requested, waiting for your transfer' : 'Not paid')}</div>`;
   } else {
     body = `<h2>Activity</h2>${act.map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">No activity yet.</p>'}
       <form class="cm1" data-msg><label class="sr" for="msgb">Message</label><textarea id="msgb" name="body" maxlength="2000" placeholder="Write a message to ${esc(agent ? agent.split(' ')[0] : 'your agent')}"></textarea><div class="bar"><button class="k-btn brand md" type="submit">Send</button></div></form>`;
   }
-  const crumbs = [['Registrations', B], [name]];
+  const crumbs = [[cfg.label, B], [name]];
   return {
     crumbs,
     html: `<div class="rc1"><div class="rc1-m"><div class="rc1-h"><span class="lg">${esc(C.initials(name))}</span><div class="t"><h1>${esc(name)}</h1><span>${C.pill(f)}</span></div><a class="k-btn secondary md" href="${B}${f.id}/activity/" data-link>Message agent</a></div>
-      <div class="rc1-tabs"><nav class="k-tabs" aria-label="Registration">${tabs.map(([k, t]) => `<a href="${B}${f.id}/${k === 'overview' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>
+      <div class="rc1-tabs"><nav class="k-tabs" aria-label="${esc(cfg.label)}">${tabs.map(([k, t]) => `<a href="${B}${f.id}/${k === 'overview' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>
       <div class="rc1-b">${body}</div></div>
-      <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><span class="ph">${esc(C.initials(agent || 'Encirco'))}</span><span><b>${esc(agent || 'Encirco filing team')}</b><small>Filing agent, CAC</small></span></div><p>${esc(C.agentLine())}</p><a class="k-btn secondary md block" href="${B}${f.id}/activity/" data-link>Message ${esc(agent ? agent.split(' ')[0] : 'your agent')}</a></div>
-      <h3>Properties</h3>${ds.length ? `<h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(co ? `${/director/i.test(p.role || '') ? 'Director' : 'Shareholder'}${p.shares && tot ? `, ${Math.round((p.shares / tot) * 100)}%` : ''}` : 'Proprietor')}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
-      <h4>Details</h4>${dt('Type', co ? 'Limited company' : 'Business name')}${dt(co ? 'RC number' : 'BN number', esc(f.rc_number || 'Issued after approval'))}${co && tot ? dt('Share capital', N(tot)) : ''}${dt('Address', esc(f.data?.address?.street || biz?.state || '—'))}${f.registry_ref ? dt('Reference', esc(f.registry_ref)) : ''}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
+      <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><span class="ph">${esc(C.initials(agent || 'Encirco'))}</span><span><b>${esc(agent || 'Encirco filing team')}</b><small>${esc(cfg.role)}</small></span></div><p>${esc(C.agentLine())}</p><a class="k-btn secondary md block" href="${B}${f.id}/activity/" data-link>Message ${esc(agent ? agent.split(' ')[0] : 'your agent')}</a></div>
+      <h3>Properties</h3>${cfg.people && ds.length ? `<h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(co ? `${/director/i.test(p.role || '') ? 'Director' : 'Shareholder'}${p.shares && tot ? `, ${Math.round((p.shares / tot) * 100)}%` : ''}` : 'Proprietor')}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
+      <h4>Details</h4>${cfg.props(f).map(([k, v]) => dt(k, esc(v))).join('')}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
     bind: () => {
       document.querySelector('[data-msg]')?.addEventListener('submit', async (e) => {
         e.preventDefault(); const fm = e.target; const body = fm.body.value.trim(); if (!body) return;
@@ -372,14 +380,14 @@ function record(B, f, tab) {
   };
 }
 
-function reply(B, f) {
+function reply(B, f, cfg) {
   const sug = f.data?.query_suggestion || '';
   return {
-    crumbs: [['Registrations', B], ['Reply to CAC']],
-    html: `<div class="fl1 wide" style="padding-left:48px"><form class="fm1" novalidate data-reply><h1>Reply to CAC</h1>${f.query_text ? `<div class="qb1"><b>From CAC</b><p>${esc(f.query_text)}</p></div>` : ''}<div class="cd2">
+    crumbs: [[cfg.label, B], [cfg.replyTitle]],
+    html: `<div class="fl1 wide" style="padding-left:48px"><form class="fm1" novalidate data-reply><h1>${esc(cfg.replyTitle)}</h1>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p></div>` : ''}<div class="cd2">
       ${area('Your reply', 'body', sug, 1000, 'Fashion design and retail of clothing and accessories')}
       ${sug ? `<label class="k-ocard"><input type="checkbox" name="use" checked>${ic('Check circle', 22)}<span class="t"><b>Use the suggested wording</b><small>Our agent checked it against CAC codes</small></span></label>` : ''}
-      ${note('Info', 'No extra fee. Your agent refiles and CAC usually answers in 2 working days.')}</div>
+      ${note('Info', cfg.replyNote)}</div>
       <div class="acts1"><a class="k-btn secondary md" href="${B}${f.id}/" data-link>Cancel</a><span class="sp"></span><button class="k-btn brand md" type="submit">Send reply</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
     bind: () => {
       const fm = document.querySelector('[data-reply]'); bindCommon(fm);
@@ -388,7 +396,7 @@ function reply(B, f) {
         const { error } = await C.sb.from('enc_messages').insert({ filing_id: f.id, owner_id: C.D.user.id, sender: 'customer', kind: 'query_reply', body });
         if (error) { fm.querySelector('[data-err]').textContent = C.friendly(error); return; }
         C.extra = { ...(C.extra || {}) }; delete C.extra[f.id];
-        C.toast('Reply sent to your agent. They refile it with CAC.'); C.nav(`${B}${f.id}/`);
+        C.toast(`Reply sent to your agent. They send it to ${cfg.regulator}.`); C.nav(`${B}${f.id}/`);
       });
     },
   };

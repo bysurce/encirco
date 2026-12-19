@@ -4,6 +4,7 @@
 import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } from './sb.js';
 import { ic } from './v1-icons.js';
 import { install as installFlows } from './v1-flows.js';
+import { install as installSvc } from './v1-svc.js';
 const ROUTES = {};
 
 const BASE = '/dashboard/';
@@ -377,8 +378,9 @@ async function reload() {
   D.filings = data || [];
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
-installFlows({ D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
-  nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Replies in about 10 minutes, 8am to 8pm' });
+const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
+  nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Replies in about 10 minutes, 8am to 8pm' };
+installFlows(CTX); installSvc(CTX);
 
 (async function boot() {
   if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }
