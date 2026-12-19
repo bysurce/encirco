@@ -889,3 +889,21 @@ img.ph{object-fit:cover}
 @keyframes mo-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){.mo-sk{animation:mo-fade .3s ease .12s both}}
 @media (prefers-reduced-motion:reduce){.mo-sk::before{background-image:url("/assets/loader/infinity-still.svg")}}
+/* "Message Queen" chooser: WhatsApp or chat here */
+.qn1-bd{position:fixed;inset:0;z-index:80;background:rgba(17,17,17,.32);display:grid;place-items:center;padding:16px}
+.qn1{width:min(440px,100%);background:var(--bg-surface);border-radius:16px;box-shadow:0 24px 64px rgba(17,17,17,.2);padding:20px;display:flex;flex-direction:column;gap:12px}
+.qn1-h{display:flex;align-items:center;gap:12px}.qn1-h img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.qn1-h>div{flex:1;min-width:0}.qn1-h b{display:block;font-size:17px;font-weight:500}.qn1-h small{display:block;font-size:13px;color:var(--text-tertiary)}
+.qn1-l{margin:4px 0 0;font-size:14px;color:var(--text-secondary)}
+.qn1-o{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--bg-surface);box-shadow:inset 0 0 0 1px var(--border-default);font:inherit;text-align:left;color:var(--text-primary);text-decoration:none;cursor:pointer}
+.qn1-o:hover{box-shadow:inset 0 0 0 1px var(--border-strong);background:var(--bg-muted)}
+.qn1-o .i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bg-accent-subtle);color:var(--icon-accent)}
+.qn1-o.wa .i,.qn1-o.off .i{background:#e7f8ee;color:#1aa856}
+.qn1-o .c{flex:1;min-width:0}.qn1-o b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500}
+.qn1-o b em{font-style:normal;font-size:12px;font-weight:500;color:#13753c;background:#e7f8ee;border-radius:999px;padding:1px 8px}
+.qn1-o small{display:block;margin-top:3px;font-size:13px;line-height:18px;color:var(--text-secondary)}
+.qn1-o.off{cursor:default;opacity:.6}.qn1-o.off:hover{background:var(--bg-surface);box-shadow:inset 0 0 0 1px var(--border-default)}
+.qn1-o>.k-i{color:var(--text-tertiary);flex:none}
+@media (max-width:640px){.qn1-bd{place-items:end stretch;padding:0}.qn1{width:100%;border-radius:16px 16px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}}
+body:has(.qn1-bd) .ch1-fab{display:none}
+.ch1 .who .av img{width:32px;height:32px;border-radius:50%;object-fit:cover}
