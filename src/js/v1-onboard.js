@@ -384,8 +384,9 @@ const BIND = {
       const name = f.name.value.trim();
       if (name.length < 2) return err(e, 'Enter your business name, or the name you plan to use.'), f.name.focus();
       busy($('[data-go]'), async () => {
-        const row = { name, state: f.state.value, industry: f.industry.value, registered: f.reg.value === 'yes', owner_id: session.user.id };
-        if (!S.biz?.kind) row.kind = 'company';
+        const row = { name, state: f.state.value, industry: f.industry.value, registered: f.reg.value === 'yes' };
+        // owner and type are set once, when the business is created; they can't be changed afterwards.
+        if (!S.biz?.id) { row.owner_id = session.user.id; row.kind = S.biz?.kind || 'company'; }
         const q = S.biz?.id ? sb.from('enc_businesses').update(row).eq('id', S.biz.id) : sb.from('enc_businesses').insert(row);
         const { data, error } = await q.select('id, name, kind, state, industry, registered').single();
         if (error) return err(e, friendly(error));
@@ -465,7 +466,8 @@ function bindCheckout(slug) {
 
 async function finish(plan) {
   const upd = { onboarded_at: new Date().toISOString(), onboarding: { ...(S.profile.onboarding || {}), step: 'done' } };
-  if (plan) upd.plan = plan;
+  // Free is the default plan, and paid plans are set by the trial or checkout, so the plan isn't written from here.
+  void plan;
   const { error } = await sb.from('enc_profiles').update(upd).eq('id', session.user.id);
   if (error) { err($('[data-err]'), friendly(error)); return; }
   location.replace('/dashboard/');

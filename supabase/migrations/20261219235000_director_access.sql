@@ -25,18 +25,18 @@ grant execute on function public.enc_director_business_ids(), public.enc_directo
 
 drop policy if exists "directors read business" on public.enc_businesses;
 create policy "directors read business" on public.enc_businesses for select to authenticated
-  using (id = any ((select public.enc_director_business_ids())));
+  using (id = any (public.enc_director_business_ids()));
 drop policy if exists "directors read filings" on public.enc_filings;
 create policy "directors read filings" on public.enc_filings for select to authenticated
-  using (id = any ((select public.enc_director_filing_ids())));
+  using (id = any (public.enc_director_filing_ids()));
 drop policy if exists "directors read filing events" on public.enc_filing_events;
 create policy "directors read filing events" on public.enc_filing_events for select to authenticated
-  using (filing_id = any ((select public.enc_director_filing_ids())));
+  using (filing_id = any (public.enc_director_filing_ids()));
 drop policy if exists "directors read documents" on public.enc_documents;
 create policy "directors read documents" on public.enc_documents for select to authenticated
-  using (business_id = any ((select public.enc_director_business_ids())) or filing_id = any ((select public.enc_director_filing_ids())));
+  using (business_id = any (public.enc_director_business_ids()) or filing_id = any (public.enc_director_filing_ids()));
 drop policy if exists "enc vault: directors read company files" on storage.objects;
 create policy "enc vault: directors read company files" on storage.objects for select to authenticated
   using (bucket_id = 'enc-vault' and exists (
     select 1 from public.enc_documents d where d.path = storage.objects.name
-       and (d.business_id = any ((select public.enc_director_business_ids())) or d.filing_id = any ((select public.enc_director_filing_ids())))));
+       and (d.business_id = any (public.enc_director_business_ids()) or d.filing_id = any (public.enc_director_filing_ids()))));
