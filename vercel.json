@@ -29,6 +29,10 @@
       "destination": "/blog/_post/"
     },
     {
+      "source": "/dashboard/ops/:path+/",
+      "destination": "/dashboard/ops/"
+    },
+    {
       "source": "/dashboard/:path+/",
       "destination": "/dashboard/"
     },

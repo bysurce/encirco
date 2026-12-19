@@ -11,7 +11,7 @@
     <a class="w1-btn white" href="/contact/?topic=call">Schedule a call ›</a>
   </div>
   <a class="w1-rev" href="https://www.google.com/search?q=Encirco+reviews" rel="noopener" target="_blank"><span class="st" aria-hidden="true">★★★★★</span>42 Google reviews</a>
-  <div class="w1-tabs" role="tablist" aria-label="What Encirco does" data-tabs>
+  <div class="w1-tabs" role="tablist" aria-label="What Encirco does" data-herotabs>
     <button type="button" role="tab" aria-selected="true" aria-controls="hero-shot" data-src="/assets/img/w1-hero-company.jpg" data-alt="Registrations in Encirco: a limited company in review, a business name registered and one in draft"><svg class="w1-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V6a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v15M16 10h2a3 3 0 0 1 3 3v8M3 21h18M8.5 7.5h1M11.5 7.5h1M8.5 11.5h1M11.5 11.5h1M9.5 17v4h2v-4Z"/></svg>Company</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="hero-shot" data-src="/assets/img/w1-hero-business-name.jpg" data-alt="Registering a business name in Encirco"><svg class="w1-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M9 7V5.5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2V7M3 12.5h18"/></svg>Business name</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="hero-shot" data-src="/assets/img/w1-hero-scuml.jpg" data-alt="A SCUML filing tracked with EFCC in Encirco"><svg class="w1-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.8-7.5-9.5V6Z"/><path d="M9 12l2 2 4-4"/></svg>SCUML</button>
@@ -174,7 +174,7 @@
 <!--@footer-->
 <script>
 (() => {
-  const tabs = [...document.querySelectorAll('[data-tabs] [role="tab"]')], img = document.querySelector('[data-shot]');
+  const tabs = [...document.querySelectorAll('[data-herotabs] [role="tab"]')], img = document.querySelector('[data-shot]');
   if (!tabs.length || !img) return;
   tabs.forEach((t) => { const pre = new Image(); pre.decoding = 'async'; t.addEventListener('pointerenter', () => { if (!pre.src) pre.src = t.dataset.src; }, { once: true }); });
   const pick = (t, focus) => {
