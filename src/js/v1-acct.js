@@ -292,7 +292,7 @@ function support(p) {
   return { crumbs: [['Support']], html: `<div class="ct1 su1">
     <div class="su1-hero"><h1>How can we help${fn ? `, ${esc(fn)}` : ''}?</h1><form class="k-search wide" role="search" data-hs>${ic('Search', 16)}<input name="q" placeholder="Search help, like “change company address”" aria-label="Search help"><kbd>⌘K</kbd></form></div>
     <div class="su1-ways">
-      <a class="wy" href="${C.BASE}compass/" data-link><span class="i blue">${ic('Chat', 20)}</span><b>Compass</b><small>Answers in seconds, from your own filings</small></a>
+      <a class="wy" href="#" data-open-chat><span class="i blue">${ic('Chat', 20)}</span><b>Live chat</b><small>Compass answers first, Queen joins if you need a person</small></a>
       <a class="wy" href="mailto:help@encir.co"><span class="i grey">${ic('Mail', 20)}</span><b>Email support</b><small>help@encir.co, reply within 4 hours</small></a>
       <a class="wy" href="${C.BASE}support/new/?topic=other&s=${encodeURIComponent('Book a call')}" data-link><span class="i orange">${ic('Calendar', 20)}</span><b>Book a call</b><small>15 minutes with a filing expert</small></a>
       <a class="wy" href="/docs/"><span class="i green">${ic('Book', 20)}</span><b>Help centre</b><small>Guides for every filing</small></a>

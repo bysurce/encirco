@@ -7,6 +7,7 @@ import { install as installFlows } from './v1-flows.js';
 import { install as installSvc } from './v1-svc.js';
 import { install as installAcct } from './v1-acct.js';
 import { install as installMail } from './v1-mail.js';
+import { install as installChat } from './v1-chat.js';
 const ROUTES = {};
 
 const BASE = '/dashboard/';
@@ -462,4 +463,5 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   }
   render();
   confirmPayment();
+  installChat(CTX);
 }());

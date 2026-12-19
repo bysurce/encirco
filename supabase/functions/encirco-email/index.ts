@@ -296,6 +296,15 @@ export const T = {
       footnote("Reply to this email to answer them directly.").replace("padding:0 0 16px", "padding:0"),
     ] }) };
   },
+  chatAlert: (o: { name: string; email: string; business?: string; last?: string; url: string }): Mail => {
+    const subject = `Live chat: ${o.name} wants a person`;
+    return { subject, html: layout({ subject, preheader: `${o.name} asked to talk to a person after Compass`, header: { label: "Live chat", title: "A customer is waiting", subtitle: `${o.name}${o.business ? " · " + o.business : ""}` }, blocks: [
+      summary([["Customer", o.name], ["Email", o.email], ["Business", o.business || ""]]),
+      ...(o.last ? [p(`Their last message: “${esc(o.last)}”`)] : []),
+      button("Open the chat", o.url),
+      footnote("Reply from the admin Inbox. The customer sees your reply straight away, as Queen.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
   contactReply: (o: { name: string; topic: string }): Mail => {
     const subject = "We’ve got your message";
     return { subject, html: layout({ subject, preheader: "A member of the Encirco team will reply within one working day.", header: { label: "Message received", title: `Thanks, ${first(o.name) || "there"}`, subtitle: "We’ll reply within one working day." }, blocks: [
@@ -423,6 +432,14 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       const { data } = await db.from("enc_filing_prices").select("total_ngn").eq("published", true).order("total_ngn").limit(1);
       const m = T.welcome({ name: r.full_name, fromPrice: data?.[0]?.total_ngn });
       return send({ to: [r.email], tag: "account-welcome", idempotencyKey: `welcome-${r.id}`, from: QUEEN, subject: m.subject, html: m.html });
+    }
+    case "chat_waiting": {
+      const s = await settings();
+      const team = s.team_notify_email || s.contact_email;
+      if (!team) return;
+      const c = (e.context || {}) as Record<string, string>;
+      const m = T.chatAlert({ name: c.full_name || c.email || "A customer", email: c.email || "", business: c.business || "", last: c.last || "", url: `${SITE}/dashboard/ops/inbox/chat/${r.id}/` });
+      return send({ to: [team], tag: "chat-alert", idempotencyKey: `chat-alert-${r.id}-${String(r.handed_off_at || "")}`, ...m });
     }
     case "contact_request": {
       const s = await settings();

@@ -600,12 +600,13 @@ async function insights() {
 const RQS = { open: ['', 'Received'], in_progress: ['b', 'In progress'], waiting: ['a', 'Waiting on customer'], solved: ['g', 'Solved'] };
 const TOPIC = { filing: 'A filing', payment: 'A payment', account: 'Account', other: 'Other' };
 async function inbox(tab, id) {
-  const [rq, ms] = await Promise.all([
+  const [rq, ms, ch] = await Promise.all([
     q(sb.from('enc_support_requests').select('*').order('updated_at', { ascending: false }).limit(300)),
     q(sb.from('enc_messages').select('*').order('created_at', { ascending: false }).limit(500)),
+    q(sb.from('enc_chats').select('*').order('updated_at', { ascending: false }).limit(200)),
   ]);
-  const reqs = rq || [], msgs = ms || [];
-  const owners = [...new Set([...reqs.map((r) => r.owner_id), ...msgs.map((m) => m.owner_id)])].filter(Boolean);
+  const reqs = rq || [], msgs = ms || [], chats = ch || [];
+  const owners = [...new Set([...reqs.map((r) => r.owner_id), ...msgs.map((m) => m.owner_id), ...chats.map((c) => c.owner_id)])].filter(Boolean);
   const people = owners.length ? (await q(sb.from('enc_profiles').select('id, full_name, phone, workspace_name').in('id', owners))) || [] : [];
   const pn = (uid) => people.find((x) => x.id === uid)?.full_name || 'Customer';
   // One thread per filing; it needs a reply when the last message is from the customer.
@@ -614,9 +615,11 @@ async function inbox(tab, id) {
   const th = [...threads.entries()].map(([fid, list]) => ({ fid, list, last: list.at(-1), f: O.f.find((x) => x.id === fid) })).sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
   const needs = th.filter((t) => t.last.sender === 'customer');
   const openReqs = reqs.filter((r) => r.status !== 'solved');
-  W.opInbox = openReqs.length + needs.length;
-  const T = tab === 'messages' ? 'messages' : 'requests';
-  const tabs = `<nav class="op-tabs"><a href="${B()}inbox/" data-link${T === 'requests' ? ' aria-current="page"' : ''}>Support requests<span>${openReqs.length}</span></a><a href="${B()}inbox/messages/" data-link${T === 'messages' ? ' aria-current="page"' : ''}>Filing messages<span>${needs.length}</span></a></nav>`;
+  const live = chats.filter((c) => c.status === 'waiting' || (c.status === 'open' && c.last_sender === 'customer'));
+  W.opInbox = openReqs.length + needs.length + live.length;
+  const T = tab === 'messages' ? 'messages' : tab === 'chat' ? 'chat' : 'requests';
+  const tabs = `<nav class="op-tabs"><a href="${B()}inbox/" data-link${T === 'requests' ? ' aria-current="page"' : ''}>Support requests<span>${openReqs.length}</span></a><a href="${B()}inbox/messages/" data-link${T === 'messages' ? ' aria-current="page"' : ''}>Filing messages<span>${needs.length}</span></a><a href="${B()}inbox/chat/" data-link${T === 'chat' ? ' aria-current="page"' : ''}>Live chat<span>${live.length}</span></a></nav>`;
+  if (T === 'chat') return chatView(chats, id, pn, people, tabs);
   const sub = 'Requests from Support and messages customers send from a filing or Business email. Replies here show on the customer’s page; nothing is emailed yet.';
   if (T === 'requests' && id) {
     const r = reqs.find((x) => x.id === id);
@@ -638,6 +641,39 @@ async function inbox(tab, id) {
     <div style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow:auto">${cur.list.map((m) => `<div style="align-self:${m.sender === 'staff' ? 'flex-end' : 'flex-start'};max-width:85%;padding:10px 12px;border-radius:10px;background:${m.sender === 'staff' ? 'var(--blbg)' : 'var(--bg, #f4f4f4)'};font-size:14px;line-height:20px"><small style="display:block;font-size:12px;color:var(--f);margin-bottom:2px">${esc(m.sender === 'staff' ? m.author_name || 'Encirco' : m.author_name || pn(m.owner_id))} · ${age(m.created_at)} ago${m.kind === 'query_reply' ? ' · query reply' : ''}</small>${esc(m.body)}</div>`).join('')}</div>
     <form data-opreply="${cur.fid}" data-owner="${cur.last.owner_id}" style="display:flex;flex-direction:column;gap:8px"><label class="sr" for="opr">Reply</label><textarea id="opr" name="body" rows="3" maxlength="2000" required placeholder="Reply as ${esc(O.me?.name || 'Encirco')}" style="padding:10px;border:1px solid var(--ln);border-radius:8px;font:inherit;font-size:14px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end">${cur.f ? `<a class="b b-line b-sm" href="${B()}case/${cur.fid}/" data-link>Open case</a>` : ''}<button class="b b-blue b-sm" type="submit">Send reply</button></div></form></div>` : none('message', 'Pick a conversation', 'Messages customers send from a filing or Business email show here.');
   shell('inbox', [['Inbox']], `${head('Inbox', sub)}${tabs}<div class="op-split">${tbl([['Conversation'], ['Service', 'hm'], ['Last', 'hm'], ['']], list, 'No filing messages yet.')}${conv}</div>`);
+}
+
+// ---------- Live chat: customers who asked for a person after Compass. Replies show instantly in their chat as Queen. ----------
+const CHS = { compass: ['', 'With Compass'], waiting: ['a', 'Waiting for a person'], open: ['b', 'In conversation'], closed: ['g', 'Ended'] };
+async function chatView(chats, id, pn, people, tabs) {
+  W.opChat = id || null;
+  const order = { waiting: 0, open: 1, compass: 2, closed: 3 };
+  const list = [...chats].sort((a, b) => (order[a.status] - order[b.status]) || (new Date(b.updated_at) - new Date(a.updated_at)));
+  const rows = list.map((c) => `<tr data-href="${B()}inbox/chat/${c.id}/"${c.id === id ? ' class="on"' : ''}>${td(`<div class="op-n"><b>${esc(pn(c.owner_id))}</b><small>${esc(O.biz?.find((b) => b.id === c.business_id)?.name || '')}</small></div>`)}${td(`${age(c.updated_at)} ago`, 'hm')}${td(opPl(...(c.status === 'open' && c.last_sender === 'customer' ? ['a', 'Needs reply'] : CHS[c.status] || ['', c.status])))}</tr>`);
+  const cur = chats.find((c) => c.id === id);
+  let conv = none('message', 'Pick a chat', 'Chats show here when a customer taps “Talk to a person”. You can also read what Compass told them.');
+  if (cur) {
+    const ms = (await q(sb.from('enc_chat_messages').select('*').eq('chat_id', cur.id).order('created_at').limit(400))) || [];
+    const phone = people.find((x) => x.id === cur.owner_id)?.phone;
+    const bub = (m) => m.sender === 'system' ? `<div style="align-self:center;font-size:12px;color:var(--f);text-align:center;max-width:90%">${esc(m.body)}</div>`
+      : `<div style="align-self:${m.sender === 'agent' ? 'flex-end' : 'flex-start'};max-width:85%;padding:10px 12px;border-radius:10px;background:${m.sender === 'agent' ? 'var(--blbg)' : m.sender === 'compass' ? '#f3f0ff' : 'var(--bg, #f4f4f4)'};font-size:14px;line-height:20px;white-space:pre-wrap"><small style="display:block;font-size:12px;color:var(--f);margin-bottom:2px">${esc(m.sender === 'customer' ? pn(cur.owner_id) : m.sender === 'compass' ? 'Compass (AI)' : 'Queen (you)')} · ${age(m.created_at)} ago</small>${esc(m.body)}</div>`;
+    conv = `<div class="op-card"><h2 class="op-ct">${esc(pn(cur.owner_id))} · ${opPl(...(CHS[cur.status] || ['', cur.status]))}</h2>
+      <p style="margin:0;font-size:13px;color:var(--m)">${phone ? `Phone ${esc(phone)} · ` : ''}<a href="${B()}customer/${cur.owner_id}/" data-link>Customer 360</a></p>
+      <div data-opchat-list style="display:flex;flex-direction:column;gap:10px;max-height:480px;overflow:auto">${ms.map(bub).join('') || '<small>No messages yet.</small>'}</div>
+      ${cur.status === 'closed' ? '<small style="color:var(--f)">This chat has ended.</small>' : `<form data-opchat="${cur.id}" style="display:flex;flex-direction:column;gap:8px"><label class="sr" for="opc">Reply</label><textarea id="opc" name="body" rows="3" maxlength="4000" required placeholder="Reply as Queen. The customer sees it instantly." style="padding:10px;border:1px solid var(--ln);border-radius:8px;font:inherit;font-size:14px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="b b-line b-sm" type="button" data-op="chatend" data-id="${cur.id}">End chat</button><button class="b b-blue b-sm" type="submit">Send</button></div></form>`}</div>`;
+  }
+  shell('inbox', [['Inbox', `${B()}inbox/`], ['Live chat']], `${head('Inbox', 'Live chat: Compass answers first. When a customer asks for a person, the chat waits here. You reply as Queen and they see it straight away.')}${tabs}<div class="op-split">${tbl([['Customer'], ['Updated', 'hm'], ['']], rows, 'No chats yet.')}${conv}</div>`);
+  const l = document.querySelector('[data-opchat-list]'); if (l) l.scrollTop = l.scrollHeight;
+  watchChats();
+}
+let opChan = null;
+function watchChats() {
+  if (opChan || !sb.channel) return;
+  let t; const again = () => { clearTimeout(t); t = setTimeout(() => { if (/\/dashboard\/ops\/inbox\/chat\b/.test(location.pathname) && !document.activeElement?.matches('textarea')) rerender(); }, 300); };
+  opChan = sb.channel('ops-chats')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'enc_chat_messages' }, again)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'enc_chats' }, again)
+    .subscribe();
 }
 
 // ---------- Routes ----------
@@ -667,6 +703,8 @@ FLOW_ROUTES.unshift(
   [/^\/dashboard\/ops\/inbox\/?$/, () => view('inbox', () => inbox('requests')), 'more'],
   [/^\/dashboard\/ops\/inbox\/r\/([0-9a-f-]{36})\/?$/, (id) => view('inbox', () => inbox('requests', id)), 'more'],
   [/^\/dashboard\/ops\/inbox\/messages\/?$/, () => view('inbox', () => inbox('messages')), 'more'],
+  [/^\/dashboard\/ops\/inbox\/chat\/?$/, () => view('inbox', () => inbox('chat')), 'more'],
+  [/^\/dashboard\/ops\/inbox\/chat\/([0-9a-f-]{36})\/?$/, (id) => view('inbox', () => inbox('chat', id)), 'more'],
   [/^\/dashboard\/ops\/inbox\/messages\/([0-9a-f-]{36})\/?$/, (id) => view('inbox', () => inbox('messages', id)), 'more'],
 );
 
@@ -686,6 +724,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'acc') return run(async () => { const { error } = await sb.rpc('enc_set_access', { p_user: b.dataset.u, p_what: b.dataset.w, p_on: b.dataset.v === '1' }); if (error) throw error; }, b.dataset.v === '1' ? `${b.dataset.w === 'admin' ? 'Admin' : 'Partner'} access on.` : 'Access removed.');
   if (a === 'appok' || a === 'appdec') return run(async () => { const { error } = await sb.rpc('enc_decide_partner_app', { p_id: b.dataset.id, p_approve: a === 'appok' }); if (error) throw error; }, a === 'appok' ? 'Approved. The Partner portal now shows in their menu.' : 'Declined.');
   if (a === 'rqst') return run(async () => { const { error } = await sb.from('enc_support_requests').update({ status: b.dataset.v, updated_at: new Date().toISOString() }).eq('id', b.dataset.id); if (error) throw error; await audit(`Support request set to ${b.dataset.v}`); }, 'Status updated.');
+  if (a === 'chatend') return run(async () => { const { error } = await sb.rpc('enc_chat_close', { p_chat: b.dataset.id }); if (error) throw error; }, 'Chat ended.');
   if (a === 'tpl') { W.opTpl = b.dataset.v; return rerender(); }
   if (a === 'auto') { W.opAuto = b.dataset.v; return rerender(); }
   if (a === 'broadcast') return isAdmin() && broadcastSheet();
@@ -751,6 +790,14 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('submit', async (e) => {
+  if (e.target.matches('[data-opchat]')) {
+    e.preventDefault();
+    const fm = e.target, body = fm.body.value.trim(), btn = $('button[type=submit]', fm); if (!body) return;
+    btn.disabled = true;
+    const { error } = await sb.from('enc_chat_messages').insert({ chat_id: fm.dataset.opchat, sender: 'agent', body });
+    if (error) { btn.disabled = false; return C().toast(friendly(error)); }
+    fm.body.value = ''; return rerender();
+  }
   if (e.target.matches('[data-opreply]')) {
     e.preventDefault();
     const fm = e.target, body = fm.body.value.trim(), btn = $('button[type=submit]', fm); if (!body) return;
