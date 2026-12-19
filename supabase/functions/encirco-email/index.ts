@@ -5,11 +5,11 @@
 //     filing updates.
 //
 // Every email is built from the Figma "Email headers" page (file "Encirco New 2027"):
-//  - Compact header (96px, navy, wordmark left, blue label right) for codes and password resets.
-//  - Tall header (navy, wordmark, blue label, 30px white title, 70% white subtitle, optional
-//    progress bar) for everything else.
+//  - Compact header (96px, white, black wordmark left, blue Kit tag right) for codes and resets.
+//  - Tall header (white, black wordmark, blue Kit tag, 30px title, grey subtitle, optional
+//    progress bar, hairline under it) for everything else.
 //  - White body: 16/1.55 text, 15/22 medium subheads, check lists, a bordered summary box,
-//    a 36px accent button (14/20 regular, radius 6), 13/18 grey footnote and a sign-off.
+//    a 36px pill accent button (14/20 regular), 13/18 grey footnote and a sign-off.
 //  - Footer: Delaware address and two underlined links.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
@@ -28,14 +28,18 @@ export const SITE = "https://encir.co";
 
 // Figma tokens
 const C = {
-  navy: "#071731",
   accent: "#0061fe",
-  text: "#1a1a1a",
-  text2: "#737373",
-  text3: "#a0a0a0",
-  panel: "#f7f7f7",
-  border: "#e5e5e5",
-  borderSubtle: "#efefef",
+  title: "#0b0f19",
+  subtitle: "#6b7280",
+  hairline: "#e9ebef",
+  tagBg: "#e8f1ff",
+  tagFg: "#0a3a8c",
+  text: "#111111",
+  text2: "#6b6b6b",
+  text3: "#9b9b9b",
+  panel: "#f8f8f8",
+  border: "#e6e6e6",
+  borderSubtle: "#f0f0f0",
 };
 const FONT = "Calamantus,Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 // Apple Mail and iOS load the brand font; other clients fall back to Inter or the system font.
@@ -90,49 +94,46 @@ export const codeBox = (token: string) =>
   row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C.panel};border:1px solid ${C.border};border-radius:10px;padding:16px 20px;font-family:${MONO};font-size:34px;line-height:1.1;letter-spacing:10.2px;color:${C.text};white-space:nowrap">${esc(token.length === 6 ? token.slice(0, 3) + " " + token.slice(3) : token)}</td></tr></table>`);
 
 export const button = (label: string, url: string) =>
-  row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C.accent};border-radius:6px"><a href="${esc(url)}" style="display:inline-block;padding:8px 14px;font-family:${FONT};font-size:14px;line-height:20px;font-weight:400;letter-spacing:-0.2px;color:#ffffff;text-decoration:none">${esc(label)}</a></td></tr></table>`);
+  row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${C.accent};border-radius:999px"><a href="${esc(url)}" style="display:inline-block;padding:8px 22px;font-family:${FONT};font-size:14px;line-height:20px;font-weight:400;letter-spacing:-0.2px;color:#ffffff;text-decoration:none">${esc(label)}</a></td></tr></table>`);
 
 export const footnote = (html: string) =>
   row(`<div style="font-size:13px;line-height:18px;letter-spacing:-0.1px;color:${C.text3}">${html}</div>`);
 
 export const signoff = (text = "The Encirco team") =>
-  row(`<div style="font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text2}">&mdash; ${esc(text)}</div>`, 0);
+  row(`<div style="font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text2}">${esc(text)}</div>`, 0);
 
 const pill = (label: string) =>
-  `<span style="display:inline-block;background:${C.accent};color:#ffffff;font-size:13px;line-height:18px;font-weight:500;letter-spacing:-0.1px;padding:3px 10px;border-radius:12px;white-space:nowrap">${esc(label)}</span>`;
-const logo = `<img src="${SITE}/assets/email/logo-white.png" width="104" height="24" alt="encirco" style="display:block;border:0;outline:none">`;
+  `<span style="display:inline-block;background:${C.tagBg};color:${C.tagFg};font-size:13px;line-height:18px;font-weight:500;letter-spacing:-0.1px;padding:3px 8px;border-radius:6px;white-space:nowrap">${esc(label)}</span>`;
+const logo = `<img src="${SITE}/assets/email/logo-black.png" width="104" height="23" alt="encirco" style="display:block;border:0;outline:none">`;
 
 type Hero = { label: string; title: string; subtitle?: string; progress?: { steps: string[]; done: number } };
 
 function progressBar(pr: NonNullable<Hero["progress"]>) {
-  // Figma: bars 4px, radius 2, gap 6; done = accent, current = 35% white, later = 15% white.
+  // Figma: 400px row of 4px bars, radius 2, gap 6; finished steps in accent, the rest in the hairline grey.
   const cells = pr.steps
-    .map((s, i) => {
-      const bar = i < pr.done ? C.accent : i === pr.done ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.15)";
-      const op = i <= pr.done ? "0.9" : "0.5";
-      return `<td width="${Math.floor(100 / pr.steps.length)}%" valign="top" style="padding:0 ${i < pr.steps.length - 1 ? 6 : 0}px 0 0"><div style="height:4px;line-height:4px;font-size:0;background:${bar};border-radius:2px">&nbsp;</div><div style="padding-top:6px;font-size:12px;line-height:16px;color:#ffffff;opacity:${op};white-space:nowrap">${esc(s)}</div></td>`;
-    })
+    .map((s, i) => `<td width="${Math.floor(100 / pr.steps.length)}%" valign="top" style="padding:0 ${i < pr.steps.length - 1 ? 6 : 0}px 0 0"><div title="${esc(s)}" style="height:4px;line-height:4px;font-size:0;background:${i < pr.done ? C.accent : C.hairline};border-radius:2px">&nbsp;</div></td>`)
     .join("");
   return `<tr><td style="padding:12px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" width="400" style="max-width:100%"><tr>${cells}</tr></table></td></tr>`;
 }
 
 function header(h: { compact: string } | Hero) {
   if ("compact" in h) {
-    return `<tr><td style="background:${C.navy};padding:36px 40px;height:24px">
+    return `<tr><td style="background:#ffffff;padding:36px 40px 36px;height:24px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td valign="middle">${logo}</td><td align="right" valign="middle">${pill(h.compact)}</td>
   </tr></table></td></tr>`;
   }
-  // Tall header: text block starts 142px from the top, or 104px when there is a progress bar.
-  const gap = h.progress ? 45 : 83;
-  return `<tr><td style="background:${C.navy};padding:36px 40px 36px">
+  // Tall header: wordmark at 36px, text block from 92px, 1px hairline inset 40px at the bottom.
+  return `<tr><td style="background:#ffffff;padding:36px 40px 0">
   ${logo}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:${gap}px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:33px">
     <tr><td>${pill(h.label)}</td></tr>
-    <tr><td style="padding:12px 0 0;font-size:30px;line-height:1.15;font-weight:500;letter-spacing:-0.45px;color:#ffffff">${esc(h.title)}</td></tr>
-    ${h.subtitle ? `<tr><td style="padding:12px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:#ffffff;opacity:0.7">${esc(h.subtitle)}</td></tr>` : ""}
+    <tr><td style="padding:12px 0 0;font-size:30px;line-height:1.12;font-weight:500;letter-spacing:-0.6px;color:${C.title}">${esc(h.title)}</td></tr>
+    ${h.subtitle ? `<tr><td style="padding:12px 0 0;font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.subtitle};opacity:0.7">${esc(h.subtitle)}</td></tr>` : ""}
     ${h.progress ? progressBar(h.progress) : ""}
-  </table></td></tr>`;
+  </table>
+  <div style="height:33px;line-height:33px;font-size:0">&nbsp;</div>
+  <div style="height:1px;line-height:1px;font-size:0;background:${C.hairline}">&nbsp;</div></td></tr>`;
 }
 
 export function layout(opts: { preheader: string; subject: string; header: { compact: string } | Hero; blocks: Block[]; marketing?: boolean }) {
