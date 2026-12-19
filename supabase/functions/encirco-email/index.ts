@@ -99,6 +99,10 @@ export const button = (label: string, url: string) =>
 export const footnote = (html: string) =>
   row(`<div style="font-size:13px;line-height:18px;letter-spacing:-0.1px;color:${C.text3}">${html}</div>`);
 
+// Queen signs the onboarding and filing emails (Figma: 40px photo, name, one line).
+export const queenSign = () =>
+  row(`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="52" valign="middle"><img src="${SITE}/assets/img/queen.jpg" width="40" height="40" alt="Queen" style="display:block;border:0;border-radius:20px"></td><td valign="middle" style="font-size:14px;line-height:20px;letter-spacing:-0.2px"><div style="font-weight:500;color:${C.text}">Queen</div><div style="color:${C.text2}">Your agent at Encirco. Just reply to this email.</div></td></tr></table>`, 0);
+
 export const signoff = (text = "The Encirco team") =>
   row(`<div style="font-size:14px;line-height:20px;letter-spacing:-0.2px;color:${C.text2}">${esc(text)}</div>`, 0);
 
@@ -172,7 +176,7 @@ function textOf(html: string) {
 // The address part of the configured sender, so the welcome email can use a different name.
 const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] || from).trim();
 
-async function send(msg: { to: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string }) {
+async function send(msg: { to: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string; from?: string }) {
   const [key, s] = await Promise.all([secret("enc_delivrie_api_key"), settings()]);
   if (!key) throw new Error("Delivrie API key missing: add the enc_delivrie_api_key secret to Vault");
   const from = s.email_from || "Encirco <hello@mail.encir.co>";
@@ -184,7 +188,7 @@ async function send(msg: { to: string[]; subject: string; html: string; reply_to
       ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
     },
     body: JSON.stringify({
-      from: msg.fromName ? `${msg.fromName} <${senderAddress(from)}>` : from,
+      from: msg.from || (msg.fromName ? `${msg.fromName} <${senderAddress(from)}>` : from),
       to: msg.to,
       subject: msg.subject,
       html: msg.html,
@@ -200,6 +204,7 @@ async function send(msg: { to: string[]; subject: string; html: string; reply_to
 // ---------- templates (pure: data in, subject + html out, so they can be previewed) ----------
 type Mail = { subject: string; html: string };
 const IGNORE = "If you didn’t ask for this, you can ignore this email.";
+const QUEEN = "Queen from Encirco <queen@encir.co>";
 const CODE_NOTE = "Expires in an hour. Encirco will never ask you for this code by phone or message.";
 
 export const T = {
@@ -280,8 +285,7 @@ export const T = {
         "Ask Compass anything about running a business in Nigeria",
       ]),
       button("Open Encirco", `${SITE}/dashboard/`),
-      footnote("If you get stuck, reply to this email and we’ll help."),
-      signoff("Chidera from Encirco"),
+      queenSign(),
     ] }) };
   },
   contactAlert: (o: { topic: string; name: string; email: string; phone?: string; company?: string; message?: string }): Mail => {
@@ -310,13 +314,29 @@ export const T = {
       signoff(),
     ] }) };
   },
+  meetQueen: (o: { name?: string; service?: string; business?: string }): Mail => {
+    const subject = "I’m Queen, I’ll handle your filings";
+    return { subject, html: layout({ subject, preheader: "One person at Encirco looks after every filing you send.", header: { label: "Your agent", title: "Meet Queen, your agent", subtitle: "One person for every filing, from start to certificate." }, blocks: [
+      p(hiLine(o.name)),
+      p(`I’m Queen, and I’ll be handling ${o.service ? `your ${esc(o.service.toLowerCase())}` : "your filings"}${o.business ? ` for ${esc(o.business)}` : ""} at Encirco.`),
+      subhead("What happens now"),
+      checks([
+        "I check your details and documents before anything is filed",
+        "I file for you and answer any questions about your filing",
+        "I email you at every step, so you always know where things stand",
+      ]),
+      button("Track your filing", `${SITE}/dashboard/`),
+      footnote("You can reply to this email any time. I usually reply in about 10 minutes."),
+      queenSign(),
+    ] }) };
+  },
   filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string }): Mail => {
     const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
     const what = o.service || "Your filing";
     const subject = o.submitted ? `We’ve received your ${o.service || "filing"}` : `${what}: ${st.label}`;
     const done = { submitted: 1, in_review: 2, query: 2, approved: 3, rejected: 2 }[o.status as "submitted"] ?? 1;
     return { subject, html: layout({ subject, preheader: st.line, header: {
-      label: o.status === "query" ? "Query raised" : o.status === "approved" ? "Certificate ready" : "Filing update",
+      label: o.status === "query" ? "A quick question" : o.status === "approved" ? "Certificate ready" : "Filing update",
       title: o.submitted ? `We’ve received your ${(o.service || "filing").toLowerCase()}` : st.title,
       subtitle: [o.business, o.service].filter(Boolean).join(" · ") || undefined,
       progress: o.status === "rejected" ? undefined : { steps: ["Submitted", "In review", "Approved"], done },
@@ -325,18 +345,18 @@ export const T = {
       p(esc(st.line)),
       summary([["Filing", o.service || ""], ["Business", o.business || ""], ["Status", st.label], ...(o.submitted && o.total ? [["Total", naira(o.total)] as [string, string]] : []), ...(o.submitted && o.typical ? [["Usually takes", o.typical] as [string, string]] : [])]),
       button(o.status === "approved" ? "Open your Vault" : "Track filing", `${SITE}/dashboard/`),
-      ...(o.submitted && o.total ? [footnote("The total covers the government fee, our fee and VAT. We confirm with you before we pay the government fee.")] : []),
-      signoff(),
+      ...(o.submitted && o.total ? [footnote("The total covers the government fee, our fee and VAT. We confirm with you before we pay the government fee.")] : [footnote("If there is a question about your filing, Queen sorts it out and tells you, usually without needing anything from you.")]),
+      queenSign(),
     ] }) };
   },
 };
 
 const STATUS: Record<string, { label: string; title: string; line: string }> = {
-  submitted: { label: "Submitted", title: "Filing received", line: "We’ve received your filing and will check your details within one working day." },
-  in_review: { label: "In review", title: "Your filing is with the registry", line: "Your filing is with the registry. We’ll tell you as soon as anything changes." },
-  query: { label: "Query raised", title: "The registry has a question", line: "The registry has a question about your filing. Your filing agent will contact you with what’s needed." },
+  submitted: { label: "Submitted", title: "Filing received", line: "We’ve received your filing. Queen checks your details within one working day." },
+  in_review: { label: "In review", title: "Your filing is in review", line: "Your filing is in review. Queen tells you as soon as anything changes." },
+  query: { label: "A quick question", title: "A quick question about your filing", line: "There is a quick question about your filing. Queen tells you exactly what’s needed. Reply within 30 days to keep your application moving." },
   approved: { label: "Approved", title: "Your filing is approved", line: "Your filing has been approved. The certificate will appear in your Vault." },
-  rejected: { label: "Rejected", title: "Your filing wasn’t accepted", line: "The registry didn’t accept this filing. Your filing agent will explain why and what to do next." },
+  rejected: { label: "Not accepted", title: "Your filing wasn’t accepted", line: "This filing wasn’t accepted. Queen explains why and what to do next." },
 };
 
 const TOPICS: Record<string, string> = {
@@ -402,7 +422,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
     case "account_welcome": {
       const { data } = await db.from("enc_filing_prices").select("total_ngn").eq("published", true).order("total_ngn").limit(1);
       const m = T.welcome({ name: r.full_name, fromPrice: data?.[0]?.total_ngn });
-      return send({ to: [r.email], tag: "account-welcome", idempotencyKey: `welcome-${r.id}`, fromName: "Chidera from Encirco", subject: m.subject, html: m.html });
+      return send({ to: [r.email], tag: "account-welcome", idempotencyKey: `welcome-${r.id}`, from: QUEEN, subject: m.subject, html: m.html });
     }
     case "contact_request": {
       const s = await settings();
@@ -423,9 +443,19 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
     case "filing_status": {
       const c = e.context || {};
       if (!c.email) return;
-      const submitted = e.type === "filing_submitted";
+      // A draft becoming "submitted" is the submission email, not a status change.
+      const submitted = e.type === "filing_submitted" || r.status === "submitted";
       const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: c.total_ngn, typical: c.typical_time });
-      return send({ to: [c.email], tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m });
+      const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m })];
+      if (submitted) {
+        // Introduce Queen once, with the customer's first filing.
+        const { count } = await db.from("enc_filings").select("id", { count: "exact", head: true }).eq("owner_id", r.owner_id).neq("status", "draft");
+        if ((count ?? 0) <= 1) {
+          const q = T.meetQueen({ name: c.full_name, service: c.service, business: c.business });
+          jobs.push(send({ to: [c.email], from: QUEEN, tag: "meet-queen", idempotencyKey: `meet-queen-${r.owner_id}`, ...q }));
+        }
+      }
+      return Promise.all(jobs);
     }
     default:
       throw new Error(`Unknown event ${e.type}`);

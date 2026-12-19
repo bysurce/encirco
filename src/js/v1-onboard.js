@@ -120,7 +120,7 @@ const VIEWS = {
     const role = p.role && ROLES.includes(p.role) ? p.role : ROLES[0];
     return split('about', `${prog(1)}
     <h1>Hi ${esc(first(p.full_name) || 'there')},\ntell us about you</h1>
-    <p class="sub">We use this on your CAC forms, so it should match your ID.</p>
+    <p class="sub">We use this on your registration forms, so it should match your ID.</p>
     <div class="gap32"></div>
     <p class="k-label" id="role-l">Your role</p><div class="gap12"></div>
     <div class="k-tiles" role="radiogroup" aria-labelledby="role-l">${ROLES.map((r) => `<label class="k-tile"><input type="radio" name="role" value="${r}"${r === role ? ' checked' : ''}>${ic('Building', 18)}${r}</label>`).join('')}</div>
@@ -146,7 +146,7 @@ const VIEWS = {
     <h1>Tell us about your business</h1>
     <p class="sub">Registered already or still an idea, we’ll set up your workspace around it.</p>
     <div class="gap28"></div>
-    <p class="k-label" id="reg-l">Is it registered with CAC?</p><div class="gap12"></div>
+    <p class="k-label" id="reg-l">Is it registered with the Corporate Affairs Commission?</p><div class="gap12"></div>
     <div class="k-stack" role="radiogroup" aria-labelledby="reg-l">
       <label class="k-ocard"><input type="radio" name="reg" value="no"${reg ? '' : ' checked'}>${ic('Building', 22)}<span class="t"><b>Not yet</b><small>We’ll register it for you</small></span></label>
       <label class="k-ocard"><input type="radio" name="reg" value="yes"${reg ? ' checked' : ''}>${ic('Check circle', 22)}<span class="t"><b>Yes, it’s registered</b><small>You have an RC or BN number</small></span></label>
@@ -174,7 +174,7 @@ const VIEWS = {
       ${row(`${b.name || 'Your'} workspace`, `${b.state || 'Lagos'} · ${kind}, ${b.registered ? 'registered' : 'not registered yet'}`)}
       ${row('A checklist in your order', orderLine.charAt(0).toUpperCase() + orderLine.slice(1))}
       ${row('Reminders turned on', 'Annual returns, SCUML and trademark renewals')}
-      ${row('Your agent, Adaeze', 'Replies in about 10 minutes, Mon to Sat')}
+      ${row('Queen, Queen', 'Replies in about 10 minutes, Mon to Sat')}
     </div>
     ${acts('See plans')}`);
   },

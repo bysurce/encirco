@@ -25,8 +25,16 @@ export const area = (label, name, v = '', max = 500, ph = '') => `<label class="
 export const select = (label, name, opts, v) => `<label class="k-field"><span>${label}</span><span class="k-box"><select name="${name}">${opts.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>${ic('Chevron down', 16)}</span></label>`;
 export const note = (icon, t, cls = '') => `<p class="nt1 ${cls}">${ic(icon, 16)}<span>${t}</span></p>`;
 export const steps = (title, list, cur, done, hrefOf) => `<nav class="stp" aria-label="${esc(title)} steps"><p>${esc(title)}</p>${list.map(([k, t], i) => { const st = k === cur ? 'cur' : done(k, i) ? 'done' : ''; const icon = st === 'cur' ? 'Radio button' : st === 'done' ? 'Check circle solid' : 'Circle'; return hrefOf && st !== 'cur' && (st === 'done' || i < list.findIndex((x) => x[0] === cur)) ? `<a class="${st}" href="${hrefOf(k)}" data-link>${ic(icon, 18)}${t}</a>` : `<span class="${st}"${st === 'cur' ? ' aria-current="step"' : ''}>${ic(icon, 18)}${t}</span>`; }).join('')}</nav>`;
-export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b>${p.gov_fee_ngn != null ? `<div class="r"><span>${p.gov_label || 'CAC fee'}</span><span style="color:var(--text-primary)">${Number(p.gov_fee_ngn) ? N(p.gov_fee_ngn) : 'Free'}</span></div>` : ''}<div class="r"><span>Encirco service fee</span><span style="color:var(--text-primary)">${N(p.encirco_fee_ngn)}</span></div><div class="r"><span>VAT</span><span style="color:var(--text-primary)">${N(p.vat_ngn)}</span></div>${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div></div>` : '');
-export const hand = () => `<a class="nh1" href="${C.BASE}support/" data-link><span class="av1 s36" aria-hidden="true">${ic('Headphones', 18).replace('k-i', 'k-i" style="color:#fff')}</span><span class="c"><b>Need a hand?</b><small>${esc(C.agentLine())}</small></span>${ic('Chat', 18)}</a>`;
+// Plan discount, the same as enc_request_payment: Growth 10%, Scale 20% off Encirco's fee and its VAT.
+export function withPlan(p, slug) {
+  if (!p || !p.encirco_fee_ngn || slug === 'business-email' || slug === 'bank-account' || p.discount_ngn) return p;
+  const pl = C.plan(), r = { growth: 0.1, firms: 0.2, enterprise: 0.2 }[pl.slug] || 0;
+  if (!r) return p;
+  const fee = p.encirco_fee_ngn, off = Math.round(fee * r), svc = Math.round((fee + p.vat_ngn) * (1 - r));
+  return { ...p, discount_ngn: off, discount_label: `${pl.name} discount, ${r * 100}%`, vat_ngn: svc - (fee - off), total_ngn: (p.gov_fee_ngn || 0) + svc };
+}
+export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b>${p.gov_fee_ngn != null ? `<div class="r"><span>${p.gov_label || 'CAC fee'}</span><span style="color:var(--text-primary)">${Number(p.gov_fee_ngn) ? N(p.gov_fee_ngn) : 'Free'}</span></div>` : ''}<div class="r"><span>Encirco service fee</span><span style="color:var(--text-primary)">${N(p.encirco_fee_ngn)}</span></div>${p.discount_ngn ? `<div class="r"><span>${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N(p.discount_ngn)}</span></div>` : ''}<div class="r"><span>VAT</span><span style="color:var(--text-primary)">${N(p.vat_ngn)}</span></div>${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div></div>` : '');
+export const hand = () => `<a class="nh1" href="${C.BASE}support/" data-link><img class="av1 s36 ph" src="/assets/img/queen.png" alt="" width="36" height="36"><span class="c"><b>Need a hand?</b><small>${esc(C.agentLine())}</small></span>${ic('Chat', 18)}</a>`;
 export const actions = ({ back, draft = true, next = 'Continue', extra = '' } = {}) => `<div class="acts1">${back ? `<a class="k-btn secondary md" href="${back}" data-link>Back</a>` : ''}<span class="sp"></span>${extra}${draft ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">${next}</button></div><p class="k-err" role="alert" data-err></p>`;
 const docRow = (title, sub, ok, act = '') => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ok ? ic('Check circle', 18, 'ok') : act}</div>`;
 const dt = (k, v) => `<div class="dt1"><span>${esc(k)}</span><span>${v}</span></div>`;
@@ -37,7 +45,7 @@ export function bindCommon(root) {
 }
 
 // ---------- filings data ----------
-const price = (slug) => C.D.prices[slug] || null;
+const price = (slug) => withPlan(C.D.prices[slug] || null, slug);
 const bizOf = (f) => C.D.biz.find((b) => b.id === f.business_id) || null;
 async function saveFiling(f, patch = {}) {
   const row = { data: f.data, title: f.title, step: f.step, business_id: f.business_id, ...patch, updated_at: new Date().toISOString() };
@@ -72,9 +80,9 @@ const RSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business detail
 const BNSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Proprietors'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
 
 const REGCFG = {
-  label: 'Registrations', role: 'Filing agent, CAC', regulator: 'CAC',
+  label: 'Registrations', role: 'Your agent at Encirco', regulator: 'the Corporate Affairs Commission',
   name: (f) => fullName(f), sub: (f) => (f.filing_slug === 'company' ? 'Private company limited by shares' : 'Business name'),
-  timeline: (f, x) => timeline(f, x?.nc), queryTitle: 'CAC raised a query', queryFrom: 'From CAC', replyTitle: 'Reply to CAC', replyNote: 'No extra fee. Your agent refiles and CAC usually answers in 2 working days.',
+  timeline: (f, x) => timeline(f, x?.nc), queryTitle: 'A quick question about your filing', queryFrom: 'From the Corporate Affairs Commission', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen refiles and the Corporate Affairs Commission usually answers in 2 working days.',
   props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', N(tot)]] : []), ['Address', f.data?.address?.street || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
   people: true, gov_label: 'CAC fee',
 };
@@ -106,7 +114,7 @@ function list(B) {
   const all = C.D.filings.filter(isReg);
   const P = (s) => price(s)?.total_ngn;
   if (!all.length) {
-    return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business with CAC</h1><p>A business name or a limited company. We check the name, prepare every form and file with CAC for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, including CAC fees and VAT.</small>` : ''}</div></div>` };
+    return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business</h1><p>A business name or a limited company. We check the name, prepare every form and file with the Corporate Affairs Commission for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, including CAC fees and VAT.</small>` : ''}</div></div>` };
   }
   const rows = all.filter((f) => (tab === 'all' || (tab === 'co' ? f.filing_slug === 'company' : f.filing_slug === 'business-name')) && (!q || `${fullName(f)} ${f.rc_number || ''}`.toLowerCase().includes(q)));
   const sub = (f) => (f.rc_number ? (f.filing_slug === 'company' ? `RC ${f.rc_number}` : `BN ${f.rc_number}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
@@ -129,10 +137,10 @@ function nameRules(n) {
   if (!v) return null;
   if (v.length < 3) return ['bad', 'Warning circle', 'Use at least 3 letters.'];
   const core = v.replace(WEAK, '').replace(/\s+/g, ' ').trim();
-  if (!core) return ['bad', 'Warning circle', 'Add a distinctive word. Names made only of words like Global, Nigeria, Services or Enterprises are refused.'];
+  if (!core) return ['bad', 'Warning circle', 'Add a distinctive word. Names made only of words like Global, Nigeria, Services or Enterprises are not accepted.'];
   const hit = CONSENT.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(v));
-  if (hit) return ['bad', 'Warning circle', `“${hit[0].toUpperCase() + hit.slice(1)}” needs consent from a regulator before CAC accepts it.`];
-  return ['', 'Info', 'We check this name with CAC after you pay, before anything is filed.'];
+  if (hit) return ['bad', 'Warning circle', `“${hit[0].toUpperCase() + hit.slice(1)}” needs consent from a regulator before the Corporate Affairs Commission accepts it.`];
+  return ['', 'Info', 'We check this name with the Corporate Affairs Commission after you pay, before anything is filed.'];
 }
 
 function newFlow(B, f, step) {
@@ -159,12 +167,12 @@ function newFlow(B, f, step) {
   if (step === 'name') {
     const r1 = nameRules(d.names?.[0]), r2 = nameRules(d.names?.[1]);
     const sug = (d.names?.[0] || '').replace(WEAK, '').trim();
-    return wrap('Choose a name', `<div class="cd2"><p class="lead">CAC asks for two names in case the first is refused. We check both with CAC after you pay.</p>
+    return wrap('Choose a name', `<div class="cd2"><p class="lead">The Corporate Affairs Commission asks for two names in case the first is not accepted. We check both after you pay.</p>
       ${field('First choice', 'n1', d.names?.[0] || '', { attrs: 'required maxlength="120" data-rule' })}<div data-r1>${r1 ? note(r1[1], esc(r1[2]), r1[0]) : ''}</div>
       ${field('Second choice', 'n2', d.names?.[1] || '', { attrs: 'maxlength="120" data-rule' })}<div data-r2>${r2 ? note(r2[1], esc(r2[2]), r2[0]) : ''}</div>
       ${r1?.[0] === 'bad' && sug ? `<p class="q" style="font-size:14px">Try one of these</p><div class="chips1">${[`${sug} Ventures`, `${sug} Atelier`, `${sug} Global Trading`].map((s) => `<button type="button" data-chip="${esc(s)}">${ic('Sparkle', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
-      ${note('Timer', 'After you pay, we reserve the name with CAC. You will see a 5 minute timer while we confirm it.')}
-      ${note('Info', 'Names that differ only by Global, Nigeria, Services or Enterprises are usually refused.')}</div>`);
+      ${note('Timer', 'After you pay, we reserve the name with the Corporate Affairs Commission. You will see a 5 minute timer while we confirm it.')}
+      ${note('Info', 'Names that differ only by Global, Nigeria, Services or Enterprises are usually not accepted.')}</div>`);
   }
   if (step === 'details') {
     const a = d.address || {};
@@ -183,7 +191,7 @@ function newFlow(B, f, step) {
       <div data-pform hidden></div>
       <button class="addl" type="button" data-addp>${ic('Plus', 16)}${co ? 'Add a director or shareholder' : 'Add a proprietor'}</button>
       ${co ? select('Company secretary', 'secretary', [['none', 'Not needed for a small company'], ['director', 'One of the directors'], ['other', 'Someone else, we will ask for their details']], d.secretary || 'none') : ''}
-      ${ds.some((p) => !p.me) ? note('User plus', 'Your agent contacts each person to collect their ID and signature. You can also upload them on the next step.') : ''}</div>`);
+      ${ds.some((p) => !p.me) ? note('User plus', 'Queen contacts each person to collect their ID and signature. You can also upload them on the next step.') : ''}</div>`);
   }
   if (step === 'ids') {
     const ds = d.directors || [];
@@ -206,9 +214,9 @@ function newFlow(B, f, step) {
       ${co ? dt('Shareholders', esc(ds.filter((p) => p.shares).map((p) => `${pname(p)} ${Math.round((p.shares / tot) * 100)}%`).join(', ') || '—')) : ''}
       ${dt('Address', esc(d.address?.street || '—'))}
       <hr>
-      ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">CAC fee</span><span>${N(pr.gov_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(pr.encirco_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(pr.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
+      ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">CAC fee</span><span>${N(pr.gov_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(pr.encirco_fee_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N(pr.discount_ngn)}</span></div>` : ''}<div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(pr.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and the directors agree to this filing.</label>'}
-      ${note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and your agent sends the account to pay into. We file once it lands.')}</div>
+      ${note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and Queen sends the account to pay into. We file once it lands.')}</div>
       <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
@@ -310,7 +318,7 @@ function submitted(B, f, cfg) {
   const p = f.payment_status;
   return {
     crumbs: [[cfg.label, B], [cfg.newTitle || 'New registration']],
-    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Your agent sends the account to pay into.`} We will message you if ${cfg.regulator} asks anything.</p></div>
+    html: `<div class="fl1 solo"><div class="fm1"><span class="okb">${ic('Check circle', 28)}</span><div><h1>Sent to your filing agent</h1><p class="hsub">${p === 'paid' ? `Paid ${N(f.amount_ngn)}.` : `Payment of ${N(f.amount_ngn)} requested. Queen sends the account to pay into.`} We will message you if ${cfg.regulator} asks anything.</p></div>
       <div class="cd2"><div class="tl1">${cfg.timeline(f, null).map(([s, t, sub]) => `<div class="${s}">${ic(s === 'done' ? 'Check circle' : s === 'now' ? 'Spinner' : s === 'warn' ? 'Warning circle' : 'Clock', 20)}<span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></div>
       <div class="acts1"><span class="sp"></span><a class="k-btn brand md" href="${B}${f.id}/" data-link>${cfg.viewLabel || 'View registration'}</a></div></div><aside class="sd1">${hand()}</aside></div>`,
   };
@@ -326,8 +334,8 @@ function timeline(f, nc) {
   return [
     [paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
     [reserved ? 'done' : paid ? 'now' : 'wait', 'Name reserved', reserved ? `${n?.reserved_name || name}${n?.decided_at ? ', ' + dm(n.decided_at) : ''}` : 'Checked with CAC after payment'],
-    [filed ? 'done' : 'wait', 'Filed with CAC', f.registry_ref ? `Reference ${f.registry_ref}` : 'Your agent files the documents'],
-    [f.status === 'query' ? 'warn' : f.status === 'approved' ? 'done' : filed ? 'now' : 'wait', 'CAC review', f.status === 'query' ? 'Query raised, waiting for you' : f.status === 'approved' ? 'Approved' : `Usually ${price(f.filing_slug)?.typical_time || '2 to 5 working days'}`],
+    [filed ? 'done' : 'wait', 'Filed with CAC', f.registry_ref ? `Reference ${f.registry_ref}` : 'Queen files the documents'],
+    [f.status === 'query' ? 'warn' : f.status === 'approved' ? 'done' : filed ? 'now' : 'wait', 'CAC review', f.status === 'query' ? 'A quick question, waiting for you' : f.status === 'approved' ? 'Approved' : `Usually ${price(f.filing_slug)?.typical_time || '2 to 5 working days'}`],
     [f.status === 'approved' ? 'done' : 'wait', f.filing_slug === 'company' ? 'Certificate, CTC and TIN' : 'Certificate', f.status === 'approved' ? 'In your documents' : 'We send them here'],
   ];
 }
@@ -343,13 +351,13 @@ function record(B, f, tab, cfg) {
   const act = [...x.events.map((e) => ({ t: e.title, at: e.created_at })), ...x.msgs.map((m) => ({ t: `${m.sender === 'customer' ? 'You' : m.author_name || 'Your agent'}: ${m.body}`, at: m.created_at }))].sort((a, b) => new Date(b.at) - new Date(a.at));
   const ds = f.data?.directors || [];
   const tot = Number(f.data?.share_capital) || 0;
-  const agent = f.assignee_name || x.nc?.agent_name || null;
+  const agent = 'Queen from Encirco'; // the single customer-facing agent, whoever works the case inside
   const q = f.status === 'query';
   let body = '';
   if (T === 'overview') {
-    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days or the application is cancelled.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+    body = `${q ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
-      <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from your agent and CAC appear here.</p>'}`;
+      <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from Queen and the Corporate Affairs Commission appear here.</p>'}`;
   } else if (T === 'documents') {
     body = `<h2>Documents</h2>${x.docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="em1">Your certificate and CAC documents appear here once issued.</p>'}`;
   } else if (T === 'payments') {
@@ -357,15 +365,15 @@ function record(B, f, tab, cfg) {
     body = `<h2>Payments</h2><div class="cd2">${pr ? `${dt(cfg.gov_label, pr.gov_fee_ngn ? N(pr.gov_fee_ngn) : 'Free')}${dt('Encirco service fee', N(pr.encirco_fee_ngn))}${dt('VAT', N(pr.vat_ngn))}<hr>` : ''}${dt('Total', N(f.amount_ngn || pr?.total_ngn))}${dt('Status', f.payment_status === 'paid' ? `Paid${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : f.payment_status === 'awaiting' ? 'Requested, waiting for your transfer' : 'Not paid')}</div>`;
   } else {
     body = `<h2>Activity</h2>${act.map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">No activity yet.</p>'}
-      <form class="cm1" data-msg><label class="sr" for="msgb">Message</label><textarea id="msgb" name="body" maxlength="2000" placeholder="Write a message to ${esc(agent ? agent.split(' ')[0] : 'your agent')}"></textarea><div class="bar"><button class="k-btn brand md" type="submit">Send</button></div></form>`;
+      <form class="cm1" data-msg><label class="sr" for="msgb">Message</label><textarea id="msgb" name="body" maxlength="2000" placeholder="Write a message to ${esc(agent ? agent.split(' ')[0] : 'Queen')}"></textarea><div class="bar"><button class="k-btn brand md" type="submit">Send</button></div></form>`;
   }
   const crumbs = [[cfg.label, B], [name]];
   return {
     crumbs,
-    html: `<div class="rc1"><div class="rc1-m"><div class="rc1-h"><span class="lg">${esc(C.initials(name))}</span><div class="t"><h1>${esc(name)}</h1><span>${C.pill(f)}</span></div><a class="k-btn secondary md" href="${B}${f.id}/activity/" data-link>Message agent</a></div>
+    html: `<div class="rc1"><div class="rc1-m"><div class="rc1-h"><span class="lg">${esc(C.initials(name))}</span><div class="t"><h1>${esc(name)}</h1><span>${C.pill(f)}</span></div><a class="k-btn secondary md" href="${B}${f.id}/activity/" data-link>Message Queen</a></div>
       <div class="rc1-tabs"><nav class="k-tabs" aria-label="${esc(cfg.label)}">${tabs.map(([k, t]) => `<a href="${B}${f.id}/${k === 'overview' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>
       <div class="rc1-b">${body}</div></div>
-      <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><span class="ph">${esc(C.initials(agent || 'Encirco'))}</span><span><b>${esc(agent || 'Encirco filing team')}</b><small>${esc(cfg.role)}</small></span></div><p>${esc(C.agentLine())}</p><a class="k-btn secondary md block" href="${B}${f.id}/activity/" data-link>Message ${esc(agent ? agent.split(' ')[0] : 'your agent')}</a></div>
+      <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><img class="ph" src="/assets/img/queen.png" alt="" width="40" height="40"><span><b>${esc(agent)}</b><small>${esc(cfg.role)}</small></span></div><p>${esc(C.agentLine())}</p><a class="k-btn secondary md block" href="${B}${f.id}/activity/" data-link>Message ${esc(agent ? agent.split(' ')[0] : 'Queen')}</a></div>
       <h3>Properties</h3>${cfg.people && ds.length ? `<h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(co ? `${/director/i.test(p.role || '') ? 'Director' : 'Shareholder'}${p.shares && tot ? `, ${Math.round((p.shares / tot) * 100)}%` : ''}` : 'Proprietor')}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
       <h4>Details</h4>${cfg.props(f).map(([k, v]) => dt(k, esc(v))).join('')}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
     bind: () => {
@@ -373,7 +381,7 @@ function record(B, f, tab, cfg) {
         e.preventDefault(); const fm = e.target; const body = fm.body.value.trim(); if (!body) return;
         const { data, error } = await C.sb.from('enc_messages').insert({ filing_id: f.id, owner_id: C.D.user.id, sender: 'customer', body }).select('*').single();
         if (error) return C.toast(C.friendly(error));
-        C.extra[f.id].msgs.push(data); C.toast('Sent to your agent.'); C.render();
+        C.extra[f.id].msgs.push(data); C.toast('Sent to Queen.'); C.render();
       });
       document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); }));
     },
@@ -396,7 +404,7 @@ function reply(B, f, cfg) {
         const { error } = await C.sb.from('enc_messages').insert({ filing_id: f.id, owner_id: C.D.user.id, sender: 'customer', kind: 'query_reply', body });
         if (error) { fm.querySelector('[data-err]').textContent = C.friendly(error); return; }
         C.extra = { ...(C.extra || {}) }; delete C.extra[f.id];
-        C.toast(`Reply sent to your agent. They send it to ${cfg.regulator}.`); C.nav(`${B}${f.id}/`);
+        C.toast(`Reply sent to Queen. She sends it to ${cfg.regulator}.`); C.nav(`${B}${f.id}/`);
       });
     },
   };
@@ -410,8 +418,8 @@ function registered(B, f) {
   return {
     crumbs: [['Registrations', B], [`${name} is registered`]],
     html: `<div class="fl1 wide" style="padding-left:48px"><div class="fm1"><span class="okb">${ic('Certificate', 28)}</span><h1>${esc(name)} is registered</h1><div class="cd2">
-      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${f.rc_number}` : 'Your agent adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
-      ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="lead">Your certificate and CAC documents appear here once your agent uploads them.</p>'}
+      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${f.rc_number}` : 'Queen adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
+      ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="lead">Your certificate and CAC documents appear here once Queen uploads them.</p>'}
       <p class="q" style="font-size:14px">What most businesses do next</p>
       <div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a></div></div>
       <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See all documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,

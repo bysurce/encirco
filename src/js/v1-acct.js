@@ -100,11 +100,11 @@ function business() {
   const cur = C.curBiz(), pl = C.plan();
   const tone = { starter: 'grey', growth: 'grey', firms: 'blue', enterprise: 'blue' }[pl.slug];
   return `${sec('Your businesses', 'Switch between businesses from the menu at the top left.', `<div class="lr1-list">${C.D.biz.map((b) => `<div class="lr1"><span class="lg1">${esc(C.initials(b.name))}</span><span class="c"><b>${esc(b.name)}</b><small>${b.rc_number ? `${b.kind === 'business-name' ? 'BN' : 'RC'} ${esc(b.rc_number)}` : 'Not registered yet'} · ${b.kind === 'business-name' ? 'Business name' : 'Limited company'}</small></span>${tag(tone, pl.name)}${b.id === cur?.id ? tag('green', 'Current') : btn('secondary', 'Switch', '', `data-pickbiz="${b.id}"`)}</div>`).join('') || '<p class="lead">No businesses yet.</p>'}</div><div>${btn('secondary', 'Add a business', `${C.BASE}new/`)}</div>`)}
-    ${cur ? `<form data-bz novalidate class="st2-f">${sec('Business details', 'From your CAC records. Changes to the legal name or address need a CAC filing.', `${field('Legal name', 'name', cur.name, { attrs: cur.registered ? 'disabled' : 'required maxlength="120"' })}
+    ${cur ? `<form data-bz novalidate class="st2-f">${sec('Business details', 'From your CAC records. Changes to the legal name or address need a new filing with the Corporate Affairs Commission.', `${field('Legal name', 'name', cur.name, { attrs: cur.registered ? 'disabled' : 'required maxlength="120"' })}
       <div class="f2">${field(cur.kind === 'business-name' ? 'BN number' : 'RC number', 'rc', cur.rc_number || '', { attrs: 'disabled', ph: 'After registration' })}${field('TIN', 'tin', cur.tin || '', { attrs: 'maxlength="20" inputmode="numeric"', ph: '24781190-0001' })}</div>
       ${field('Registered address', 'address', cur.address || '', { attrs: cur.registered && cur.address ? 'disabled' : 'maxlength="200"', ph: '14 Adeola Odeku St, Victoria Island, Lagos' })}
       ${field('Industry', 'industry', cur.industry || '', { attrs: 'maxlength="80"', ph: 'Fashion and retail' })}
-      ${note('Info', `Need to change your legal name or address? <a href="${C.BASE}support/new/?topic=filing&amp;s=${encodeURIComponent('Change registered address')}" data-link>Ask us</a> and we will file it with CAC.`)}`)}
+      ${note('Info', `Need to change your legal name or address? <a href="${C.BASE}support/new/?topic=filing&amp;s=${encodeURIComponent('Change registered address')}" data-link>Ask us</a> and we will file it with the Corporate Affairs Commission.`)}`)}
       ${sec('Logo and brand', 'Used on invoices, your business profile and documents we prepare.', `<div class="ph1"><span class="lg1 s56" data-logo>${cur.logo_path ? '' : esc(C.initials(cur.name))}</span><span class="c"><b>${cur.logo_path ? esc(cur.logo_path.split('/').pop().replace(/^\d+-/, '')) : 'No logo yet'}</b><small>Square, at least 400 px</small></span><label class="k-btn secondary md" style="cursor:pointer">${cur.logo_path ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/svg+xml" class="sr" data-logoup></label></div>`)}
       <div class="acts1 st2-acts"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}" data-link>Cancel</a><button class="k-btn brand md" type="submit">Save changes</button></div></form>` : ''}`;
 }
@@ -164,7 +164,7 @@ function bindTeam() {
 }
 
 // ---------- Notifications ----------
-const NOTIF = [['filings', 'Filing updates', 'Submitted, approved, certificate ready', [1, 1]], ['queries', 'Queries from CAC or EFCC', 'When a regulator needs something from you', [1, 1]], ['deadlines', 'Deadlines and reminders', 'Annual returns, SCUML, trademark renewals', [1, 1]], ['payments', 'Payments and receipts', 'Every payment and refund', [1, 1]], ['banks', 'Bank account updates', 'When a partner bank opens or needs you', [1, 1]], ['news', 'Product news', 'New services and tips, about once a month', [0, 1]]];
+const NOTIF = [['filings', 'Filing updates', 'Submitted, approved, certificate ready', [1, 1]], ['queries', 'Questions about your filings', 'When we need something from you to keep a filing moving', [1, 1]], ['deadlines', 'Deadlines and reminders', 'Annual returns, SCUML, trademark renewals', [1, 1]], ['payments', 'Payments and receipts', 'Every payment and refund', [1, 1]], ['banks', 'Bank account updates', 'When a partner bank opens or needs you', [1, 1]], ['news', 'Product news', 'New services and tips, about once a month', [0, 1]]];
 const LOCKED = ['queries', 'payments'];
 function notifs() {
   const p = ob().notif || {};
@@ -199,7 +199,7 @@ function billing() {
   const mail = C.D.filings.find((f) => f.filing_slug === 'business-email' && f.status !== 'draft');
   return `${sec('Your plan', pl.trial && pl.ends ? `Free trial until ${dmy(pl.ends)}.` : pl.slug === 'starter' ? 'You pay for each filing as you go.' : `For ${esc(C.curBiz()?.name || 'your business')}.`, `<div class="pl3"><span class="c"><b>${P[1]}</b>${pl.trial ? tag('blue', 'Trial') : ''}<small>${P[2] ? `${N(P[2])} a month, or ${N(P[3])} a year` : 'Free, pay per filing'}</small></span>${btn('brand', 'Change plan', `${C.BASE}settings/billing/plans/`)}</div><hr>
     <div>${dt('Filings this year', `${C.D.filings.filter((f) => f.status !== 'draft' && new Date(f.created_at).getFullYear() === yr).length}${L.off ? ` · ${L.off}% off each` : ''}`)}${dt('Team members', `${1 + (C.D.invites || []).length} of ${L.team}`)}${dt('Compass', pl.slug === 'starter' ? '20 questions a month' : 'Unlimited')}${dt('Business email', `${mail ? (mail.data?.mailboxes || []).length : 0} of ${L.email || 'pay per'} mailboxes`)}${dt('Annual returns', pl.slug === 'firms' ? 'Filed automatically' : pl.slug === 'growth' ? 'We file them for you' : 'You file, or pay per filing')}</div>`)}
-    ${sec('Payment method', 'Charged for your plan and any filing fees you approve.', `<div class="lr1-list"><div class="lr1"><span class="k-ibox">${ic('Credit card', 20)}</span><span class="c"><b>Card payments are arriving soon</b><small>For now your agent sends bank transfer details for each payment and confirms it when it lands.</small></span>${tag('grey', 'Bank transfer')}</div>
+    ${sec('Payment method', 'Charged for your plan and any filing fees you approve.', `<div class="lr1-list"><div class="lr1"><span class="k-ibox">${ic('Credit card', 20)}</span><span class="c"><b>Card payments are arriving soon</b><small>For now Queen sends bank transfer details for each payment and confirms it when it lands.</small></span>${tag('grey', 'Bank transfer')}</div>
       <div class="lr1"><span class="c"><b>Billing email</b><small data-be>${esc(ob().billing_email || C.D.user?.email || '')}</small></span>${btn('ghost', 'Edit', '', 'data-beedit')}</div></div>`)}
     ${sec('Payments', 'Every filing payment, for your records or your accountant.', `<div class="lr1-list">${paid.map((f) => `<a class="lr1" href="${C.BASE}${f.filing_slug === 'scuml' ? 'scuml' : f.filing_slug === 'trademark' ? 'trademarks' : f.filing_slug === 'bank-account' ? 'bank-accounts' : f.filing_slug === 'business-email' ? 'business-email' : 'registrations'}/${f.filing_slug === 'business-email' ? '' : f.id + '/payments/'}" data-link><span class="c"><b>${esc(f.title || C.SERVICE[f.filing_slug] || 'Filing')}</b><small>${dmy(f.paid_at || f.updated_at)}</small></span><span class="amt">${N(f.amount_ngn)}</span>${f.payment_status === 'paid' ? tag('green', 'Paid') : tag('orange', 'Awaiting payment')}${ic('Chevron right', 16)}</a>`).join('') || '<p class="lead">No payments yet.</p>'}</div>`)}`;
 }
@@ -217,7 +217,7 @@ function plans(standalone) {
   };
   return `<div class="st2-bar"><h2 class="h20">Choose a plan</h2><div class="k-seg" role="group" aria-label="Billing"><button type="button" aria-pressed="${!yearly}" data-bill="m">Monthly</button><button type="button" aria-pressed="${yearly}" data-bill="y">Yearly, save 15%</button></div></div>
     <div class="pl2-grid">${PLANS.map(card).join('')}</div>
-    ${note('Info', pl.slug === 'starter' ? 'Start with a 14-day free trial, no card needed. Plan payments go through your agent by bank transfer until card payments arrive.' : 'Moving down takes effect when your billing period ends. Moving up starts today and we credit what is left.')}`;
+    ${note('Info', pl.slug === 'starter' ? 'Start with a 14-day free trial, no card needed. Plan payments go through Queen by bank transfer until card payments arrive.' : 'Moving down takes effect when your billing period ends. Moving up starts today and we credit what is left.')}`;
 }
 function bindBilling() {
   document.querySelectorAll('[data-bill]').forEach((b) => b.addEventListener('click', () => C.nav(`${location.pathname}${b.dataset.bill === 'm' ? '?b=m' : ''}`)));
@@ -299,7 +299,7 @@ function support(p) {
     </div>
     <div class="su1-2"><div class="cd2"><div class="st2-bar"><b>Your requests</b>${btn('brand', `${ic('Plus', 18)}New request`, `${C.BASE}support/new/`)}</div>
       ${REQS === null ? '<p class="lead">Loading…</p>' : REQS.length ? `<div class="rq-list">${REQS.map((r) => `<a class="rq" href="${C.BASE}support/${r.id}/" data-link><span class="c"><b>${esc(r.subject)}</b><small>${esc(r.ref)} · ${r.status === 'solved' ? 'closed' : 'updated'} ${esc(ago(r.updated_at))}</small></span>${tag(...RQ[r.status])}${ic('Chevron right', 16)}</a>`).join('')}</div>` : '<p class="lead">No requests yet. Anything you send shows here with its status.</p>'}</div>
-      <div class="cd2 ag2"><b>Your agent</b><div class="ag2-r"><span class="av1 s40">${ic('Headphones', 20).replace('k-i', 'k-i" style="color:#fff')}</span><span class="c"><b>Encirco filing team</b><small>${esc(C.agentLine())}</small></span></div>${btn('secondary', `${ic('Chat', 18)}Message us`, `${C.BASE}support/new/`, 'style="width:100%"')}</div></div>
+      <div class="cd2 ag2"><b>Your agent</b><div class="ag2-r"><span class="av1 s40"><img src="/assets/img/queen.png" alt="" width="40" height="40"></span><span class="c"><b>Queen from Encirco</b><small>${esc(C.agentLine())}</small></span></div>${btn('secondary', `${ic('Chat', 18)}Message Queen`, `${C.BASE}support/new/`, 'style="width:100%"')}</div></div>
     <div class="cd2"><b>Popular questions</b><div class="pq">${POPULAR.map((q) => `<a href="${C.BASE}compass/?q=${encodeURIComponent(q)}" data-link>${esc(q)}${ic('Chevron right', 16)}</a>`).join('')}</div></div></div>`,
   bind: () => { const f = document.querySelector('[data-hs]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const q = f.q.value.trim(); if (q) C.nav(`${C.BASE}compass/?q=${encodeURIComponent(q)}`); }); } };
 }
@@ -313,7 +313,7 @@ function newRequest() {
       ${field('Subject', 'subject', subj, { attrs: 'required maxlength="140"', ph: 'Change of registered address' })}
       ${C.D.biz.length ? select('Which business?', 'biz', [['', 'Not about a business'], ...C.D.biz.map((b) => [b.id, b.name])], C.curBiz()?.id || '') : ''}
       ${fs.length ? select('Which filing?', 'filing', [['', 'Not about a filing'], ...fs.map((f) => [f.id, f.title || C.SERVICE[f.filing_slug] || 'Filing'])], '') : ''}
-      ${area('Tell us more', 'body', '', 2000, 'We moved to 22 Admiralty Way, Lekki. Can you update CAC and send the new certificate?')}
+      ${area('Tell us more', 'body', '', 2000, 'We moved to 22 Admiralty Way, Lekki. Can you update the Corporate Affairs Commission and send the new certificate?')}
       <div data-att><label class="dr1" style="cursor:pointer;position:relative"><span class="ic">${ic('Paperclip', 18)}</span><span class="c"><b>Attach a file</b><small>PDF or image, up to 5 MB</small></span><input type="file" accept="application/pdf,image/*" data-file></label></div>
       <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}support/" data-link>Cancel</a><button class="k-btn brand md" type="submit">Send request</button></div><p class="k-err" role="alert" data-err></p>`)}</form></div>`,
   bind: () => {
@@ -378,7 +378,7 @@ function action(text) {
   const p = C.D.prices[slug], biz = C.curBiz();
   const open = C.D.filings.find((f) => f.filing_slug === slug && f.status !== 'draft' && f.business_id === biz?.id);
   if (open) return '';
-  return `<div class="ac1"><span class="k-ibox">${ic(icon, 20)}</span><span class="c"><b>${esc(label)}${biz ? ` for ${esc(biz.name)}` : ''}</b><small>${slug === 'business-email' ? `Domain from ₦9,500 a year, ${lim().email ? `${lim().email} mailboxes in your plan` : '₦4,500 a mailbox a month'}` : p ? `${N(p.total_ngn)} total${p.typical_time ? `, ${esc(p.typical_time)}` : ''}` : 'Your agent confirms the price first'}</small></span><div class="acts1">${btn('brand', cta, `${C.BASE}${path}`)}${btn('secondary', 'Not now', '', 'data-notnow-ac')}</div></div>`;
+  return `<div class="ac1"><span class="k-ibox">${ic(icon, 20)}</span><span class="c"><b>${esc(label)}${biz ? ` for ${esc(biz.name)}` : ''}</b><small>${slug === 'business-email' ? `Domain from ₦9,500 a year, ${lim().email ? `${lim().email} mailboxes in your plan` : '₦4,500 a mailbox a month'}` : p ? `${N(p.total_ngn)} total${p.typical_time ? `, ${esc(p.typical_time)}` : ''}` : 'Queen confirms the price first'}</small></span><div class="acts1">${btn('brand', cta, `${C.BASE}${path}`)}${btn('secondary', 'Not now', '', 'data-notnow-ac')}</div></div>`;
 }
 function thread(q0) {
   return { crumbs: [['Compass', `${C.BASE}compass/`], [q0.length > 48 ? q0.slice(0, 46) + '…' : q0]], html: `<div class="cp2"><div class="th2" data-thread aria-live="polite"></div>${composer('Ask a follow-up…', false)}</div>`,

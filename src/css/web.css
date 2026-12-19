@@ -551,7 +551,9 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
   .w-nl form{flex-direction:column}
   .w-nl form .w-btn{width:100%;height:36px}
   .w-nl input{height:36px}
-  .w-nav-right .w-btn{display:none}
+  /* Figma Website / Mobile / Nav: wordmark, a small "Start your business ›" button and the menu button */
+  .w-nav-right{gap:10px}.w-nav-right .w-nav-login{display:none}
+  .w-nav-right .w-btn{display:inline-flex;height:32px;padding:0 12px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){.w *{transition:none!important}}
 /* Selectable points: the title button stretches over the whole row */
@@ -575,7 +577,7 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
 .w1-btn.white{background:var(--color-bg-surface);color:var(--color-text-primary);box-shadow:inset 0 0 0 1px var(--color-border-default)}.w1-btn.white:hover{background:var(--color-bg-muted)}
 .w1-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:88px 48px 64px;gap:20px}
 .w1-mcp{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:999px;background:#ebf2ff;color:#111;font-size:15px;text-decoration:none}
-.w1-mcp u{text-underline-offset:2px}
+.w1-mcp u{text-underline-offset:2px;margin-left:.3em}
 .w1-mcp:hover{background:#dfeaff}
 .w1-h1{margin:0;font-size:58px;line-height:1.05;letter-spacing:-1.6px;font-weight:500;color:#121212;max-width:860px}
 .w1-lead{margin:0;font-size:17px;line-height:26px;color:var(--color-text-secondary);max-width:560px}
@@ -771,3 +773,6 @@ body.w{background:#fff}
   .sv-table .tr{grid-template-columns:1.6fr 1fr;row-gap:4px}.sv-table .tr span:nth-child(2),.sv-table .tr span:nth-child(3){display:none}
 }
 .sv-cta .w1-btns{justify-content:flex-start}
+
+/* The "Run Encirco in your AI tools" pill stays on one line on phones */
+@media (max-width:640px){.w1-mcp{white-space:nowrap;max-width:100%;font-size:12px;padding:8px 12px}.w1-mcp-x{display:none}}

@@ -42,6 +42,13 @@ if (existsSync('brand/thumbnail.png')) {
 }
 console.log('raster images drawn');
 
+// Queen, the Encirco agent: one small square photo for the app, website and emails.
+if (existsSync('src/assets/img/queen.png')) {
+  const q = await sharp('src/assets/img/queen.png').resize(192, 192, { fit: 'cover', position: 'top' }).png().toBuffer();
+  await sharp(q).toFile('src/assets/img/queen.png');
+  await sharp(q).jpeg({ quality: 86, mozjpeg: true }).toFile('src/assets/img/queen.jpg');
+}
+
 // V1 onboarding photo panels: shown 720 px wide, so keep 1440 px for sharp screens and recompress.
 for (const n of ['v1-verify', 'v1-about', 'v1-need', 'v1-business', 'w1-hero-company', 'w1-hero-business-name', 'w1-hero-scuml', 'w1-hero-trademarks', 'w1-hero-bank', 'w1-hero-email', 'w1-hero-compass', 'w1-wcd-registration', 'w1-wcd-scuml', 'w1-wcd-trademarks', 'w1-wcd-bank', 'w1-wcd-email', 'w1-wcd-compass', 'w1-ov-registered', 'w1-ov-compliant', 'w1-ov-setup', 'w1-hl-tracking', 'w1-hl-compass', 'sv-bank', 'sv-company', 'sv-business-name', 'sv-scuml', 'sv-trademarks', 'sv-email', 'sv-compass']) {
   const f = `src/assets/img/${n}.jpg`;

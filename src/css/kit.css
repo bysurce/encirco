@@ -3,6 +3,10 @@
 @font-face{font-family:"Calamantus";src:url("/fonts/Calamantus-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Calamantus";src:url("/fonts/Calamantus-Medium.woff2") format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:"Calamantus";src:url("/fonts/Calamantus-SemiBold.woff2") format("woff2");font-weight:600;font-display:swap}
+/* ₦ and % come from Inter: the brand font has no ₦, and Figma sets both in Inter. Inter is SIL OFL. */
+@font-face{font-family:"Calamantus";src:url("/fonts/inter-naira-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+20A6}@font-face{font-family:"Calamantus";src:url("/fonts/inter-percent-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0025}@font-face{font-family:"Calamantus";src:url("/fonts/inter-naira-500.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+20A6}@font-face{font-family:"Calamantus";src:url("/fonts/inter-percent-500.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0025}@font-face{font-family:"Calamantus";src:url("/fonts/inter-naira-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+20A6}@font-face{font-family:"Calamantus";src:url("/fonts/inter-percent-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0025}
+
+
 
 :root{
   color-scheme:only light;
@@ -763,3 +767,26 @@ a.lr1:hover .c b{color:var(--text-accent)}
 .si-opt .t small{font-size:15px;color:var(--text-secondary)}
 @media (max-width:640px){.si-main{align-items:flex-start;padding-top:32px}.si-form h1{font-size:30px}.si-code{gap:6px}.si-code input{width:calc((100% - 30px)/6);height:56px;font-size:22px}}
 .k-box input:focus-visible,.k-box select:focus-visible{outline:none}
+.av1.ph,img.av1{object-fit:cover;padding:0;background:var(--bg-muted)}
+img.ph{object-fit:cover}
+/* Phones: Figma App / Mobile / Header, Page header and Tab bar */
+.ah1-m,.tb1{display:none}
+@media (max-width:860px){
+  .ah1{height:56px}.ah1-bc{display:none}.ah1-m{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+  .ah1-mw{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px;min-width:0;font:inherit;cursor:pointer;color:var(--text-primary)}
+  .ah1-mw .sb1-lg{width:28px;height:28px;border-radius:6px;background:var(--bg-inverse);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:500;flex:none;overflow:hidden}
+  .ah1-mw .sb1-lg img{width:100%;height:100%;object-fit:cover}
+  .ah1-mw b{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ah1-mb{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;color:var(--text-primary);flex:none}
+  .ah1-mt{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ah1-r{gap:12px}.ah1-r .hp{display:none}.ah1-r .ib1{width:32px;height:32px}
+  .tb1{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg-surface);border-top:1px solid var(--border-subtle);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .tb1 a,.tb1 button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;font-weight:500;color:var(--text-tertiary);border:0;background:none;padding:0;cursor:pointer;text-decoration:none}
+  .tb1 .pl{position:relative;display:grid;place-items:center;padding:4px 14px;border-radius:999px}
+  .tb1 .pl .k-i{width:20px;height:20px}
+  .tb1 [aria-current="page"]{color:var(--text-primary)}.tb1 [aria-current="page"] .pl{background:var(--bg-muted)}
+  .tb1 i{position:absolute;left:30px;top:0;background:#ef4444;color:#fff;font-style:normal;font-size:10px;line-height:14px;padding:0 5px;border-radius:999px}
+  [data-view]{padding-bottom:84px}
+}
+@media (min-width:861px){.ah1 .ms{display:none}}
+@media (max-width:860px){.rc1-h{flex-wrap:wrap;padding-top:20px}.rc1-h .lg{width:48px;height:48px;font-size:18px}.rc1-h .t{flex-basis:calc(100% - 64px)}.rc1-h>.k-btn,.rc1-h>a.k-btn{width:100%}.rc1-h h1{font-size:20px}.rc1-tabs{overflow-x:auto;white-space:nowrap}}

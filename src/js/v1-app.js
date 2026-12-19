@@ -51,15 +51,15 @@ const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good mor
 // ---------- Status language ----------
 function status(f) {
   const s = f.filing_slug;
-  if (f.status === 'query') return ['red', 'Needs you', 'CAC has a question'];
+  if (f.status === 'query') return ['red', 'Needs you', 'A quick question about your filing'];
   if (f.status === 'approved') return ['green', 'Approved', s === 'bank-account' ? 'Active' : 'Certificate ready'];
-  if (f.status === 'rejected') return ['red', 'Rejected', 'Not accepted'];
+  if (f.status === 'rejected') return ['red', 'Not accepted', 'Not accepted'];
   if (f.status === 'draft') return ['grey', 'Draft', 'Draft, not sent yet'];
-  if (s === 'scuml') return ['blue', 'With EFCC', 'With EFCC, usually 5–10 days'];
+  if (s === 'scuml') return ['blue', 'In review', 'In review, usually 3 to 5 days'];
   if (s === 'trademark') return ['grey', 'Waiting', 'Registry review, 3–6 months'];
   if (s === 'bank-account') return ['blue', 'With the bank', 'Usually 1–2 days'];
   if (f.status === 'in_review' || f.registry_ref) return ['purple', 'With CAC', 'In review with CAC'];
-  return ['blue', 'In review', 'With Encirco, we check it before it goes to CAC'];
+  return ['blue', 'In review', 'With Encirco, we check it before it goes to the Corporate Affairs Commission'];
 }
 const pill = (f) => { const [t, l] = status(f); return `<span class="k-pill ${t}">${l}</span>`; };
 const fTitle = (f) => `${f.filing_slug === 'trademark' && f.data?.mark ? `Trademark “${esc(f.data.mark)}”` : esc(f.title || SERVICE[f.filing_slug] || 'Filing')}${D.biz.find((b) => b.id === f.business_id) && f.filing_slug !== 'trademark' ? `, ${esc(D.biz.find((b) => b.id === f.business_id).name)}` : ''}`;
@@ -70,14 +70,17 @@ const fHref = (f) => `${BASE}${sectionOf(f.filing_slug)}/${f.id}/`;
 function notes() {
   const readAt = new Date(D.profile?.onboarding?.notif_read_at || 0);
   const biz = (f) => D.biz.find((b) => b.id === f.business_id)?.name || '';
-  const need = D.filings.filter((f) => f.status === 'query').map((f) => ({ id: 'q' + f.id, at: f.updated_at || f.created_at, need: true, icon: 'Alert', tone: 'warn', title: `CAC has a question about ${biz(f) || 'your filing'}`, sub: f.query_text ? String(f.query_text).slice(0, 120) : 'Reply so your filing keeps its place', btn: ['brand', 'Respond', fHref(f)] }))
+  const need = D.filings.filter((f) => f.status === 'query').map((f) => ({ id: 'q' + f.id, at: f.updated_at || f.created_at, need: true, icon: 'Alert', tone: 'warn', title: `A quick question about your filing for ${biz(f) || 'your filing'}`, sub: f.query_text ? String(f.query_text).slice(0, 120) : 'Reply so your filing keeps its place', btn: ['brand', 'Respond', fHref(f)] }))
     .concat(D.filings.filter((f) => f.payment_status === 'awaiting').map((f) => ({ id: 'p' + f.id, at: f.updated_at || f.created_at, need: true, icon: 'Credit card', tone: 'warn', title: `Payment needed for ${SERVICE[f.filing_slug] || 'your filing'}`, sub: biz(f) ? `${biz(f)} · we start once it is paid` : 'We start once it is paid', btn: ['secondary', 'Pay', fHref(f)] })));
   const upd = D.events.map((e) => {
     const f = D.filings.find((x) => x.id === e.filing_id) || {};
     const ok = ['approved', 'certificate'].includes(e.kind);
     return { id: 'e' + e.id, at: e.created_at, need: false, icon: ok ? 'Check circle' : f.filing_slug === 'bank-account' ? 'Bank' : f.filing_slug === 'scuml' ? 'Shield' : f.filing_slug === 'trademark' ? 'Trademark' : 'File text', tone: ok ? 'ok' : '', title: e.title, sub: [biz(f), e.detail].filter(Boolean).join(' · '), actor: e.actor, btn: ok ? ['secondary', 'View', fHref(f)] : null };
   });
-  return need.concat(upd).sort((a, b) => new Date(b.at) - new Date(a.at)).map((n) => ({ ...n, unread: new Date(n.at) > readAt }));
+  // Once a form is submitted, Queen takes it (Figma V1 · 02 Notifications).
+  const SVC = { company: 'company registration', 'business-name': 'business name registration', scuml: 'SCUML filing', trademark: 'trademark filing', 'bank-account': 'bank account opening', 'business-email': 'business email setup', 'annual-returns': 'annual returns' };
+  const taken = D.filings.filter((f) => f.status !== 'draft' && f.submitted_at).map((f) => ({ id: 'h' + f.id, at: f.submitted_at, need: false, queen: true, icon: 'User', tone: '', title: `Queen from Encirco is now handling your ${SVC[f.filing_slug] || 'filing'}`, sub: [biz(f), 'She will email you at every step'].filter(Boolean).join(' · '), actor: 'Queen', btn: ['secondary', 'View', fHref(f)] }));
+  return need.concat(upd, taken).sort((a, b) => new Date(b.at) - new Date(a.at)).map((n) => ({ ...n, unread: new Date(n.at) > readAt }));
 }
 
 // ---------- Shell ----------
@@ -102,8 +105,21 @@ function drawSide(path) {
 }
 function drawHead(crumbs) {
   const name = D.profile?.full_name || D.user?.email;
-  head.innerHTML = `<div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
-    <div class="ah1-r"><a class="ib1" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
+  // Phones (Figma App / Mobile / Header and Page header): workspace switcher on top-level pages, back arrow on inner pages.
+  const cb = curBiz(), back = crumbs.length > 1 ? crumbs[crumbs.length - 2][1] : '';
+  const mob = back ? `<a class="ah1-mb" href="${back}" data-link aria-label="Back">${ic('Arrow left', 20)}</a><span class="ah1-mt">${esc(crumbs[crumbs.length - 1][0])}</span>`
+    : `<button class="ah1-mw" type="button" data-mswitch aria-label="Switch business"><span class="sb1-lg">${cb?.logo_url ? `<img src="${esc(cb.logo_url)}" alt="">` : esc(initials(cb?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(cb?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button>`;
+  head.innerHTML = `<div class="ah1-m">${mob}</div><div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
+    <div class="ah1-r"><button class="ib1 ms" type="button" data-search aria-label="Search">${ic('Search', 18)}</button><a class="ib1 hp" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
+}
+
+// Phones: bottom tab bar (Figma App / Mobile / Tab bar): Home, Compass, Alerts, Email, Menu.
+function drawTabs(p) {
+  let bar = document.querySelector('[data-tabs]');
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'tb1'; bar.dataset.tabs = ''; bar.setAttribute('aria-label', 'Main'); app.appendChild(bar); }
+  const n = notes().filter((x) => x.unread).length;
+  const t = (h, label, icon, extra = '') => `<a href="${BASE}${h}" data-link${(h === '' ? p === '' : p.startsWith(h)) ? ' aria-current="page"' : ''}><span class="pl">${ic(icon, 20)}${extra}</span>${label}</a>`;
+  bar.innerHTML = t('', 'Home', 'Home') + t('compass/', 'Compass', 'Sparkle') + t('notifications/', 'Alerts', 'Bell', n ? `<i>${n > 9 ? '9+' : n}</i>` : '') + t('business-email/', 'Email', 'Mail') + `<button type="button" data-openside><span class="pl">${ic('Menu', 20)}</span>Menu</button>`;
 }
 
 // ---------- Pieces ----------
@@ -138,7 +154,7 @@ function home() {
   const ar = `30 Jun ${new Date().getMonth() > 5 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`;
   const P = (s) => D.prices[s]?.total_ngn;
   let top = '', perks = '';
-  if (q) top = banner('warn', 'Alert', `CAC has a question about ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Respond to CAC', fHref(q))}`);
+  if (q) top = banner('warn', 'Alert', `A quick question about your filing for ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Answer the question', fHref(q))}`);
   if (p.slug === 'starter') {
     top += banner('', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}upgrade/`)}`);
     perks = perk('Ask', 'Compass', '20 questions a month on Free', '<span class="k-tag grey">Free</span>') + perk('File text', 'Pay per filing', P('company') ? `Company registration ${naira(P('company'))}, government fee included` : 'Government fees at cost') + perk('Mail', 'Business email', '₦4,500 a mailbox a month on Free');
@@ -167,7 +183,7 @@ function home() {
       <section class="cd1" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map(check).join('')}</section>
       <div class="hm-right">
         <section class="cd1" aria-labelledby="cu-h"><div class="hd"><b id="cu-h">Coming up</b></div>${up.length ? up.map((f) => `<a class="cu1" href="${fHref(f)}" data-link><span><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</a>`).join('') : '<p class="em1">Nothing in progress yet. Filings you start show up here.</p>'}</section>
-        <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1"><span class="av1 s28">${esc(initials(e.actor || 'Encirco'))}</span><div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates from CAC, EFCC and the banks appear here.</p>'}</section>
+        <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
       </div>
     </div>
   </div>`;
@@ -180,7 +196,7 @@ function startNew() {
     <div><h1 class="h20">What do you want to start?</h1><p class="sub15">Pick one. We guide you through it on the next page and you only pay at the end.</p></div>
     <div class="nw-grid">
       ${card(`${BASE}registrations/new/?type=business-name`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
-      ${card(`${BASE}registrations/new/?type=company`, 'Briefcase', 'Register a company', 'Limited company with CAC. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
+      ${card(`${BASE}registrations/new/?type=company`, 'Briefcase', 'Register a company', 'Limited company with the Corporate Affairs Commission. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
       ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
       ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
       ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
@@ -196,11 +212,11 @@ function notifications(tab) {
   const t = (k, label, n) => `<a href="${BASE}notifications/${k ? k + '/' : ''}" data-link${(tab || '') === k ? ' aria-current="page"' : ''}>${label}${n ? ` <i>${n}</i>` : ''}</a>`;
   const day = (n) => (new Date(n.at).toDateString() === new Date().toDateString() ? 'Today' : 'Earlier');
   let last = '';
-  const rows = list.map((n) => { const g = day(n) !== last ? `<p class="gp">${(last = day(n))}</p>` : ''; return `${g}<div class="it${n.unread ? ' unread' : ''}">${n.actor && !n.tone ? `<span class="av1 s36">${esc(initials(n.actor))}</span>` : `<span class="bg ${n.tone}">${ic(n.icon, 18)}</span>`}<div class="c"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></div><div class="rt">${n.btn ? btn(n.btn[0], n.btn[1], n.btn[2]) : ''}${when(n.at, { short: true })}<span class="dot"></span></div></div>`; }).join('');
+  const rows = list.map((n) => { const g = day(n) !== last ? `<p class="gp">${(last = day(n))}</p>` : ''; return `${g}<div class="it${n.unread ? ' unread' : ''}">${n.actor && !n.tone ? '<img class="av1 s36" src="/assets/img/queen.png" alt="Queen" width="36" height="36">' : `<span class="bg ${n.tone}">${ic(n.icon, 18)}</span>`}<div class="c"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></div><div class="rt">${n.btn ? btn(n.btn[0], n.btn[1], n.btn[2]) : ''}${when(n.at, { short: true })}<span class="dot"></span></div></div>`; }).join('');
   return `<div class="ct1">
     <div class="nt-head"><h1 class="h20">Notifications</h1>${unread ? btn('secondary', 'Mark all as read', '', 'data-readall') : ''}${btn('ghost', 'Settings', `${BASE}settings/notifications/`)}</div>
     <nav class="tb1" aria-label="Notifications">${t('', 'All', all.length)}${t('needs', 'Needs you', all.filter((n) => n.need).length)}${t('updates', 'Updates', all.filter((n) => !n.need).length)}</nav>
-    ${list.length ? `<div class="nl1">${rows}</div>` : `<div class="ep1"><span class="bg">${ic('Check circle', 32)}</span><b>You are all caught up</b><p>We will let you know when CAC, EFCC or a bank needs you.</p></div>`}
+    ${list.length ? `<div class="nl1">${rows}</div>` : `<div class="ep1"><span class="bg">${ic('Check circle', 32)}</span><b>You are all caught up</b><p>We will let you know when a filing or a bank needs you.</p></div>`}
   </div>`;
 }
 
@@ -218,7 +234,7 @@ function section(key, rest) {
   if (rest === 'new' || rest?.startsWith('new/')) return soon(title, `Starting a ${title === 'Registrations' ? 'registration' : title.toLowerCase().replace(/s$/, '')} here`);
   if (f) {
     const [, label, longText] = status(f);
-    return `<div class="ct1"><div><h1 class="h20">${fTitle(f)}</h1><p class="sub15">${esc(longText)}</p></div><div class="k-card" style="padding:20px 24px;display:flex;flex-direction:column;gap:4px">${[['Status', label], ['Started', new Date(f.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })], ['RC or BN number', f.rc_number || '—'], ['Registry reference', f.registry_ref || '—'], ['Amount', f.amount_ngn ? naira(f.amount_ngn) : '—'], ['Payment', f.payment_status || '—']].map(([k, v]) => `<div style="display:flex;gap:16px;padding:8px 0;font-size:15px"><span style="width:200px;color:var(--text-secondary)">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>${f.status === 'query' && f.query_text ? banner('warn', 'Alert', 'CAC has a question', esc(f.query_text), '') : ''}</div>`;
+    return `<div class="ct1"><div><h1 class="h20">${fTitle(f)}</h1><p class="sub15">${esc(longText)}</p></div><div class="k-card" style="padding:20px 24px;display:flex;flex-direction:column;gap:4px">${[['Status', label], ['Started', new Date(f.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })], ['RC or BN number', f.rc_number || '—'], ['Registry reference', f.registry_ref || '—'], ['Amount', f.amount_ngn ? naira(f.amount_ngn) : '—'], ['Payment', f.payment_status || '—']].map(([k, v]) => `<div style="display:flex;gap:16px;padding:8px 0;font-size:15px"><span style="width:200px;color:var(--text-secondary)">${k}</span><span>${esc(v)}</span></div>`).join('')}</div>${f.status === 'query' && f.query_text ? banner('warn', 'Alert', 'A quick question about your filing', esc(f.query_text), '') : ''}</div>`;
   }
   return `<div class="ct1"><div class="nt-head"><h1 class="h20">${title}</h1>${btn('brand', cta, href)}</div>
     ${fs.length ? `<div class="tbl1" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>${fs.map((x) => `<a class="tr" role="row" href="${fHref(x)}" data-link><span class="nm"><span class="k-ibox">${ic(icon, 18)}</span><span><b>${fTitle(x)}</b><small>${esc(SERVICE[x.filing_slug] || '')}</small></span></span><span class="hm">${esc(SERVICE[x.filing_slug] || '')}</span><span class="hm">${new Date(x.updated_at || x.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span>${pill(x)}</span>${ic('Chevron right', 16)}</a>`).join('')}</div>`
@@ -321,7 +337,7 @@ function render() {
   else if (a === 'settings') { html = settingsView(b); crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
   else if (a === 'support') { html = supportView(); crumbs = [['Support']]; }
   else { html = home(); crumbs = [['Home']]; history.replaceState(null, '', BASE); }
-  drawSide(path); drawHead(crumbs);
+  drawSide(path); drawHead(crumbs); drawTabs(path);
   view.innerHTML = html;
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
   app.classList.remove('open');
@@ -353,6 +369,7 @@ document.addEventListener('click', async (e) => {
   if (t.closest('[data-search]')) return palette();
   if (t.closest('[data-feedback]')) return feedback();
   if (t.closest('[data-x]') || (t.matches('[data-ov]'))) return close();
+  if (t.closest('[data-mswitch]')) { app.classList.add('open'); const sbtn = $('[data-switch]', side); if (sbtn && !$('.sw1', side)) switcher(sbtn); return; }
   if (t.closest('[data-openside]')) return app.classList.add('open');
   if (t.closest('[data-closeside]')) return app.classList.remove('open');
   const me = t.closest('[data-me]');
@@ -387,7 +404,7 @@ async function reload() {
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
 const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
-  nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Replies in about 10 minutes, 8am to 8pm' };
+  nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Queen replies in about 10 minutes' };
 installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
 
 (async function boot() {

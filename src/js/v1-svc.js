@@ -2,7 +2,7 @@
 // One engine: list with tabs, empty state, numbered steps with an order summary, review and pay,
 // submitted, record page (shared with Registrations), reply to a query, certificate.
 // The trademark "search" step explains the registry search our agent runs; it never shows invented results.
-import { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, hand, actions, bindCommon } from './v1-flows.js';
+import { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon } from './v1-flows.js';
 
 let C;
 export function install(ctx) {
@@ -12,7 +12,7 @@ export function install(ctx) {
   C.ROUTES['bank-accounts'] = (p) => engine(BANK, p);
 }
 
-const price = (s) => C.D.prices[s] || null;
+const price = (s) => C.D.prices[s] || null; // plan discount applied after per-class pricing below
 const OPEN = (f) => !['approved', 'rejected', 'draft'].includes(f.status);
 const bizName = (f) => C.D.biz.find((b) => b.id === f.business_id)?.name || C.curBiz()?.name || 'Your business';
 const upd = (iso) => { if (!iso) return '—'; const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? 'Today' : dm(d); };
@@ -28,11 +28,11 @@ const SCUML_SECTORS = [
 const sectorOf = (txt) => (SCUML_SECTORS.find(([re]) => re.test(txt || '')) || [null, ''])[1];
 const SCUML = {
   key: 'scuml', slug: 'scuml', label: 'SCUML', icon: 'Shield', newTitle: 'New SCUML filing', cta: 'New SCUML filing', viewLabel: 'View SCUML filing',
-  regulator: 'EFCC', role: 'SCUML agent', gov_label: 'EFCC fee', queryTitle: 'EFCC needs something from you', queryFrom: 'From EFCC', replyTitle: 'Reply to EFCC', replyNote: 'No extra fee. Your agent sends it to EFCC within 2 working days.',
+  regulator: 'the SCUML office', role: 'Your agent at Encirco', gov_label: 'Government fee', queryTitle: 'A quick question about your filing', queryFrom: 'From the SCUML office', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen sends your answer within 2 working days.',
   tabs: [['all', 'All', () => true], ['open', 'In progress', OPEN], ['done', 'Certified', (f) => f.status === 'approved']],
   cols: ['Business', 'Category', 'Submitted', 'Status'],
   row: (f) => [bizName(f), f.rc_number ? `RC ${f.rc_number}` : C.D.biz.find((b) => b.id === f.business_id)?.rc_number ? `RC ${C.D.biz.find((b) => b.id === f.business_id).rc_number}` : 'RC pending', f.data?.info?.category || '—', f.submitted_at ? dm(f.submitted_at) : f.status === 'draft' ? 'Draft' : '—'],
-  empty: { title: 'Get your SCUML certificate', text: 'EFCC requires traders, dealers and some professionals to register with SCUML. Banks often ask for it before opening an account.', btn: 'Start SCUML filing', ask: 'Does my business need SCUML?', foot: (p) => `${N(p.total_ngn)} including VAT. EFCC charges nothing.` },
+  empty: { title: 'Get your SCUML certificate', text: 'A certificate that traders, dealers and some professionals need. Banks often ask for it.', btn: 'Start SCUML filing', ask: 'Does my business need SCUML?', foot: (p) => `There is no government fee, and it is ${N(p.total_ngn)} all in.` },
   name: (f) => `SCUML for ${bizName(f)}`,
   sub: (f) => f.data?.info?.category || 'SCUML registration',
   steps: [['need', 'Do I need it'], ['details', 'Details'], ['docs', 'Documents'], ['review', 'Review and pay']],
@@ -41,34 +41,34 @@ const SCUML = {
       const b = C.curBiz(); const cat = sectorOf(`${b?.industry || ''} ${d.info?.activity || ''}`);
       return { title: 'Does your business need SCUML?', body: `<div class="cd2"><p class="lead">You need SCUML if the business does any of these.</p>
         ${['Buys or sells goods, cars, gold or property', 'Runs a hotel, casino or travel agency', 'Is a law, accounting or consulting firm', 'Is an NGO, church or mosque'].map((t) => `<p class="nt1" style="font-size:14px;color:var(--text-primary)">${ic('Check', 16)}<span>${t}</span></p>`).join('')}
-        ${cat ? `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>${esc(b?.name || 'Your business')} looks like “${esc(cat)}”, so it likely needs SCUML</b><small>Based on the industry you gave us. Your agent confirms before filing.</small></span></div>` : `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>Not sure? Ask Compass or your agent</b><small>We confirm before anything is filed.</small></span><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Does my business need SCUML?')}" data-link>Compass</a></div>`}</div>`, next: 'Start SCUML filing' };
+        ${cat ? `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>${esc(b?.name || 'Your business')} looks like “${esc(cat)}”, so it likely needs SCUML</b><small>Based on the industry you gave us. Queen confirms before filing.</small></span></div>` : `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>Not sure? Ask Compass or Queen</b><small>We confirm before anything is filed.</small></span><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Does my business need SCUML?')}" data-link>Compass</a></div>`}</div>`, next: 'Start SCUML filing' };
     },
     details: (d) => ({ title: 'New SCUML filing', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((b) => `<label class="k-tile"><input type="radio" name="biz" value="${b.id}"${(d.business_id || C.curBiz()?.id) === b.id ? ' checked' : ''}>${ic('Building', 18)}${esc(b.name)}</label>`).join('')}</div>
       ${field('What does the business do?', 'activity', d.info?.activity || C.curBiz()?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}
       ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}
-      ${field('Best day for an EFCC visit', 'visit', d.info?.visit || '', { type: 'date', attrs: `min="${new Date().toISOString().slice(0, 10)}"` })}
-      ${note('Info', 'EFCC may visit the address. Pick a weekday when someone can let them in.')}</div>` }),
+      ${field('Best day for an address check', 'visit', d.info?.visit || '', { type: 'date', attrs: `min="${new Date().toISOString().slice(0, 10)}"` })}
+      ${note('Info', 'An officer may stop by to confirm the address. Pick a weekday when someone can let them in.')}</div>` }),
     docs: (d, f) => {
       const reg = C.D.filings.find((x) => ['company', 'business-name'].includes(x.filing_slug) && x.business_id === f?.business_id && x.status === 'approved');
       const sign = (C.docsCache || []).find((x) => x.kind === 'signboard');
-      return { title: 'Documents for EFCC', body: `<div class="cd2">
-        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Your agent asks for it if we did not register you', Boolean(reg))}
+      return { title: 'Documents for your SCUML filing', body: `<div class="cd2">
+        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Queen asks for it if we did not register you', Boolean(reg))}
         ${docRow('Memorandum and articles', reg ? 'From your Encirco registration' : 'Needed for limited companies', Boolean(reg))}
-        ${docRow('Director IDs', reg ? 'From your registration' : 'Your agent collects them', Boolean(reg))}
+        ${docRow('Director IDs', reg ? 'From your registration' : 'Queen collects them', Boolean(reg))}
         ${docRow('Photo of your shop or office signboard', sign ? `Uploaded ${dm(sign.created_at)}` : 'Clear, in daylight, with the address visible', Boolean(sign), '<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*" data-up="signboard|Signboard photo"></label>')}
         ${docRow('SCUML form', 'We fill it in, you sign it before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}
-        ${note('Location', 'EFCC may visit the address. Make sure someone can let them in during work hours.')}</div>` };
+        ${note('Location', 'An officer may stop by to confirm the address. Make sure someone can let them in during work hours.')}</div>` };
     },
   },
   collect: (step, fd, d) => { if (step === 'details') { d.info = { ...(d.info || {}), activity: String(fd.get('activity') || '').trim(), turnover: fd.get('turnover'), visit: fd.get('visit') || null, category: sectorOf(fd.get('activity')) || 'Other' }; d.business_id = fd.get('biz') || d.business_id; } return d; },
   check: (step, d) => (step === 'details' && !d.info?.activity ? 'Say what the business does.' : ''),
   review: (d, f) => [['Business', bizName(f)], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`], ['Documents', `${(C.docsCache || []).some((x) => x.kind === 'signboard') ? 'Signboard photo added' : 'Signboard photo still needed'}`]],
-  reviewNote: ['Clock', 'Usually 5 to 10 working days.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and submit`,
+  reviewNote: ['Clock', 'Usually 3 to 5 working days.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and submit`,
   timeline: (f) => {
     const paid = f.payment_status === 'paid', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review' || f.registry_ref;
     return [[paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
-      [inr || ok || q ? 'done' : paid ? 'now' : 'wait', 'Documents checked', inr || ok || q ? 'By your agent' : 'Your agent checks them first'],
-      [q ? 'warn' : ok ? 'done' : inr ? 'now' : 'wait', 'With EFCC for review', q ? 'Paused, waiting for you' : f.registry_ref ? `Reference ${f.registry_ref}. Usually 5 to 10 days` : 'Usually 5 to 10 days'],
+      [inr || ok || q ? 'done' : paid ? 'now' : 'wait', 'Documents checked', inr || ok || q ? 'By Queen' : 'Queen checks them first'],
+      [q ? 'warn' : ok ? 'done' : inr ? 'now' : 'wait', 'In review', q ? 'Paused, waiting for you' : f.registry_ref ? `Reference ${f.registry_ref}. Usually 3 to 5 days` : 'Usually 3 to 5 days'],
       [ok ? 'done' : 'wait', 'Certificate issued', ok ? 'In your documents' : 'We keep a copy for you']];
   },
   props: (f) => [['Category', f.data?.info?.category || '—'], ['Reference', f.registry_ref || 'After submission'], ['Turnover', f.data?.info?.turnover || '—'], ['Filed', f.submitted_at ? dmy(f.submitted_at) : '—']],
@@ -80,7 +80,7 @@ const CLASSES = [[25, 'Clothing, footwear, headwear'], [35, 'Advertising and ret
 const clsName = (n) => (CLASSES.find((c) => c[0] === Number(n)) || [n, ''])[1];
 const TM = {
   key: 'trademarks', slug: 'trademark', label: 'Trademarks', icon: 'Trademark', newTitle: 'New trademark', cta: 'New trademark', viewLabel: 'View trademark',
-  regulator: 'the Trademarks Registry', role: 'Trademark agent', gov_label: 'Registry fee', queryTitle: 'The registry has a question', queryFrom: 'Query from the examiner', queryDue: 'Reply by the date in the query or the application lapses.', replyTitle: 'Respond to the registry', replyNote: 'No extra fee. Our agent files the response within 2 working days.',
+  regulator: 'the Trademarks Registry', role: 'Your agent at Encirco', gov_label: 'Registry fee', queryTitle: 'A quick question about your filing', queryFrom: 'From the examiner', queryDue: 'Reply by the date in the letter to keep your application moving.', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen files your answer within 2 working days.',
   tabs: [['all', 'All', () => true], ['word', 'Word marks', (f) => (f.data?.mark_type || 'word') === 'word'], ['logo', 'Logos', (f) => f.data?.mark_type === 'logo']],
   cols: ['Mark', 'Class', 'Filed', 'Status'],
   row: (f) => [f.data?.mark || 'Untitled mark', f.data?.mark_type === 'logo' ? 'Logo' : 'Word mark', f.data?.classes?.[0] ? `Class ${f.data.classes[0]}, ${clsName(f.data.classes[0]).split(',')[0].toLowerCase()}` : '—', f.submitted_at ? dm(f.submitted_at) : '—'],
@@ -92,7 +92,7 @@ const TM = {
     mark: (d) => ({ title: 'New trademark', body: `<div class="cd2"><p class="q">What do you want to protect?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="mark_type" value="word"${d.mark_type !== 'logo' ? ' checked' : ''}>${ic('Type', 18)}Word mark</label><label class="k-tile"><input type="radio" name="mark_type" value="logo"${d.mark_type === 'logo' ? ' checked' : ''}>${ic('Image', 18)}Logo</label></div>
       ${field('Name to protect', 'mark', d.mark || (C.curBiz()?.name || '').replace(/\s+(ltd|limited)\.?$/i, ''), { attrs: 'required maxlength="80"' })}
       ${select('What you sell', 'cls', CLASSES.map(([n, t]) => [String(n), `${t} (class ${n})`]), String(d.classes?.[0] || 25))}</div>` }),
-    search: (d) => ({ title: 'Registry search', body: `<div class="cd2"><div class="bnr info">${ic('Search', 20)}<span class="c"><b>Your agent searches the register for “${esc(d.mark || '')}” in class ${esc(d.classes?.[0] || '')}</b><small>Before filing, we check for identical and similar marks and tell you the risk.</small></span></div>
+    search: (d) => ({ title: 'Registry search', body: `<div class="cd2"><div class="bnr info">${ic('Search', 20)}<span class="c"><b>Queen searches the register for “${esc(d.mark || '')}” in class ${esc(d.classes?.[0] || '')}</b><small>Before filing, we check for identical and similar marks and tell you the risk.</small></span></div>
       <p class="lead">If we find a mark that would likely block yours, we stop before filing and you can change the name, protect a logo instead, or talk it through with a trademark agent. You don’t pay twice.</p>
       ${note('Info', 'The search covers the public register. It is not legal advice.')}</div>` }),
     owner: (d) => ({ title: 'Owner and details', body: `<div class="cd2"><p class="q">Who owns the trademark?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="owner" value="business"${d.owner !== 'me' ? ' checked' : ''}>${ic('Building', 18)}${esc(C.curBiz()?.name || 'My business')}</label><label class="k-tile"><input type="radio" name="owner" value="me"${d.owner === 'me' ? ' checked' : ''}>${ic('User', 18)}Me, personally</label></div>
@@ -114,7 +114,7 @@ const TM = {
     return [[paid ? 'done' : 'now', paid ? 'Paid' : 'Payment requested', paid ? (f.paid_at ? dmy(f.paid_at) : '') : `${N(f.amount_ngn)} · we start once it lands`],
       [filed ? 'done' : paid ? 'now' : 'wait', 'Filed', f.registry_ref ? `Application ${f.registry_ref}` : 'After the registry search'],
       [ok ? 'done' : filed && f.data?.ack ? 'done' : filed ? 'now' : 'wait', 'Acknowledgement letter', 'Usually within 5 working days'],
-      [q ? 'warn' : ok ? 'done' : filed ? 'now' : 'wait', 'Examination', q ? 'Query raised, waiting for you' : 'Registry is checking the mark, 2 to 3 months'],
+      [q ? 'warn' : ok ? 'done' : filed ? 'now' : 'wait', 'Examination', q ? 'A quick question, waiting for you' : 'Registry is checking the mark, 2 to 3 months'],
       [ok ? 'done' : 'wait', 'Published in the Trademark Journal', '2 months for anyone to object'],
       [ok ? 'done' : 'wait', 'Certificate', 'Valid 7 years, then renew']];
   },
@@ -135,11 +135,11 @@ function signers(d, f) {
 }
 const BANK = {
   key: 'bank-accounts', slug: 'bank-account', label: 'Bank accounts', icon: 'Bank', newTitle: 'Open a bank account', cta: 'Open an account', viewLabel: 'Go to bank accounts',
-  regulator: 'the bank', role: 'Banking agent', gov_label: 'Account opening', queryTitle: 'The bank needs something from you', queryFrom: 'From the bank', replyTitle: 'Reply to the bank', replyNote: 'Your agent sends it to the bank the same day.',
+  regulator: 'the bank', role: 'Your agent at Encirco', gov_label: 'Account opening', queryTitle: 'The bank needs something from you', queryFrom: 'From the bank', replyTitle: 'Reply to the bank', replyNote: 'Queen sends it to the bank the same day.',
   tabs: [['all', 'All', () => true], ['open', 'Open', (f) => f.status === 'approved'], ['opening', 'Opening', OPEN]],
   cols: ['Bank', 'Business', 'Requested', 'Status'],
   row: (f) => [bankOf(f.data?.bank)[1], f.data?.account_number || (f.status === 'query' ? 'Waiting for you' : f.status === 'draft' ? 'Draft' : 'Account number pending'), bizName(f), f.submitted_at ? dm(f.submitted_at) : '—'],
-  empty: { title: 'Open a business bank account', text: 'Pick a bank and we send your CAC documents, director details and board resolution for you. No branch visit for most banks.', btn: 'Open an account', ask: 'Which bank should I open a business account with?', foot: () => 'Free includes 1 account. Growth opens several at once.' },
+  empty: { title: 'Open a business bank account', text: 'Pick a bank and we send your registration documents, director details and board resolution for you. No branch visit for most banks.', btn: 'Open an account', ask: 'Which bank should I open a business account with?', foot: () => 'Free includes 1 account. Growth opens several at once.' },
   name: (f) => `${bankOf(f.data?.bank)[1]} business account`,
   sub: (f) => `Current account / ${bizName(f)}`,
   steps: [['bank', 'Bank'], ['signers', 'Signatories'], ['docs', 'Documents'], ['review', 'Review and submit']],
@@ -149,13 +149,13 @@ const BANK = {
       ${select('Account type', 'acct', ['Business current account', 'Business savings account', 'Domiciliary account (USD)'], d.account_type || 'Business current account')}</div>` }),
     signers: (d, f) => { const ss = signers(d, f); return { title: 'Who will sign on the account?', body: `<div class="cd2">${ss.map((p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name))}</span><span class="c"><b>${esc(p.name)}</b><small>${esc(p.role || 'Director')}</small></span>${p.bvn ? '<span class="k-pill green">BVN added</span>' : '<span class="k-pill grey">BVN needed</span>'}</div>${field(`BVN for ${esc(p.name)}`, `bvn_${i}`, p.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" autocomplete="off"' })}`).join('')}
       ${ss.length > 1 ? `<p class="q" style="font-size:14px">Signing rule</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="rule" value="either"${d.rule !== 'both' ? ' checked' : ''}>${ic('User', 18)}Either can sign</label><label class="k-tile"><input type="radio" name="rule" value="both"${d.rule === 'both' ? ' checked' : ''}>${ic('Users', 18)}Both must sign</label></div>` : ''}
-      ${note('Lock', 'Your bank checks each BVN with NIBSS. Only your agent and the bank see it.')}</div>` }; },
+      ${note('Lock', 'Your bank checks each BVN with NIBSS. Only Queen and the bank see it.')}</div>` }; },
     docs: (d, f) => {
       const reg = C.D.filings.find((x) => ['company', 'business-name'].includes(x.filing_slug) && x.business_id === (d.business_id || f?.business_id) && x.status === 'approved');
       const has = (k) => (C.docsCache || []).find((x) => x.kind === k);
       const up = (k, label, sub) => docRow(label, has(k) ? `Uploaded ${dm(has(k).created_at)}` : sub, Boolean(has(k)), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${k}|${label}"></label>`);
       return { title: `Documents for ${bankOf(d.bank)[1]}`, body: `<div class="cd2">
-        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Upload it, or your agent asks for it', Boolean(reg), reg ? '' : `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="cac|CAC certificate"></label>`)}
+        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Upload it, or Queen asks for it', Boolean(reg), reg ? '' : `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="cac|CAC certificate"></label>`)}
         ${docRow('Memorandum and articles', reg ? 'From your Encirco registration' : 'Limited companies only', Boolean(reg))}
         ${docRow('Board resolution to open account', 'We draft it, the directors sign it', false, '<span class="k-pill grey">Prepared by us</span>')}
         ${signers(d, f).filter((p) => !p.me).map((p) => up(`id_${p.name}`, `ID for ${p.name}`, 'NIN slip, driver licence or passport')).join('')}
@@ -180,7 +180,7 @@ const BANK = {
       [ok ? 'done' : 'wait', 'Account number issued', ok && f.data?.account_number ? f.data.account_number : 'We show it here']];
   },
   props: (f) => [['Bank', bankOf(f.data?.bank)[1]], ['Type', (f.data?.account_type || 'Business current account').replace('Business ', '')], ...(f.data?.account_number ? [['Account number', f.data.account_number]] : []), ['Signatories', (f.data?.signatories || []).map((p) => p.name.split(' ')[0]).join(', ') || '—'], ['Submitted', f.submitted_at ? dmy(f.submitted_at) : '—']],
-  done: { icon: 'Bank', title: (f) => `${bankOf(f.data?.bank)[1]} business account`, doc: 'Account opening letter', rows: (f) => [['Account number', f.data?.account_number || 'Your agent adds it shortly'], ['Bank', bankOf(f.data?.bank)[1]], ['Opened', dmy(f.updated_at)]] },
+  done: { icon: 'Bank', title: (f) => `${bankOf(f.data?.bank)[1]} business account`, doc: 'Account opening letter', rows: (f) => [['Account number', f.data?.account_number || 'Queen adds it shortly'], ['Bank', bankOf(f.data?.bank)[1]], ['Opened', dmy(f.updated_at)]] },
 };
 
 // ---------- engine ----------
@@ -219,20 +219,27 @@ function list(cfg, B) {
   bind: () => { const f = document.querySelector('[data-search]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); }); } };
 }
 
+// Trademarks are priced per class (and per mark when a word and logo are filed together), the same as enc_trademark_total.
+function perClass(slug, p, d) {
+  if (slug !== 'trademark' || !p) return p;
+  const n = Math.max(1, Math.min(45, Array.isArray(d.classes) ? d.classes.length : 1)) * (d.mark_type === 'combined' ? 2 : 1);
+  return { ...p, gov_fee_ngn: p.gov_fee_ngn * n, encirco_fee_ngn: p.encirco_fee_ngn * n, vat_ngn: p.vat_ngn * n, total_ngn: p.total_ngn * n, classes: n };
+}
+
 function flow(cfg, B, f, step) {
   const d = f?.data || {};
   const S = cfg.steps, idx = S.findIndex((s) => s[0] === step);
   const doneUpto = f ? S.findIndex((s) => s[0] === f.step) : 0;
   const href = (k) => `${B}new/${k === S[0][0] ? '' : k + '/'}${f ? `?id=${f.id}` : ''}`;
-  const p = price(cfg.slug);
+  const p = withPlan(perClass(cfg.slug, price(cfg.slug), d), cfg.slug);
   const crumbs = [[cfg.label, B], [cfg.newTitle]];
   const rail = steps(cfg.newTitle, S, step, (k, i) => i < Math.max(doneUpto, idx), f ? href : null);
   const side = (withSum = true) => `<aside class="sd1">${withSum ? summary(p ? { ...p, gov_label: cfg.gov_label } : null) : ''}${hand()}</aside>`;
   if (step === 'review') {
     const pay = f?.payment_status && f.payment_status !== 'unpaid';
     return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><div class="cd2"><div>${cfg.review(d, f).map(([k, v]) => dt(k, esc(v))).join('')}</div><hr>
-      ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">${cfg.gov_label}</span><span>${p.gov_fee_ngn ? N(p.gov_fee_ngn) : 'Free'}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(p.encirco_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(p.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
-      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${cfg.free ? '' : note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and your agent sends the account to pay into.')}</div>
+      ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">${cfg.gov_label}</span><span>${p.gov_fee_ngn ? N(p.gov_fee_ngn) : 'Free'}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(p.encirco_fee_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N(p.discount_ngn)}</span></div>` : ''}<div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(p.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
+      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${cfg.free ? '' : note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and Queen sends the account to pay into.')}</div>
       <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(false)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
@@ -284,7 +291,7 @@ function done(cfg, B, f) {
   const docs = X?.docs || [];
   const title = typeof cfg.done.title === 'function' ? cfg.done.title(f) : cfg.done.title;
   return { crumbs: [[cfg.label, B], [title]], html: `<div class="fl1 wide" style="padding-left:48px"><div class="fm1"><span class="okb">${ic(cfg.done.icon, 28)}</span><h1>${esc(title)}</h1><div class="cd2">
-    ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || `<p class="lead">Your ${esc(cfg.done.doc.toLowerCase())} appears here once your agent uploads it.</p>`}
+    ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || `<p class="lead">Your ${esc(cfg.done.doc.toLowerCase())} appears here once Queen uploads it.</p>`}
     <div>${cfg.done.rows(f).map(([k, v]) => dt(k, esc(v))).join('')}</div>${cfg.done.noteTxt ? note('Info', esc(cfg.done.noteTxt(f))) : ''}</div>
     <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
   bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); })) };

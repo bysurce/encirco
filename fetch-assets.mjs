@@ -26,6 +26,7 @@ const files = {
   'docs-mcp.png': A + 'f1998bd0-d015-4c7f-bfbc-59a9b6d670e8.png',
   'mountain.png': A + '43a88041-bd4b-40fa-b741-667294b483e9/48c8784382aa0512.png',
   'dd-register.png': A + '7ada3698-5bcf-4705-8ec1-759f2a3a67af',
+  'queen.png': A + '7413f565-f8d9-4d03-b677-292d41cb6e73/6aba0f9f587a4fa0.png',
   'avatar-1.jpg': A + 'c4df30d1-7633-42fb-89f1-7556989b6d4b',
   'avatar-2.jpg': A + 'd8ee58ea-4107-452b-ac9f-0c2850bf54f8',
   'avatar-3.jpg': A + 'e2e8d158-f215-4834-a95e-d578979d991a',
