@@ -38,9 +38,9 @@ if (existsSync(SRC)) {
 console.log('raster images drawn');
 
 // V1 onboarding photo panels: shown 720 px wide, so keep 1440 px for sharp screens and recompress.
-for (const n of ['v1-verify', 'v1-about', 'v1-need', 'v1-business']) {
+for (const n of ['v1-verify', 'v1-about', 'v1-need', 'v1-business', 'w1-hero-company', 'w1-hero-business-name', 'w1-hero-scuml', 'w1-hero-trademarks', 'w1-hero-bank', 'w1-hero-email', 'w1-hero-compass', 'w1-wcd-registration', 'w1-wcd-scuml', 'w1-wcd-trademarks', 'w1-wcd-bank', 'w1-wcd-email', 'w1-wcd-compass', 'w1-ov-registered', 'w1-ov-compliant', 'w1-ov-setup', 'w1-hl-tracking', 'w1-hl-compass']) {
   const f = `src/assets/img/${n}.jpg`;
   if (!existsSync(f)) continue;
-  const buf = await sharp(f).resize({ width: 1440, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true, progressive: true }).toBuffer();
+  const buf = await sharp(f).resize({ width: n.startsWith('w1-hero') ? 2432 : 1440, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true, progressive: true }).toBuffer();
   await sharp(buf).toFile(f);
 }
