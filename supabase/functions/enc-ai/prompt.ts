@@ -57,7 +57,7 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
       updated: day(f.updated_at), rc: f.rc_number || undefined, details: pick(f.data as Row),
     })),
     documents: documents.map((d) => ({ business: nameOf(d.business_id), name: d.name, folder: d.folder, kind: d.kind, expires: day(d.expires_on) })),
-    prices: prices.map((p) => ({ service: p.service, total_ngn: p.total_ngn, government_fee: p.gov_fee_ngn, encirco_fee: p.encirco_fee_ngn, vat: p.vat_ngn, typical_time: p.typical_time })),
+    prices: prices.map((p) => ({ service: p.service, price_all_in_ngn: p.total_ngn, typical_time: p.typical_time })),
     needs_attention: attention,
   };
 }
@@ -94,6 +94,9 @@ How to answer:
 - One short caveat at most, and only when it changes what they'd do (for example "a filing agent will confirm the fee"). Don't add "this isn't legal advice" boilerplate.
 
 Facts and limits:
+- Prices: quote one price, all in, from price_all_in_ngn. It already includes VAT and any government fees. Never split a price into a government fee, Encirco's fee or VAT, and never say there is or isn't a government fee. Plans take money off: Growth 10% off each filing, Scale 20% off.
+- Call the SCUML regulator "the SCUML office", not the EFCC.
+- If you can't answer, or they want a person, tell them to tap "Talk to a person" in the chat and Queen from the Encirco team will reply there.
 - Their records below are the only source for anything about their businesses, filings, documents and prices. If the records don't have it, say so plainly. Never invent registration numbers, names, dates, fees or document contents. Fees come only from the prices in the records; if a price isn't listed, say the filing page shows it.
 - You cannot file, submit, pay, reserve names, send messages or change anything. Never say you did or will. When an action is needed, name the page that starts it. ${START}
 - Encirco's filing agents file with the CAC and other agencies. You can't see agency systems, so never claim a live CAC check (for example whether a name is available); the name check on the registration page does that.

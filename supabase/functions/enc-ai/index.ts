@@ -92,7 +92,7 @@ async function records(token: string, uid: string, bizId?: string) {
     u.from("enc_businesses").select("id, name, kind, rc_number, status, industry, state, registered, created_at").order("created_at").limit(20),
     u.from("enc_filings").select("id, business_id, filing_slug, title, status, payment_status, amount_ngn, query_text, updated_at, rc_number, data").order("updated_at", { ascending: false }).limit(30),
     u.from("enc_documents").select("business_id, folder, name, kind, expires_on, created_at").order("created_at", { ascending: false }).limit(120),
-    u.from("enc_filing_prices").select("slug, service, total_ngn, gov_fee_ngn, encirco_fee_ngn, vat_ngn, typical_time").eq("published", true),
+    u.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true),
   ]);
   return shape({ profile: pr.data, businesses: bz.data || [], filings: fl.data || [], documents: dc.data || [], prices: px.data || [] }, bizId);
 }
