@@ -5,6 +5,8 @@ import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } fr
 import { ic } from './v1-icons.js';
 import { install as installFlows } from './v1-flows.js';
 import { install as installSvc } from './v1-svc.js';
+import { install as installAcct } from './v1-acct.js';
+import { install as installMail } from './v1-mail.js';
 const ROUTES = {};
 
 const BASE = '/dashboard/';
@@ -95,7 +97,7 @@ function drawSide(path) {
     <p class="sb1-grp">Your business</p>
     ${NAV.slice(4).map(item).join('')}
     <div class="push"></div>
-    ${p.slug === 'starter' ? `<a class="nv1 up" href="${BASE}settings/billing/" data-link>${ic('Arrow up circle', 18)}Upgrade</a>` : ''}
+    ${p.slug === 'starter' ? `<a class="nv1 up" href="${BASE}upgrade/" data-link>${ic('Arrow up circle', 18)}Upgrade</a>` : ''}
     ${item(['settings/', 'Settings', 'Settings'])}${item(['support/', 'Support', 'Help'])}`;
 }
 function drawHead(crumbs) {
@@ -138,7 +140,7 @@ function home() {
   let top = '', perks = '';
   if (q) top = banner('warn', 'Alert', `CAC has a question about ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Respond to CAC', fHref(q))}`);
   if (p.slug === 'starter') {
-    top += banner('', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}settings/billing/`)}`);
+    top += banner('', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}upgrade/`)}`);
     perks = perk('Ask', 'Compass', '20 questions a month on Free', '<span class="k-tag grey">Free</span>') + perk('File text', 'Pay per filing', P('company') ? `Company registration ${naira(P('company'))}, government fee included` : 'Government fees at cost') + perk('Mail', 'Business email', '₦4,500 a mailbox a month on Free');
   } else if (p.slug === 'growth' && (p.trial || fresh)) {
     top += banner('ok', 'Check circle', `Welcome to Growth, ${esc(first(pr.full_name))}`, `${p.trial && p.ends ? `Your free trial runs until ${p.ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}Your 10% discount is on, and we will file the annual returns for ${esc(bizName(b))} before 30 Jun.`, btn('secondary', 'See what is included', '/pricing/'));
@@ -316,7 +318,6 @@ function render() {
   view.innerHTML = html;
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
   app.classList.remove('open');
-  if (a === 'compass') bindCompass();
   after?.();
 }
 function nav(href) { history.pushState(null, '', href); render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); }
@@ -380,7 +381,7 @@ async function reload() {
 }
 const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml,
   nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Replies in about 10 minutes, 8am to 8pm' };
-installFlows(CTX); installSvc(CTX);
+installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
 
 (async function boot() {
   if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }
@@ -389,10 +390,10 @@ installFlows(CTX); installSvc(CTX);
   D.user = session.user;
   const [pr, bz, fs, pc, inv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
-    sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered').order('created_at'),
+    sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
     sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time').eq('published', true),
-    sb.from('enc_invites').select('email, role').eq('owner_id', D.user.id),
+    sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
   ]);
   D.profile = pr.data || {};
   if (!D.profile.onboarded_at) return location.replace('/signup/');
