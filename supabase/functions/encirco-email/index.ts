@@ -281,7 +281,7 @@ export const T = {
       subhead("Start with one of these"),
       checks([
         `Register a company or business name${o.fromPrice ? ` from ${naira(o.fromPrice)}` : ""}`,
-        "Import a business you already own from the CAC register",
+        "Import a business you already own from the Corporate Affairs Commission register",
         "Ask Compass anything about running a business in Nigeria",
       ]),
       button("Open Encirco", `${SITE}/dashboard/`),
