@@ -377,7 +377,7 @@ function action(text) {
   const p = C.D.prices[slug], biz = C.curBiz();
   const open = C.D.filings.find((f) => f.filing_slug === slug && f.status !== 'draft' && f.business_id === biz?.id);
   if (open) return '';
-  return `<div class="ac1"><span class="k-ibox">${ic(icon, 20)}</span><span class="c"><b>${esc(label)}${biz ? ` for ${esc(biz.name)}` : ''}</b><small>${p ? `${slug === 'business-email' ? 'From ' : ''}${N(p.total_ngn)} total${p.typical_time ? `, ${esc(p.typical_time)}` : ''}` : 'Your agent confirms the price first'}</small></span><div class="acts1">${btn('brand', cta, `${C.BASE}${path}`)}${btn('secondary', 'Not now', '', 'data-notnow-ac')}</div></div>`;
+  return `<div class="ac1"><span class="k-ibox">${ic(icon, 20)}</span><span class="c"><b>${esc(label)}${biz ? ` for ${esc(biz.name)}` : ''}</b><small>${slug === 'business-email' ? `Domain from ₦9,500 a year, ${lim().email ? `${lim().email} mailboxes in your plan` : '₦4,500 a mailbox a month'}` : p ? `${N(p.total_ngn)} total${p.typical_time ? `, ${esc(p.typical_time)}` : ''}` : 'Your agent confirms the price first'}</small></span><div class="acts1">${btn('brand', cta, `${C.BASE}${path}`)}${btn('secondary', 'Not now', '', 'data-notnow-ac')}</div></div>`;
 }
 function thread(q0) {
   return { crumbs: [['Compass', `${C.BASE}compass/`], [q0.length > 48 ? q0.slice(0, 46) + '…' : q0]], html: `<div class="cp2"><div class="th2" data-thread aria-live="polite"></div>${composer('Ask a follow-up…', false)}</div>`,
