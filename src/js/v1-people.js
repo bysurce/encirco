@@ -203,6 +203,8 @@ function done(C, v) {
       ${dt('Phone', esc(me.phone || '—'))}${dt('NIN', esc(me.nin ? `•••••••${String(me.nin).slice(-4)}` : '—'))}
       ${dt('Home address', esc([[me.house, me.street].filter(Boolean).join(' '), me.city, me.res_state, me.country].filter(Boolean).join(', ') || '—'))}
       ${['approved', 'rejected'].includes(s.filing_status) ? '' : '<a class="k-btn secondary md" href="#edit" data-reedit>Change my details</a>'}
-    </section></div>`;
+    </section>
+    ${/director/i.test(me.role || '') ? `<section class="cd2 inv1-dir"><p class="q">You’re a director</p><p class="lead">Directors help run the company, so you can now see ${esc(v.company)} in Encirco: its filings, progress and documents.</p><a class="k-btn brand md" href="/dashboard/">Open ${esc(v.company)}</a></section>` : ''}
+    </div>`;
   view.querySelector('[data-reedit]')?.addEventListener('click', (e) => { e.preventDefault(); location.hash = 'edit'; invitePage(C, v.id); });
 }

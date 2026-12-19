@@ -180,6 +180,7 @@ function home() {
   const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
   return `<div class="ct1">
     <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
+    ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
     ${perks ? `<div class="pk1">${perks}</div>` : ''}
@@ -453,7 +454,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   if (invM) return invitePage(CTX, invM[1]);
   const [pr, bz, fs, pc, inv, acc, pinv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
-    sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
+    sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
     sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
@@ -462,7 +463,9 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   ]);
   D.profile = pr.data || {};
   D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
-  if (!D.profile.onboarded_at) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
+  // Directors invited to someone else's company can see it even before setting up their own Encirco.
+  const dirBiz = (bz.data || []).filter((x) => x.owner_id && x.owner_id !== D.user.id);
+  if (!D.profile.onboarded_at && !dirBiz.length) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
   D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || []; D.access = acc.data || {};
   (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
   if (D.filings.length) {
