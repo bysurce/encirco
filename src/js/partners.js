@@ -239,9 +239,9 @@ function notLinked(error, staffNote) {
   appEl.innerHTML = `<main class="pp-center"><div class="box">
     <div class="pp-brand lg"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="98" height="22"><span class="pp-tag">Partners</span></div>
     <h1>No partner workspace yet</h1>
-    <p>${staffNote ? esc(staffNote) : 'This account isn’t linked to a partner workspace yet. Ask your Encirco contact to add you.'}</p>
+    <p>${staffNote ? esc(staffNote) : 'Partners use their normal Encirco account. Apply from your menu in the Encirco app; once we approve you, the Partner portal appears there.'}</p>
     <p class="pp-c3" style="font-size:13px">Signed in as ${esc(S.user?.email || '')}${error ? ' · We couldn’t check your access just now.' : ''}</p>
-    <div class="row"><a class="pp-btn pp-btn-line" href="${mailto('Partner portal access')}">Email ${DESK}</a><button class="pp-btn pp-btn-acc" type="button" data-signout>Sign out</button></div>
+    <div class="row"><a class="pp-btn pp-btn-line" href="/dashboard/">Back to the Encirco app</a>${staffNote ? '<a class="pp-btn pp-btn-acc" href="/dashboard/ops/partners/">Open Partners &amp; API</a>' : '<a class="pp-btn pp-btn-acc" href="/dashboard/partner/">Become a partner</a>'}</div>
   </div></main>`;
 }
 
@@ -292,11 +292,16 @@ function shell() {
   <aside class="pp-side" aria-label="Partner navigation">
     <div class="pp-brand sm"><a href="/" aria-label="Encirco home"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="76" height="17"></a><span class="pp-tag">Partners</span></div>
     <div class="pp-org">
-      <button class="pp-org-btn" type="button" data-org ${multi ? 'aria-haspopup="menu" aria-expanded="false"' : 'disabled'}>
-        ${orgLogo(S.p)}<span class="pp-org-t"><b>${esc(S.p.name)}</b><span>${KINDS[S.p.kind].label} partner</span></span>${multi ? ic('chevron-down', 14) : ''}
+      <button class="pp-org-btn" type="button" data-org aria-haspopup="menu" aria-expanded="false">
+        ${orgLogo(S.p)}<span class="pp-org-t"><b>${esc(S.p.name)}</b><span>${KINDS[S.p.kind].label} partner</span></span>${ic('chevron-down', 14)}
       </button>
       <div class="pp-menu" role="menu" data-org-menu hidden>
+        <p class="pp-menu-h">Switch to</p>
+        <a role="menuitem" href="/dashboard/"><span class="pp-sw-ic">${ic('home', 14)}</span><span class="pp-org-t"><b>Encirco app</b><span>Your businesses and filings</span></span></a>
+        ${S.members.length > 1 ? '<p class="pp-menu-h">Partner workspaces</p>' : ''}
         ${S.members.map((r) => `<button type="button" role="menuitem" data-ws="${esc(r.partner_id)}">${orgLogo(r.enc_partners)}<span class="pp-org-t"><b>${esc(r.enc_partners.name)}</b><span>${KINDS[r.enc_partners.kind].label}</span></span>${r.partner_id === S.p.id ? ic('check', 14) : ''}</button>`).join('')}
+        ${S.staff ? `<a role="menuitem" href="/dashboard/ops/"><span class="pp-sw-ic">${ic('shield', 14)}</span><span class="pp-org-t"><b>Admin console</b><span>God mode</span></span></a>` : ''}
+        <p class="pp-menu-ft">Signed in as ${esc(S.user?.email || '')} · <button type="button" data-signout>Sign out</button></p>
       </div>
     </div>
     <nav class="pp-nav" data-nav></nav>

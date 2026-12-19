@@ -10,6 +10,7 @@ export function install(ctx) {
   C.ROUTES.support = support;
   C.ROUTES.upgrade = upgrade;
   C.ROUTES.compass = compassRoute;
+  C.ROUTES.partner = partnerApply;
 }
 
 const btn = (style, label, href = '', attrs = '') => (href ? `<a class="k-btn ${style} md" href="${href}"${href.startsWith('/dashboard/') ? ' data-link' : ''} ${attrs}>${label}</a>` : `<button class="k-btn ${style} md" type="button" ${attrs}>${label}</button>`);
@@ -400,4 +401,45 @@ function thread(q0) {
       C.compassThread = (q) => { document.querySelector('[data-ask]').q.value = ''; ask(q); };
       ask(q0);
     } };
+}
+
+// ====================== Become a partner (Figma "Access & roles" 4 and 5) ======================
+const PKINDS = [['bank', 'Bank', 'Bank', 'Receive business account requests from Encirco customers'], ['reseller', 'Accountant or reseller', 'Briefcase', 'File for your clients and earn 15% of every Encirco fee'], ['developer', 'Developer', 'Code', 'Use the Encirco API and MCP server in your product']];
+const CLIENTS = ['1 to 10', '10 to 50', '50 to 200', 'More than 200'];
+function partnerApply() {
+  const A = C.D.access || {}, ap = A.application;
+  const crumbs = [['Become a partner']];
+  if ((A.partners || []).length) return { crumbs, html: `<div class="ct1" style="max-width:640px"><div class="ep2" style="padding-top:64px"><span class="bg">${ic('Link', 32)}</span><h1>You are an Encirco partner</h1><p>Open the Partner portal from the menu at the top left. Your own businesses stay in the app.</p><div class="row"><a class="k-btn brand md" href="/partners/">Open Partner portal</a></div></div></div>` };
+  if (ap?.status === 'pending') {
+    const t = new Date(ap.created_at);
+    return { crumbs, html: `<div class="ct1" style="max-width:640px"><div class="ep2" style="padding-top:64px"><span class="bg">${ic('Clock', 32)}</span><h1>Your application is in review</h1><p>We are checking ${esc(ap.company)}. You will hear from us at ${esc(ap.work_email)} within 1 working day.</p>
+      <div class="tl1" style="text-align:left;width:100%;max-width:420px"><div class="done">${ic('Check circle', 20)}<span><b>Application sent, ${t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${t.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase()}</b></span></div><div class="now">${ic('Spinner', 20)}<span><b>Encirco is checking your company</b></span></div><div class="wait">${ic('Circle', 20)}<span><b>Partner portal appears in your menu</b></span></div></div>
+      <div class="row"><a class="k-btn secondary md" href="${C.BASE}" data-link>Back to my businesses</a></div></div></div>` };
+  }
+  const declined = ap?.status === 'declined';
+  return { crumbs, html: `<div class="ct1 bp1"><form class="cd2" data-bp novalidate><b style="font-size:15px">Become an Encirco partner</b><p class="lead">You keep the same Encirco account. Once we approve you, a Partner portal option appears in your menu.</p>
+    ${declined ? note('Info', `We could not approve ${esc(ap.company)} last time. You can apply again with more detail, or message us from Support.`) : ''}
+    <p class="q">What kind of partner are you?</p><div class="k-stack" role="radiogroup">${PKINDS.map(([k, t, i, d]) => `<label class="k-ocard"><input type="radio" name="kind" value="${k}"${k === 'reseller' ? ' checked' : ''}>${ic(i, 22)}<span class="t"><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
+    ${field('Company name', 'company', '', { attrs: 'required maxlength="120"', ph: 'Bolu & Co Chartered Accountants' })}
+    ${field('Work email', 'email', C.D.user?.email || '', { type: 'email', attrs: 'required maxlength="120"' })}
+    <div data-cl>${select('How many clients do you file for?', 'clients', CLIENTS, '10 to 50')}</div>
+    <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}" data-link>Cancel</a><button class="k-btn brand md" type="submit">Send application</button></div><p class="k-err" role="alert" data-err></p></form>
+    <aside class="cd2 hw1"><b>How it works</b>${[['You already have an Encirco account', 'Partners sign in with the same email and password'], ['Apply here', 'We check your company within 1 working day'], ['Switch from your menu', 'Open the Partner portal from the menu at the top left. Your own businesses stay in the app']].map(([t, d], i) => `<div class="hw1-r"><span class="n">${i + 1}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</aside></div>`,
+  bind: () => {
+    const f = document.querySelector('[data-bp]'); if (!f) return;
+    const cl = f.querySelector('[data-cl]');
+    f.addEventListener('change', () => { cl.hidden = f.kind.value !== 'reseller'; });
+    f.addEventListener('submit', (e) => {
+      e.preventDefault(); const er = f.querySelector('[data-err]');
+      const company = f.company.value.trim(), email = f.email.value.trim();
+      if (company.length < 2) return (er.textContent = 'Add your company name.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return (er.textContent = 'Enter a valid work email.');
+      busy(f.querySelector('[type=submit]'), async () => {
+        const { error } = await C.sb.rpc('enc_apply_partner', { p_kind: f.kind.value, p_company: company, p_email: email, p_clients: f.kind.value === 'reseller' ? f.clients.value : null });
+        if (error) throw error;
+        const { data } = await C.sb.rpc('enc_my_access'); C.D.access = data || {};
+        C.render();
+      });
+    });
+  } };
 }

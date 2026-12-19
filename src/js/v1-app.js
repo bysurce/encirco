@@ -293,7 +293,14 @@ function switcher(btnEl) {
   if (open) { open.remove(); btnEl.setAttribute('aria-expanded', 'false'); return; }
   const p = plan(), cur = curBiz();
   btnEl.setAttribute('aria-expanded', 'true');
-  btnEl.parentElement.insertAdjacentHTML('beforeend', `<div class="sw1" role="menu"><p class="h">Your businesses</p>${D.biz.map((b) => `<button type="button" role="menuitem" data-pickbiz="${b.id}" aria-current="${b.id === cur?.id}"><span class="lg">${esc(initials(b.name))}</span><span class="c"><b>${esc(b.name)}</b><small>Owner · ${p.name}</small></span>${b.id === cur?.id ? ic('Check', 16) : ''}</button>`).join('') || '<p class="h">No businesses yet</p>'}<hr><a role="menuitem" href="${BASE}new/" data-link>${ic('Plus', 16)}Add a business</a><a role="menuitem" href="${BASE}settings/" data-link>${ic('Settings', 16)}Business settings</a></div>`);
+  const A = D.access || {};
+  const KINDL = { bank: 'Bank', reseller: 'Reseller', developer: 'Developer' };
+  const sw = [
+    ...(A.partners || []).slice(0, 1).map((x) => `<a role="menuitem" href="/partners/"><span class="lg sw-ic blue">${ic('Link', 16)}</span><span class="c"><b>Partner portal</b><small>${esc(x.name)} · ${KINDL[x.kind] || 'Partner'}</small></span><span class="k-tag purple">Partner</span></a>`),
+    ...(A.staff ? [`<a role="menuitem" href="${BASE}ops/"><span class="lg sw-ic green">${ic('Shield', 16)}</span><span class="c"><b>Admin console</b><small>God mode · everything on Encirco</small></span><span class="k-tag blue">Admin</span></a>`] : []),
+  ];
+  if (!sw.length) sw.push(`<a role="menuitem" href="${BASE}partner/" data-link><span class="lg sw-ic">${ic('Plus', 16)}</span><span class="c"><b>Become a partner</b><small>${A.application?.status === 'pending' ? 'Application in review' : 'For banks, accountants and developers'}</small></span>${ic('Chevron right', 16)}</a>`);
+  btnEl.parentElement.insertAdjacentHTML('beforeend', `<div class="sw1" role="menu"><p class="h">Your businesses</p>${D.biz.map((b) => `<button type="button" role="menuitem" data-pickbiz="${b.id}" aria-current="${b.id === cur?.id}"><span class="lg">${esc(initials(b.name))}</span><span class="c"><b>${esc(b.name)}</b><small>${p.name}</small></span>${b.id === cur?.id ? ic('Check', 16) : ''}</button>`).join('') || '<p class="h">No businesses yet</p>'}<a role="menuitem" href="${BASE}new/" data-link><span class="lg">${ic('Plus', 16)}</span><span class="c"><b>Add a business</b></span></a><hr><p class="h">Switch to</p>${sw.join('')}<hr><div class="sw-ft"><span>Signed in as ${esc(D.user?.email || '')}</span><button type="button" data-signout>Sign out</button></div></div>`);
 }
 const close = () => { layer.innerHTML = ''; };
 
@@ -388,16 +395,17 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return location.replace(`/login/?next=${encodeURIComponent(location.pathname)}`);
   D.user = session.user;
-  const [pr, bz, fs, pc, inv] = await Promise.all([
+  const [pr, bz, fs, pc, inv, acc] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
     sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
+    sb.rpc('enc_my_access'),
   ]);
   D.profile = pr.data || {};
   if (!D.profile.onboarded_at) return location.replace('/signup/');
-  D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || [];
+  D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || []; D.access = acc.data || {};
   (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
   if (D.filings.length) {
     const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40);
