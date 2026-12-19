@@ -882,10 +882,10 @@ img.ph{object-fit:cover}
   .ch1-fab span{display:none}.ch1-fab{width:48px;height:48px;padding:0;justify-content:center}
   .ch1{inset:0;width:auto;height:auto;border-radius:0;z-index:70}
 }
-/* Logo loader (app and admin boot) */
-.enc-ld{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:var(--bg-canvas,#fff);opacity:0;pointer-events:none;transition:opacity .25s ease}
-.enc-ld.on{opacity:1;pointer-events:auto}
-.enc-ld.done{opacity:0;pointer-events:none}
-.enc-ld svg{border-radius:14px;animation:encld 1.6s ease-in-out infinite}
-@keyframes encld{0%,100%{transform:scale(1)}50%{transform:scale(.94)}}
-@media (prefers-reduced-motion:reduce){.enc-ld svg{animation:none}.enc-ld animate{display:none}}
+/* Loading: the Encirco infinity sign draws itself, as in the brand film (same loader as before the redesign) */
+.mo-sk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;margin:0;padding:0;pointer-events:none;background:none}
+.mo-sk>*{display:none !important}
+.mo-sk::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+@keyframes mo-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){.mo-sk{animation:mo-fade .3s ease .12s both}}
+@media (prefers-reduced-motion:reduce){.mo-sk::before{background-image:url("/assets/loader/infinity-still.svg")}}
