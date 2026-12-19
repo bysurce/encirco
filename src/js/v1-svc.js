@@ -9,6 +9,7 @@ export function install(ctx) {
   C = ctx;
   C.ROUTES.scuml = (p) => engine(SCUML, p);
   C.ROUTES.trademarks = (p) => engine(TM, p);
+  C.ROUTES['bank-accounts'] = (p) => engine(BANK, p);
 }
 
 const price = (s) => C.D.prices[s] || null;
@@ -121,6 +122,67 @@ const TM = {
   done: { icon: 'Certificate', title: (f) => `${f.data?.mark || 'Your mark'} is a registered trademark`, doc: 'Certificate of registration', rows: (f) => [['Registered', dmy(f.updated_at)], ['Valid until', dmy(new Date(new Date(f.updated_at).setFullYear(new Date(f.updated_at).getFullYear() + 7)).toISOString())], ['Renewal', 'We remind you 6 months before']], noteTxt: (f) => `You can now use the ® symbol next to ${f.data?.mark || 'your mark'}.` },
 };
 
+
+// ---------- Bank accounts ----------
+const BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'], ['moniepoint', 'Moniepoint', 'Opens in 1 day. Free POS available.', 'bank-moniepoint'], ['sterling', 'Sterling', 'Opens in about 2 days. Free.', 'bank-sterling'], ['uba', 'UBA', 'Opens in about 3 days. Free.', 'bank-uba'], ['premiumtrust', 'PremiumTrust', 'Opens in 1 to 2 days. Free.', 'bank-premiumtrust']];
+const bankOf = (k) => BANKS.find((b) => b[0] === k) || [k, k || 'Bank', '', 'bank-gtbank'];
+const pn = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
+function signers(d, f) {
+  if (d.signatories?.length) return d.signatories;
+  const reg = C.D.filings.find((x) => x.filing_slug === 'company' && x.business_id === (d.business_id || f?.business_id || C.curBiz()?.id));
+  const ds = (reg?.data?.directors || []).filter((p) => /director/i.test(p.role || 'Director'));
+  return ds.length ? ds.map((p) => ({ name: pn(p), role: 'Director', me: Boolean(p.me) })) : [{ name: C.D.profile.full_name || 'You', role: 'Director', me: true }];
+}
+const BANK = {
+  key: 'bank-accounts', slug: 'bank-account', label: 'Bank accounts', icon: 'Bank', newTitle: 'Open a bank account', cta: 'Open an account', viewLabel: 'Go to bank accounts',
+  regulator: 'the bank', role: 'Banking agent', gov_label: 'Account opening', queryTitle: 'The bank needs something from you', queryFrom: 'From the bank', replyTitle: 'Reply to the bank', replyNote: 'Your agent sends it to the bank the same day.',
+  tabs: [['all', 'All', () => true], ['open', 'Open', (f) => f.status === 'approved'], ['opening', 'Opening', OPEN]],
+  cols: ['Bank', 'Business', 'Requested', 'Status'],
+  row: (f) => [bankOf(f.data?.bank)[1], f.data?.account_number || (f.status === 'query' ? 'Waiting for you' : f.status === 'draft' ? 'Draft' : 'Account number pending'), bizName(f), f.submitted_at ? dm(f.submitted_at) : '—'],
+  empty: { title: 'Open a business bank account', text: 'Pick a bank and we send your CAC documents, director details and board resolution for you. No branch visit for most banks.', btn: 'Open an account', ask: 'Which bank should I open a business account with?', foot: () => 'Free includes 1 account. Growth opens several at once.' },
+  name: (f) => `${bankOf(f.data?.bank)[1]} business account`,
+  sub: (f) => `Current account / ${bizName(f)}`,
+  steps: [['bank', 'Bank'], ['signers', 'Signatories'], ['docs', 'Documents'], ['review', 'Review and submit']],
+  view: {
+    bank: (d) => ({ title: 'Open a business bank account', body: `<div class="cd2"><p class="q">Choose a bank</p><div class="k-stack">${BANKS.map(([k, t, s, img]) => `<label class="k-ocard"><input type="radio" name="bank" value="${k}"${(d.bank || 'gtbank') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>
+      ${select('Which business?', 'biz', C.D.biz.map((b) => [b.id, b.name]), d.business_id || C.curBiz()?.id)}
+      ${select('Account type', 'acct', ['Business current account', 'Business savings account', 'Domiciliary account (USD)'], d.account_type || 'Business current account')}</div>` }),
+    signers: (d, f) => { const ss = signers(d, f); return { title: 'Who will sign on the account?', body: `<div class="cd2">${ss.map((p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name))}</span><span class="c"><b>${esc(p.name)}</b><small>${esc(p.role || 'Director')}</small></span>${p.bvn ? '<span class="k-pill green">BVN added</span>' : '<span class="k-pill grey">BVN needed</span>'}</div>${field(`BVN for ${esc(p.name)}`, `bvn_${i}`, p.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" autocomplete="off"' })}`).join('')}
+      ${ss.length > 1 ? `<p class="q" style="font-size:14px">Signing rule</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="rule" value="either"${d.rule !== 'both' ? ' checked' : ''}>${ic('User', 18)}Either can sign</label><label class="k-tile"><input type="radio" name="rule" value="both"${d.rule === 'both' ? ' checked' : ''}>${ic('Users', 18)}Both must sign</label></div>` : ''}
+      ${note('Lock', 'Your bank checks each BVN with NIBSS. Only your agent and the bank see it.')}</div>` }; },
+    docs: (d, f) => {
+      const reg = C.D.filings.find((x) => ['company', 'business-name'].includes(x.filing_slug) && x.business_id === (d.business_id || f?.business_id) && x.status === 'approved');
+      const has = (k) => (C.docsCache || []).find((x) => x.kind === k);
+      const up = (k, label, sub) => docRow(label, has(k) ? `Uploaded ${dm(has(k).created_at)}` : sub, Boolean(has(k)), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${k}|${label}"></label>`);
+      return { title: `Documents for ${bankOf(d.bank)[1]}`, body: `<div class="cd2">
+        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Upload it, or your agent asks for it', Boolean(reg), reg ? '' : `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="cac|CAC certificate"></label>`)}
+        ${docRow('Memorandum and articles', reg ? 'From your Encirco registration' : 'Limited companies only', Boolean(reg))}
+        ${docRow('Board resolution to open account', 'We draft it, the directors sign it', false, '<span class="k-pill grey">Prepared by us</span>')}
+        ${signers(d, f).filter((p) => !p.me).map((p) => up(`id_${p.name}`, `ID for ${p.name}`, 'NIN slip, driver licence or passport')).join('')}
+        ${up('address', 'Proof of business address', 'Utility bill from the last 3 months')}
+        ${note('Info', 'Files you already gave us are reused, so you only upload what is missing.')}</div>` };
+    },
+  },
+  collect: (step, fd, d) => {
+    if (step === 'bank') { d.bank = fd.get('bank') || 'gtbank'; d.business_id = fd.get('biz') || d.business_id; d.account_type = fd.get('acct'); }
+    if (step === 'signers') { const ss = signers(d); d.signatories = ss.map((p, i) => ({ ...p, bvn: String(fd.get(`bvn_${i}`) || p.bvn || '').replace(/\D/g, '') || null })); d.rule = fd.get('rule') || 'either'; }
+    return d;
+  },
+  check: (step, d) => (step === 'signers' && d.signatories.some((p) => p.bvn && p.bvn.length !== 11) ? 'A BVN has 11 digits.' : ''),
+  review: (d, f) => [['Bank', bankOf(d.bank)[1]], ['Business', bizName({ business_id: d.business_id || f?.business_id })], ['Account type', d.account_type || 'Business current account'], ['Signatories', `${(d.signatories || []).map((p) => p.name.split(' ')[0]).join(', ')}${(d.signatories || []).length > 1 ? ` (${d.rule === 'both' ? 'both sign' : 'either signs'})` : ''}`]],
+  reviewNote: ['Clock', 'Moniepoint usually opens accounts in 1 to 2 working days. Other banks can take up to 10.'],
+  payLabel: () => 'Submit', submitLabel: (d) => `Submit to ${bankOf(d.bank)[1]}`, free: true,
+  timeline: (f) => {
+    const sent = f.status !== 'draft', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review';
+    return [[sent ? 'done' : 'now', 'Submitted', f.submitted_at ? dm(f.submitted_at, true) : ''],
+      [q ? 'warn' : ok ? 'done' : 'now', 'Bank review', q ? 'Paused, waiting for you' : ok ? 'Approved' : `${bankOf(f.data?.bank)[1]} checks your documents`],
+      [ok ? 'done' : inr ? 'now' : 'wait', 'Video call with a director', 'Only if the bank asks'],
+      [ok ? 'done' : 'wait', 'Account number issued', ok && f.data?.account_number ? f.data.account_number : 'We show it here']];
+  },
+  props: (f) => [['Bank', bankOf(f.data?.bank)[1]], ['Type', (f.data?.account_type || 'Business current account').replace('Business ', '')], ...(f.data?.account_number ? [['Account number', f.data.account_number]] : []), ['Signatories', (f.data?.signatories || []).map((p) => p.name.split(' ')[0]).join(', ') || '—'], ['Submitted', f.submitted_at ? dmy(f.submitted_at) : '—']],
+  done: { icon: 'Bank', title: (f) => `${bankOf(f.data?.bank)[1]} business account`, doc: 'Account opening letter', rows: (f) => [['Account number', f.data?.account_number || 'Your agent adds it shortly'], ['Bank', bankOf(f.data?.bank)[1]], ['Opened', dmy(f.updated_at)]] },
+};
+
 // ---------- engine ----------
 function engine(cfg, parts) {
   const B = `${C.BASE}${cfg.key}/`;
@@ -129,6 +191,7 @@ function engine(cfg, parts) {
   if (a === 'new') {
     const id = new URLSearchParams(location.search).get('id');
     const f = id && C.D.filings.find((x) => x.id === id);
+    if (!f && cfg.slug === 'bank-account' && C.plan().slug === 'starter' && C.D.filings.some((x) => x.filing_slug === 'bank-account' && x.status !== 'rejected')) return limit(cfg, B);
     const step = b && cfg.steps.some((s) => s[0] === b) ? b : cfg.steps[0][0];
     return flow(cfg, B, f, step);
   }
@@ -168,9 +231,9 @@ function flow(cfg, B, f, step) {
   if (step === 'review') {
     const pay = f?.payment_status && f.payment_status !== 'unpaid';
     return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><div class="cd2"><div>${cfg.review(d, f).map(([k, v]) => dt(k, esc(v))).join('')}</div><hr>
-      ${p ? `<div class="av2"><span style="color:var(--text-secondary)">${cfg.gov_label}</span><span>${p.gov_fee_ngn ? N(p.gov_fee_ngn) : 'Free'}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(p.encirco_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(p.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
-      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and your agent sends the account to pay into.')}</div>
-      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(false)}</div>`, bind: () => bind(cfg, B, f, step) };
+      ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">${cfg.gov_label}</span><span>${p.gov_fee_ngn ? N(p.gov_fee_ngn) : 'Free'}</span></div><div class="av2"><span style="color:var(--text-secondary)">Encirco service fee</span><span>${N(p.encirco_fee_ngn)}</span></div><div class="av2"><span style="color:var(--text-secondary)">VAT</span><span>${N(p.vat_ngn)}</span></div><div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
+      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${cfg.free ? '' : note('Info', 'Card and bank payments aren’t automatic yet. When you pay, we record the payment and your agent sends the account to pay into.')}</div>
+      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(false)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
   return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>${esc(v.title)}</h1>${v.body}${actions({ back: idx > 0 ? href(S[idx - 1][0]) : null, draft: Boolean(f), next: v.next || 'Continue' })}</form>${side()}</div>`, bind: () => bind(cfg, B, f, step) };
@@ -198,7 +261,7 @@ function bind(cfg, B, f, step) {
   fm.addEventListener('submit', (e) => {
     e.preventDefault(); err('');
     if (step === 'review') return busy(async () => {
-      const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r1.error) throw r1.error;
+      if (f.payment_status === 'unpaid') { const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'transfer' }); if (r1.error) throw r1.error; }
       const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
       await C.reload(); C.nav(`${B}${f.id}/submitted/`);
     });
@@ -206,7 +269,7 @@ function bind(cfg, B, f, step) {
     const m = cfg.check(step, d); if (m) return err(m);
     busy(async () => {
       let ff = f;
-      const title = cfg.slug === 'trademark' ? `Trademark ${d.mark || ''}`.trim() : `SCUML for ${C.D.biz.find((b) => b.id === (d.business_id || C.curBiz()?.id))?.name || 'your business'}`;
+      const title = cfg.slug === 'bank-account' ? `${bankOf(d.bank)[1]} business account` : cfg.slug === 'trademark' ? `Trademark ${d.mark || ''}`.trim() : `SCUML for ${C.D.biz.find((b) => b.id === (d.business_id || C.curBiz()?.id))?.name || 'your business'}`;
       if (!ff) ff = await createFiling(cfg.slug, d, title);
       ff.data = d; ff.title = title; ff.step = S[idx + 1][0];
       await saveFiling(ff, { data: d, ...(d.business_id ? { business_id: d.business_id } : {}) });
@@ -225,4 +288,11 @@ function done(cfg, B, f) {
     <div>${cfg.done.rows(f).map(([k, v]) => dt(k, esc(v))).join('')}</div>${cfg.done.noteTxt ? note('Info', esc(cfg.done.noteTxt(f))) : ''}</div>
     <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
   bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); })) };
+}
+
+function limit(cfg, B) {
+  const l = list(cfg, B);
+  return { crumbs: l.crumbs, html: `${l.html}<div class="k-ov" data-ovl><div class="k-modal" role="dialog" aria-modal="true" aria-labelledby="lim-h"><a class="k-close" href="${B}" data-link aria-label="Close">${ic('Close', 20)}</a><span class="okb" style="background:var(--bg-accent-subtle)">${ic('Bank', 28).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><h2 id="lim-h">Open more accounts on Growth</h2><p style="font-size:15px;color:var(--text-secondary)">Free includes 1 business bank account. Growth lets you open accounts at several banks at once and adds Compass, your AI business advisor.</p>
+    <label class="k-ocard"><input type="radio" checked>${ic('Arrow up circle', 22)}<span class="t"><b>Growth</b><small>Several bank accounts, unlimited Compass, 10% off every filing</small></span></label>
+    ${note('Info', 'Start with a 14-day free trial. Payments for plans are arriving soon.')}<div class="acts1"><a class="k-btn ghost md" href="${B}" data-link>Not now</a><span class="sp"></span><a class="k-btn brand md" href="${C.BASE}settings/billing/" data-link>Upgrade to Growth</a></div></div></div>`, bind: l.bind };
 }
