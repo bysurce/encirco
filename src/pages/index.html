@@ -180,6 +180,7 @@
   const pick = (t, focus) => {
     tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
     img.src = t.dataset.src; img.alt = t.dataset.alt; if (focus) t.focus();
+    const bar = t.parentElement; if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2, behavior: 'smooth' });
   };
   tabs.forEach((t, i) => {
     t.tabIndex = i ? -1 : 0;

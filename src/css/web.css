@@ -806,3 +806,9 @@ body.w{background:#fff}
   .w-mnav .w-btn{margin-top:12px;height:48px;justify-content:center;width:100%}
   .w-mnav .w-btn+.w-btn{margin-top:10px}
 }
+/* Phones: hero tabs keep their full width and scroll sideways, with a fade showing there is more */
+.w1-tabs button{flex:none}
+@media (max-width:640px){
+  .w1-tabs{scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  .w1-tabs::after{content:"";flex:none;width:24px}
+}
