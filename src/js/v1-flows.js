@@ -95,6 +95,28 @@ async function loadExtra(f) {
   return { events: ev.data || [], docs: docs.data || [], msgs: msgs.data || [], nc: nc.data?.[0] || null };
 }
 const shortName = (d) => (d.names?.[0] || '').trim();
+// CAC needs every limited company name to end in "Limited" (or "Ltd").
+const hasLtd = (n) => /\b(limited|ltd\.?)\s*$/i.test(String(n || '').trim());
+const addLtd = (n) => `${String(n || '').trim().replace(/\s+(ltd\.?|limited)\s*$/i, '')} Limited`;
+function askLtd(inputs, onDone) {
+  document.querySelector('.lt1-bd')?.remove();
+  const miss = inputs.filter((i) => i.value.trim() && !hasLtd(i.value));
+  const bd = document.createElement('div'); bd.className = 'qn1-bd lt1-bd';
+  bd.innerHTML = `<div class="qn1" role="dialog" aria-modal="true" aria-labelledby="lt1-h"><span class="lt1-ic">${ic('Building', 22)}</span><h2 id="lt1-h">Add “Limited” to the name</h2>
+    <p>A limited company’s name has to end with <b>Limited</b>, so the Corporate Affairs Commission can accept it. Here’s how yours would read:</p>
+    <ul class="lt1-l">${miss.map((i) => `<li><s>${esc(i.value.trim())}</s><b>${esc(addLtd(i.value))}</b></li>`).join('')}</ul>
+    <div class="lt1-b"><button type="button" class="k-btn secondary md" data-lt="edit">I’ll type it</button><button type="button" class="k-btn brand md" data-lt="add">Add Limited for me</button></div></div>`;
+  const close = () => { bd.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = (e) => { if (e.key === 'Escape') { close(); miss[0]?.focus(); } };
+  bd.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-lt]')?.dataset.lt;
+    if (e.target === bd || a === 'edit') { close(); const i = miss[0]; if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
+    if (a === 'add') { miss.forEach((i) => { i.value = addLtd(i.value); i.dispatchEvent(new Event('input')); }); close(); onDone?.(); }
+  });
+  document.addEventListener('keydown', esc_);
+  document.body.append(bd);
+  bd.querySelector('[data-lt=add]').focus();
+}
 const fullName = (f) => { const n = shortName(f.data || {}); if (!n) return f.title || C.SERVICE[f.filing_slug]; return f.filing_slug === 'company' && !/\b(ltd|limited)\b/i.test(n) ? `${n} Ltd` : n; };
 const pname = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
 
@@ -184,16 +206,16 @@ function newFlow(B, f, step) {
     return wrap('New registration', `<div class="cd2"><p class="q">What would you like to register?</p>
       ${opt('business-name', 'Business name', P('business-name') ? `${N(P('business-name').total_ngn)} · usually ${P('business-name').typical_time}` : 'For sole traders and partnerships', slug === 'business-name')}
       ${opt('company', 'Limited company', P('company') ? `${N(P('company').total_ngn)} · usually ${P('company').typical_time}` : 'Shares, directors and MEMART', slug === 'company')}
-      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '') || '', { ph: 'Chidera Ventures', attrs: 'required maxlength="120"' })}
-      ${field('Second choice (optional)', 'n2', d.names?.[1] || '', { ph: 'Chidera Fashion House', attrs: 'maxlength="120"' })}</div>`, { draft: Boolean(f) });
+      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || (co ? (C.curBiz()?.name ? addLtd(C.curBiz().name) : '') : C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '')) || '', { ph: co ? 'Chidera Ventures Limited' : 'Chidera Ventures', attrs: 'required maxlength="120"', hint: `<span data-ltdhint${co ? '' : ' hidden'}>End the name with “Limited”.</span>` })}
+      ${field('Second choice (optional)', 'n2', d.names?.[1] || '', { ph: co ? 'Chidera Fashion House Limited' : 'Chidera Fashion House', attrs: 'maxlength="120"' })}</div>`, { draft: Boolean(f) });
   }
   if (step === 'name') {
     const r1 = nameRules(d.names?.[0]), r2 = nameRules(d.names?.[1]);
     const sug = (d.names?.[0] || '').replace(WEAK, '').trim();
     return wrap('Choose a name', `<div class="cd2"><p class="lead">The Corporate Affairs Commission asks for two names in case the first is not accepted. We check both after you pay.</p>
-      ${field('First choice', 'n1', d.names?.[0] || '', { attrs: 'required maxlength="120" data-rule' })}<div data-r1>${r1 ? note(r1[1], esc(r1[2]), r1[0]) : ''}</div>
+      ${field('First choice', 'n1', d.names?.[0] || '', { attrs: 'required maxlength="120" data-rule', ph: slug === 'company' ? 'Chidera Ventures Limited' : '', hint: slug === 'company' ? 'End the name with “Limited”.' : '' })}<div data-r1>${r1 ? note(r1[1], esc(r1[2]), r1[0]) : ''}</div>
       ${field('Second choice', 'n2', d.names?.[1] || '', { attrs: 'maxlength="120" data-rule' })}<div data-r2>${r2 ? note(r2[1], esc(r2[2]), r2[0]) : ''}</div>
-      ${r1?.[0] === 'bad' && sug ? `<p class="q" style="font-size:14px">Try one of these</p><div class="chips1">${[`${sug} Ventures`, `${sug} Atelier`, `${sug} Global Trading`].map((s) => `<button type="button" data-chip="${esc(s)}">${ic('Sparkle', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
+      ${r1?.[0] === 'bad' && sug ? `<p class="q" style="font-size:14px">Try one of these</p><div class="chips1">${[`${sug} Ventures`, `${sug} Atelier`, `${sug} Global Trading`].map((x) => (slug === 'company' ? addLtd(x) : x)).map((s) => `<button type="button" data-chip="${esc(s)}">${ic('Sparkle', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
       ${note('Timer', 'After you pay, we reserve the name with the Corporate Affairs Commission. You will see a 5 minute timer while we confirm it.')}
       ${note('Info', 'Names that differ only by Global, Nigeria, Services or Enterprises are usually not accepted.')}</div>`);
   }
@@ -258,6 +280,9 @@ function bindFlow(B, f, step, S) {
     const co = r.value === 'company';
     const lab = fm.querySelector('input[name=n1]')?.closest('.k-field')?.firstElementChild;
     if (lab) lab.textContent = co ? 'Company name' : 'Business name';
+    const h = fm.querySelector('[data-ltdhint]'); if (h) h.hidden = !co;
+    if (fm.n1) fm.n1.placeholder = co ? 'Chidera Ventures Limited' : 'Chidera Ventures';
+    if (fm.n2) fm.n2.placeholder = co ? 'Chidera Fashion House Limited' : 'Chidera Fashion House';
     const os = document.querySelector('.sd1 .os1'), p = price(r.value);
     if (os && p) os.outerHTML = summary({ ...p, gov_label: 'CAC fee' });
   }));
@@ -328,6 +353,7 @@ function bindFlow(B, f, step, S) {
       if (!fm.agree?.checked) return err('Tick the box to confirm the details.');
       return busy(async () => {
         if (!f.data.names?.length) throw new Error('Add a name first.');
+        if (f.filing_slug === 'company' && f.data.names.some((n) => !hasLtd(n))) throw new Error('The company name must end with “Limited”. Go back to the name step and add it.');
         const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error;
         const r2 = await C.sb.rpc('enc_request_name_check', { p_filing: f.id, p_names: f.data.names }); if (r2.error && !/already/i.test(r2.error.message)) throw r2.error;
         const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
@@ -336,6 +362,11 @@ function bindFlow(B, f, step, S) {
     }
     const d = collect();
     const m = check(d); if (m) return err(m);
+    const isCo = step === 'type' ? d.type === 'company' : f?.filing_slug === 'company';
+    if (isCo && (step === 'type' || step === 'name')) {
+      const ins = [fm.n1, fm.n2].filter(Boolean);
+      if (ins.some((i) => i.value.trim() && !hasLtd(i.value))) return askLtd(ins, () => fm.requestSubmit());
+    }
     busy(async () => {
       let ff = f;
       if (!ff) ff = await createFiling(d.type, d, `Register ${d.names[0]}`);

@@ -927,3 +927,15 @@ body:has(.qn1-bd) .ch1-fab{display:none}
 .tc1-i .n{flex:none;min-width:26px;font-size:13px;font-weight:500;color:var(--text-tertiary);padding-top:1px}
 .tc1-i b{display:block;font-size:14px;font-weight:500}.tc1-i small{display:block;font-size:13px;color:var(--text-secondary)}
 .tc1-i:has(input:checked){background:var(--bg-accent-faint,#eef4ff)}
+/* "Add Limited" prompt for limited company names */
+.lt1-bd .qn1{gap:14px}
+.lt1-ic{width:40px;height:40px;border-radius:12px;background:var(--bg-accent-subtle);color:var(--icon-accent);display:grid;place-items:center}
+.lt1-bd h2{margin:0;font-size:18px;line-height:26px;font-weight:500;color:var(--text-primary)}
+.lt1-bd p{margin:0;font-size:14px;line-height:20px;color:var(--text-secondary)}
+.lt1-bd p b{color:var(--text-primary);font-weight:500}
+.lt1-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lt1-l li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle,#f8f8f8);font-size:14px;line-height:20px}
+.lt1-l s{color:var(--text-tertiary);font-size:13px}
+.lt1-l b{font-weight:500;color:var(--text-primary);overflow-wrap:anywhere}
+.lt1-b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+@media (max-width:480px){.lt1-b .k-btn{flex:1 1 0}}
