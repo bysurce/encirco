@@ -96,6 +96,10 @@ async function loadExtra(f) {
 }
 const shortName = (d) => (d.names?.[0] || '').trim();
 // CAC needs every limited company name to end in "Limited" (or "Ltd").
+const NG_STATES = ['Abia', 'Abuja (FCT)', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
+// Match what someone typed to a state: "lagos", "FCT", "Abuja", "Akwa-Ibom" all work.
+const toState = (v) => { const k = String(v || '').toLowerCase().replace(/state|[^a-z]/g, ''); if (!k) return ''; if (['fct', 'abuja', 'abujafct', 'fctabuja'].includes(k)) return 'Abuja (FCT)'; return NG_STATES.find((s) => s.toLowerCase().replace(/[^a-z]/g, '') === k) || ''; };
+const fullAddr = (a) => [a?.street, a?.state].filter(Boolean).join(', ');
 const hasLtd = (n) => /\b(limited|ltd\.?)\s*$/i.test(String(n || '').trim());
 const addLtd = (n) => `${String(n || '').trim().replace(/\s+(ltd\.?|limited)\s*$/i, '')} Limited`;
 function askLtd(inputs, onDone) {
@@ -128,7 +132,7 @@ const REGCFG = {
   label: 'Registrations', role: 'Your agent at Encirco', regulator: 'the Corporate Affairs Commission',
   name: (f) => fullName(f), sub: (f) => (f.filing_slug === 'company' ? 'Private company limited by shares' : 'Business name'),
   timeline: (f, x) => timeline(f, x?.nc), queryTitle: 'A quick question about your filing', queryFrom: 'From the Corporate Affairs Commission', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen refiles and the Corporate Affairs Commission usually answers in 2 working days.',
-  props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', N(tot)]] : []), ['Address', f.data?.address?.street || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
+  props: (f) => { const co = f.filing_slug === 'company', tot = Number(f.data?.share_capital) || 0; return [['Type', co ? 'Limited company' : 'Business name'], [co ? 'RC number' : 'BN number', f.rc_number || 'Issued after approval'], ...(co && tot ? [['Share capital', N(tot)]] : []), ['Address', fullAddr(f.data?.address) || '—'], ...(f.registry_ref ? [['Reference', f.registry_ref]] : [])]; },
   people: true, gov_label: 'CAC fee',
 };
 export { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic };
@@ -224,7 +228,8 @@ function newFlow(B, f, step) {
     return wrap(co ? 'About the business' : 'About the business', `<div class="cd2">
       ${field('What does the business do?', 'activity', d.activity || C.curBiz()?.industry || '', { ph: 'Fashion design and retail of clothing', attrs: 'required maxlength="160"' })}
       ${area('Describe it in your own words', 'description', d.description || '', 500, 'We design and sell ready-to-wear clothing for women in Lagos, online and from our studio in Ikeja.')}
-      ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja, Lagos', attrs: 'required maxlength="200" autocomplete="street-address"' })}
+      ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja', attrs: 'required maxlength="200" autocomplete="street-address"' })}
+      ${field('State', 'state', a.state || C.curBiz()?.state || '', { ph: 'Start typing, e.g. Lagos', attrs: 'required maxlength="40" list="ng-states" autocomplete="address-level1"' })}<datalist id="ng-states">${NG_STATES.map((x) => `<option value="${x}">`).join('')}</datalist>
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
       ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label>`; })()}
         <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>`);
@@ -258,7 +263,7 @@ function newFlow(B, f, step) {
       ${dt('Type', co ? `Limited company, ${tot <= 1000000 ? 'up to ₦1M shares' : `${N(tot)} shares`}` : 'Business name')}
       ${dt(co ? 'Directors' : 'Proprietors', esc(ds.filter((p) => co ? /director/i.test(p.role || 'Director') : true).map(pname).join(', ') || '—'))}
       ${co ? dt('Shareholders', esc(ds.filter((p) => p.shares).map((p) => `${pname(p)} ${Math.round((p.shares / tot) * 100)}%`).join(', ') || '—')) : ''}
-      ${dt('Address', esc(d.address?.street || '—'))}
+      ${dt('Address', esc(fullAddr(d.address) || '—'))}
       <hr>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and the directors agree to this filing.</label>'}
@@ -295,14 +300,14 @@ function bindFlow(B, f, step, S) {
     const fd = new FormData(fm);
     if (step === 'type') { d.type = fd.get('type') || 'company'; d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean); }
     if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
-    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
+    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
     if (step === 'people' && fd.has('secretary')) d.secretary = fd.get('secretary');
     return d;
   };
   const check = (d) => {
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
-    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (!d.address?.street) return 'Add the registered address.'; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
+    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
     if (step === 'people' && !(d.directors || []).length) return 'Add at least one person.';
     return '';
   };
@@ -353,6 +358,7 @@ function bindFlow(B, f, step, S) {
       if (!fm.agree?.checked) return err('Tick the box to confirm the details.');
       return busy(async () => {
         if (!f.data.names?.length) throw new Error('Add a name first.');
+        if (!toState(f.data.address?.state)) throw new Error('Add the state of the registered address. Go back to Business details to add it.');
         if (f.filing_slug === 'company' && f.data.names.some((n) => !hasLtd(n))) throw new Error('The company name must end with “Limited”. Go back to the name step and add it.');
         const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error;
         const r2 = await C.sb.rpc('enc_request_name_check', { p_filing: f.id, p_names: f.data.names }); if (r2.error && !/already/i.test(r2.error.message)) throw r2.error;
