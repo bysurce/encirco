@@ -662,3 +662,4 @@ body.w{background:#fff}
 .w-acc{color:inherit}
 .w-nav{background:rgba(255,255,255,.94)}
 .w-pill:has(.avs){background:#fff;box-shadow:inset 0 0 0 1px #e6e6e6;color:#111;font-weight:400;height:28px;border-radius:999px;padding:0 10px 0 4px}
+.w1-logos .row img{height:28px;width:auto;display:block}

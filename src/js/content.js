@@ -70,6 +70,8 @@ export const render = {
   reviews: () => '',
   services: () => '',
 
+  logosRow: (d) => (d.logos || []).filter((l) => l.published !== false).map((l) => (l.image_url ? `<img src="${esc(l.image_url)}" alt="${esc(l.name)}" height="28" loading="lazy">` : `<span>${esc(l.name)}</span>`)).join(''),
+
   logos: (d) => {
     const logos = d.logos || [];
     if (!logos.length) return '';

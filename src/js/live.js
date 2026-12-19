@@ -4,7 +4,7 @@ import cfg from './config.js';
 import { fetchContent, fetchPost, render, renderPost, relatedPosts, helpers } from './content.js';
 
 const NEEDS = {
-  heroTrust: ['settings'], ctaTrust: ['settings'], rating: ['settings'], logos: ['logos'],
+  heroTrust: ['settings'], ctaTrust: ['settings'], rating: ['settings'], logos: ['logos'], logosRow: ['logos'],
   reviews: ['reviews', 'settings'], services: ['services'], plans: ['plans'], filings: ['filings'],
   faqHome: ['faqs'], contactEmail: ['settings'], planPick: ['plans'], faqPricing: ['faqs'], tools: ['tools'], blogFeatured: ['posts'], blogGrid: ['posts'], enterprise: ['plans'], menuPost: ['posts'], ann: ['settings'], footer: ['footer'],
 };
