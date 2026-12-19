@@ -34,20 +34,16 @@
   ],
   "rewrites": [
     {
-      "source": "/v1",
+      "source": "/v1/",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1"
     },
     {
-      "source": "/v1/:path*",
-      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1/:path*"
+      "source": "/v1/(.*)/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1/$1"
     },
     {
-      "source": "/api/v1",
-      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1"
-    },
-    {
-      "source": "/api/v1/:path*",
-      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1/:path*"
+      "source": "/v1/(.*)",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1/$1"
     },
     {
       "source": "/blog/:slug/",
