@@ -31,14 +31,14 @@ const pctField = (v) => `<label class="k-field pc1"><span>How much do they own?<
 export function detailsFields(p, who = 'their') {
   return `<div class="ob1-row">${field('First name', 'first', p.first || '', { attrs: 'required maxlength="60" autocomplete="given-name"' })}${field('Surname', 'last', p.last || '', { attrs: 'required maxlength="60" autocomplete="family-name"' })}</div>
     ${field('Other names', 'other', p.other || '', { attrs: 'maxlength="60" autocomplete="additional-name"' })}
-    <div class="ob1-row">${field('Date of birth', 'dob', p.dob || '', { type: 'date', attrs: `required max="${new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10)}"` })}<label class="k-field"><span>Gender</span><span class="k-box"><select name="gender"><option value="">Select</option>${['Female', 'Male'].map((g) => `<option${p.gender === g ? ' selected' : ''}>${g}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label></div>
-    <div class="ob1-row">${field('Nationality', 'nationality', p.nationality || 'Nigerian', { attrs: 'required maxlength="40" list="nat-opts"' })}${field('State or country of origin', 'origin', p.origin || '', { ph: 'e.g. Enugu', attrs: 'maxlength="40" list="origin-opts"' })}</div>${dl('nat-opts', NATIONS)}${dl('origin-opts', NG_STATES)}
-    ${field('Occupation', 'occupation', p.occupation || '', { ph: 'e.g. Fashion designer', attrs: 'maxlength="60"' })}
-    <div class="ob1-row">${field('Phone', 'phone', p.phone || '', { type: 'tel', ph: '+234 803 555 0100', attrs: 'required maxlength="20" autocomplete="tel"' })}${field('NIN', 'nin', p.nin || '', { ph: '11 digits', attrs: 'required inputmode="numeric" maxlength="11" pattern="\\d{11}"', hint: `The 11-digit number on ${who} NIN slip.` })}</div>
+    <div class="ob1-row">${field('Date of birth', 'dob', p.dob || '', { type: 'date', attrs: `required max="${new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10)}"` })}<label class="k-field"><span>Gender</span><span class="k-box"><select name="gender" required><option value="">Select</option>${['Female', 'Male'].map((g) => `<option${p.gender === g ? ' selected' : ''}>${g}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label></div>
+    <div class="ob1-row">${field('Nationality', 'nationality', p.nationality || 'Nigerian', { attrs: 'required maxlength="40" list="nat-opts"' })}${field('State of origin', 'origin', p.origin || '', { ph: 'e.g. Enugu, or a country', attrs: 'required maxlength="40" list="origin-opts"' })}</div>${dl('nat-opts', NATIONS)}${dl('origin-opts', NG_STATES)}
+    ${field('Occupation', 'occupation', p.occupation || '', { ph: 'e.g. Fashion designer', attrs: 'required maxlength="60"' })}
+    <div class="ob1-row">${field('Phone', 'phone', p.phone || '', { type: 'tel', ph: '+234 803 555 0100', attrs: 'required maxlength="20" autocomplete="tel"' })}${field('NIN', 'nin', p.nin || '', { ph: '11-digit number', attrs: 'required inputmode="numeric" maxlength="11" pattern="\\d{11}"' })}</div>
     <p class="pp1-h">Home address</p>
-    <div class="ob1-row hs1">${field('House number', 'house', p.house || '', { ph: '12', attrs: 'maxlength="20"' })}${field('Street', 'street', p.street || '', { ph: 'Allen Avenue', attrs: 'required maxlength="120" autocomplete="address-line1"' })}</div>
+    <div class="ob1-row hs1">${field('House no.', 'house', p.house || '', { ph: '12', attrs: 'required maxlength="20"' })}${field('Street', 'street', p.street || '', { ph: 'Allen Avenue', attrs: 'required maxlength="120" autocomplete="address-line1"' })}</div>
     <div class="ob1-row">${field('City or town', 'city', p.city || '', { ph: 'Ikeja', attrs: 'required maxlength="60" autocomplete="address-level2"' })}${field('State', 'res_state', p.res_state || '', { ph: 'Lagos', attrs: 'required maxlength="40" list="res-opts" autocomplete="address-level1"' })}</div>${dl('res-opts', NG_STATES)}
-    ${field('Country', 'country', p.country || 'Nigeria', { attrs: 'maxlength="40" autocomplete="country-name"' })}`;
+    ${field('Country', 'country', p.country || 'Nigeria', { attrs: 'required maxlength="40" autocomplete="country-name"' })}`;
 }
 export function readDetails(box) {
   const g = (n) => String(box.querySelector(`[name=${n}]`)?.value || '').trim();
@@ -47,10 +47,13 @@ export function readDetails(box) {
 export function checkDetails(d) {
   if (!d.first || !d.last) return 'Add the first name and surname.';
   if (!d.dob) return 'Add the date of birth.';
+  if (!d.gender) return 'Pick the gender.';
   if (!d.nationality) return 'Add the nationality.';
+  if (!d.origin) return 'Add the state of origin, or the country for non-Nigerians.';
+  if (!d.occupation) return 'Add the occupation.';
   if (!d.phone) return 'Add a phone number.';
   if (!/^\d{11}$/.test(d.nin)) return 'The NIN is 11 digits.';
-  if (!d.street || !d.city || !d.res_state) return 'Add the home address: street, city and state.';
+  if (!d.house || !d.street || !d.city || !d.res_state) return 'Add the home address: house number, street, city and state.';
   return '';
 }
 
@@ -186,8 +189,22 @@ function done(C, v) {
   const view = document.querySelector('[data-view]');
   const me = v.me || {}, s = v.summary || {}, co = v.kind === 'company';
   const addr = (a) => [a?.street, a?.state].filter(Boolean).join(', ');
+  const pg = v.progress || {};
+  const paid = pg.payment_status === 'paid', fs = pg.filing_status || 'draft';
+  const filed = ['in_review', 'query', 'approved'].includes(fs), done2 = fs === 'approved';
+  const allIn = (pg.people_in || 0) >= (pg.people_total || 0);
+  const steps2 = [
+    ['done', 'Your details', 'Submitted'],
+    [allIn ? 'done' : 'now', 'Everyone’s details', allIn ? 'All in' : `${pg.people_in || 0} of ${pg.people_total || 0} in. Waiting for the others.`],
+    [paid ? 'done' : 'wait', 'Payment', paid ? 'Paid' : 'Pending'],
+    [filed ? 'done' : paid ? 'now' : 'wait', 'Name reserved and filed with CAC', filed ? 'Filed' : paid ? 'In progress' : 'Pending'],
+    [fs === 'query' ? 'now' : done2 ? 'done' : 'wait', 'CAC review', fs === 'query' ? 'Something needs fixing' : done2 ? 'Approved' : filed ? 'With CAC' : 'Pending'],
+    [done2 ? 'done' : 'wait', 'Registered', done2 ? (pg.rc_number ? `RC ${pg.rc_number}` : 'Done') : 'Pending'],
+  ];
   view.innerHTML = `<div class="ct1 inv1">
+    ${queryCards(v.queries || [], { title: 'Queen needs you to fix something' })}
     <div class="inv1-ok">${ic('Check circle', 28)}<div><h1>Thanks, your details are in</h1><p>${esc(v.inviter)} can see them now, and Encirco will file once everyone has added theirs. We’ll email you if we need anything else.</p></div></div>
+    <section class="cd2"><p class="q">Progress</p><div class="pg1">${steps2.map(([st, t, sub]) => `<div class="${st}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div></section>
     <section class="cd2"><p class="q">The registration</p>
       ${dt(co ? 'Company name' : 'Business name', esc((s.names || [v.company])[0] || v.company))}
       ${(s.names || [])[1] ? dt('Second choice', esc(s.names[1])) : ''}
@@ -196,7 +213,7 @@ function done(C, v) {
       ${s.address ? dt('Registered address', esc(addr(s.address)) || '—') : ''}
       ${co && s.share_capital ? dt('Share capital', `₦${Number(s.share_capital).toLocaleString('en-NG')}`) : ''}
       <p class="q" style="margin-top:8px">${co ? 'Directors and shareholders' : 'Proprietors'}</p>
-      ${(s.people || []).map((p) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name || '?'))}</span><span class="c"><b>${esc(p.name || 'Someone')}${p.me ? ' (you)' : ''}</b><small>${esc(co ? roleLine({ role: p.role, pct: p.pct }, true) : 'Proprietor')}</small></span></div>`).join('')}
+      ${(s.people || []).map((p) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name || '?'))}</span><span class="c"><b>${esc(p.name || 'Someone')}${p.me ? ' (you)' : ''}</b><small>${esc(co ? roleLine({ role: p.role, pct: p.pct }, true) : 'Proprietor')}</small></span><span class="k-pill ${p.state === 'invited' ? 'orange' : 'green'}">${p.state === 'invited' ? 'Pending' : 'Submitted'}</span></div>`).join('')}
     </section>
     <section class="cd2"><p class="q">What you submitted</p>
       ${dt('Name', esc(pname(me)))}${dt('Date of birth', esc(me.dob ? new Date(me.dob).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'))}${me.gender ? dt('Gender', esc(me.gender)) : ''}${dt('Nationality', esc(me.nationality || '—'))}${me.origin ? dt('State or country of origin', esc(me.origin)) : ''}${me.occupation ? dt('Occupation', esc(me.occupation)) : ''}
@@ -206,5 +223,49 @@ function done(C, v) {
     </section>
     ${/director/i.test(me.role || '') ? `<section class="cd2 inv1-dir"><p class="q">You’re a director</p><p class="lead">Directors help run the company, so you can now see ${esc(v.company)} in Encirco: its filings, progress and documents.</p><a class="k-btn brand md" href="/dashboard/">Open ${esc(v.company)}</a></section>` : ''}
     </div>`;
+  bindQueryCards(view, C, {
+    upload: async (file) => {
+      const path = `${C.D.user.id}/invite-${v.id}/query-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
+      const r1 = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (r1.error) throw r1.error;
+      const r2 = await C.sb.rpc('enc_person_invite_doc', { p_invite: v.id, p_kind: 'query', p_path: path, p_name: file.name, p_size: file.size, p_mime: file.type || 'application/octet-stream' }); if (r2.error) throw r2.error;
+      return r2.data;
+    },
+    done: () => invitePage(C, v.id),
+  });
   view.querySelector('[data-reedit]')?.addEventListener('click', (e) => { e.preventDefault(); location.hash = 'edit'; invitePage(C, v.id); });
+}
+
+// ---------- Queries on any part of a filing (raised by the Encirco team) ----------
+// items: [{ id, label, message, need: 'text'|'upload', field }]
+export function queryCards(items, { title = 'Things to fix' } = {}) {
+  if (!items?.length) return '';
+  const inputFor = (q) => {
+    if (q.need === 'upload') return `<label class="k-btn secondary md fq1-up" style="cursor:pointer">${ic('Upload', 16)}<span data-fqn>Upload a file</span><input type="file" accept="image/*,application/pdf" data-fqf hidden></label>`;
+    const type = q.field === 'dob' ? 'date' : q.field === 'email' ? 'email' : q.field === 'phone' ? 'tel' : 'text';
+    return `<label class="k-field"><span class="sr">Corrected ${esc(q.label)}</span><span class="k-box"><input name="fq" type="${type}" maxlength="500" placeholder="Type the correct ${esc(q.label.toLowerCase())}"></span></label>`;
+  };
+  return `<section class="fq1" aria-label="${esc(title)}"><div class="fq1-h">${ic('Warning circle', 20)}<b>${esc(title)}</b><span class="k-pill red">${items.length} open</span></div>
+    ${items.map((q) => `<form class="fq1-i" data-fq="${q.id}" data-need="${q.need}"><b>${esc(q.label)}</b><p>${esc(q.message)}</p>${inputFor(q)}<div class="fq1-a"><p class="k-err" role="alert" data-fqe></p><button class="k-btn brand md" type="submit">Send fix</button></div></form>`).join('')}
+  </section>`;
+}
+// upload(file) must return an enc_documents id the signed-in person owns.
+export function bindQueryCards(root, C, { upload, done }) {
+  root.querySelectorAll('[data-fq]').forEach((fm) => {
+    let file = null;
+    fm.querySelector('[data-fqf]')?.addEventListener('change', (e) => { file = e.target.files?.[0] || null; fm.querySelector('[data-fqn]').textContent = file ? file.name : 'Upload a file'; });
+    fm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const er = fm.querySelector('[data-fqe]'); er.textContent = '';
+      const b = fm.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Sending…';
+      try {
+        let doc = null; const text = String(fm.fq?.value || '').trim();
+        if (fm.dataset.need === 'upload') { if (!file) throw new Error('Choose the file to upload.'); if (file.size > 10485760) throw new Error('That file is over 10 MB.'); doc = await upload(file); }
+        else if (!text) throw new Error('Type the corrected information.');
+        const { error } = await C.sb.rpc('enc_answer_field_query', { p_query: fm.dataset.fq, p_text: text || null, p_doc: doc });
+        if (error) throw error;
+        C.toast('Sent. Queen checks it and carries on.');
+        done?.();
+      } catch (x) { er.textContent = C.friendly(x); b.disabled = false; b.textContent = 'Send fix'; }
+    });
+  });
 }
