@@ -41,6 +41,13 @@ const files = {
   'og-source.png': A + '7303ae79-21f9-4452-af93-f079741bdec9.png',
   'mark-blue.svg': A + '3e169289-7fe0-41da-b718-5416c440e741/4cb8f5a91d08ba24.svg',
   // W1 · Home (Figma 171:1315): hero tab shots, What you can do states, overview and highlight shots
+  'sv-bank.jpg': A + '5a0f5fef-0383-44fa-ba04-29e1ad1e28f1.jpeg',
+  'sv-company.jpg': A + 'c593140a-5e57-4ae6-9b05-f0839ae8c760.jpeg',
+  'sv-business-name.jpg': A + '48ab533d-1695-4845-be34-45e272e236fc.jpeg',
+  'sv-scuml.jpg': A + '7ba80472-b7d0-472f-b05e-3802d3bbbd52.jpeg',
+  'sv-trademarks.jpg': A + 'be50f3de-864a-4259-93e6-7e74eba1869b.jpeg',
+  'sv-email.jpg': A + '65dc12b7-86a1-4c95-acf2-9d333f110241.jpeg',
+  'sv-compass.jpg': A + '4fb50a64-2d40-4153-821d-5cd6bae4db79.jpeg',
   'w1-hero-company.jpg': A + 'da4bc6a6-a023-44a3-afc2-ac645ba2fb78.jpeg',
   'w1-hero-business-name.jpg': A + '70790ae0-ca69-4452-bee6-0489ae3cf32c.jpeg',
   'w1-hero-scuml.jpg': A + 'c13a212f-2bec-4b2c-abcc-8a0014dfe640.jpeg',
