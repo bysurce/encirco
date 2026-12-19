@@ -120,7 +120,7 @@ async function upd(f, patch, action) { const { data, error } = await sb.from('en
 const NAV = [
   [null, [['command', 'Command centre', 'spark'], ['', 'Overview', 'home']]],
   ['Operations', [['queue', 'Filings queue', 'list', (o) => o.f.filter((f) => f.status === 'submitted' || f.status === 'in_review').length], ['workbench', 'Filing workbench', 'edit'], ['names', 'Name desk', 'clock', () => W.opNames], ['queries', 'Queries', 'alert', (o) => o.f.filter((f) => f.status === 'query').length], ['kyc', 'KYC reviews', 'shield', () => W.opKyc]]],
-  ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', null, 1]]],
+  ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', () => W.opInbox]]],
   ['Communications', [['emails', 'Emails', 'message'], ['automations', 'Automations', 'refresh']]],
   ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],
   ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['audit', 'Audit log', 'clock']]],
@@ -535,9 +535,48 @@ async function insights() {
         <div class="op-card" style="gap:10px"><h2 class="op-ct">Latest feedback</h2>${latest.length ? `<div class="op-fb">${latest.map((x) => `<div>${opPl(x.score == null ? '' : x.score >= 9 ? 'g' : x.score >= 7 ? 'a' : 'r', x.score == null ? '–' : String(x.score))}<span class="c"><b>${esc(shortCo(bzName(x)))}</b><q>${esc(x.comment)}</q></span></div>`).join('')}</div>` : none('message', 'No feedback yet', 'Replies to the NPS survey will appear here.')}</div></div></div>`);
 }
 
-// ---------- Not built yet (Inbox) ----------
-const SOON = { inbox: ['Inbox', 'Customer messages from email and the AI thread in one place.'] };
-function soon(k) { const [t, s] = SOON[k]; shell(k, [[t]], `${head(t, s)}<div class="op-ban">${di('clock', 16)}<span>This part of the console is being built next. Everything above it in the sidebar works today.</span></div>`); }
+// ---------- Inbox: support requests and filing messages from the customer app ----------
+const RQS = { open: ['', 'Received'], in_progress: ['b', 'In progress'], waiting: ['a', 'Waiting on customer'], solved: ['g', 'Solved'] };
+const TOPIC = { filing: 'A filing', payment: 'A payment', account: 'Account', other: 'Other' };
+async function inbox(tab, id) {
+  const [rq, ms] = await Promise.all([
+    q(sb.from('enc_support_requests').select('*').order('updated_at', { ascending: false }).limit(300)),
+    q(sb.from('enc_messages').select('*').order('created_at', { ascending: false }).limit(500)),
+  ]);
+  const reqs = rq || [], msgs = ms || [];
+  const owners = [...new Set([...reqs.map((r) => r.owner_id), ...msgs.map((m) => m.owner_id)])].filter(Boolean);
+  const people = owners.length ? (await q(sb.from('enc_profiles').select('id, full_name, phone, workspace_name').in('id', owners))) || [] : [];
+  const pn = (uid) => people.find((x) => x.id === uid)?.full_name || 'Customer';
+  // One thread per filing; it needs a reply when the last message is from the customer.
+  const threads = new Map();
+  for (const m of [...msgs].reverse()) { if (!threads.has(m.filing_id)) threads.set(m.filing_id, []); threads.get(m.filing_id).push(m); }
+  const th = [...threads.entries()].map(([fid, list]) => ({ fid, list, last: list.at(-1), f: O.f.find((x) => x.id === fid) })).sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at));
+  const needs = th.filter((t) => t.last.sender === 'customer');
+  const openReqs = reqs.filter((r) => r.status !== 'solved');
+  W.opInbox = openReqs.length + needs.length;
+  const T = tab === 'messages' ? 'messages' : 'requests';
+  const tabs = `<nav class="op-tabs"><a href="${B()}inbox/" data-link${T === 'requests' ? ' aria-current="page"' : ''}>Support requests<span>${openReqs.length}</span></a><a href="${B()}inbox/messages/" data-link${T === 'messages' ? ' aria-current="page"' : ''}>Filing messages<span>${needs.length}</span></a></nav>`;
+  const sub = 'Requests from Support and messages customers send from a filing or Business email. Replies here show on the customer’s page; nothing is emailed yet.';
+  if (T === 'requests' && id) {
+    const r = reqs.find((x) => x.id === id);
+    if (!r) return shell('inbox', [['Inbox', `${B()}inbox/`], ['Request']], none('message', 'Request not found', ''));
+    const f = O.f.find((x) => x.id === r.filing_id);
+    return shell('inbox', [['Inbox', `${B()}inbox/`], [r.ref]], `${head(esc(r.subject), `${esc(r.ref)} · ${esc(pn(r.owner_id))} · ${esc(TOPIC[r.topic] || r.topic)} · ${age(r.created_at)} ago`, opPl(RQS[r.status][0], RQS[r.status][1]))}
+      <div class="op-split"><div class="op-card"><h2 class="op-ct">What they wrote</h2><p style="white-space:pre-wrap;font-size:14px;line-height:21px;margin:0">${esc(r.body)}</p>
+        ${r.attachment_path ? `<div><button class="b b-line b-sm" type="button" data-op="view" data-path="${esc(r.attachment_path)}">${di('doc', 14)}Open attachment</button></div>` : ''}
+        ${f ? `<div><a class="b b-line b-sm" href="${B()}case/${f.id}/" data-link>Open ${esc(ref(f))}</a></div>` : ''}</div>
+      <div class="op-card"><h2 class="op-ct">Status</h2><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.entries(RQS).map(([k, [, t]]) => `<button class="b ${k === r.status ? 'b-blue' : 'b-line'} b-sm" type="button" data-op="rqst" data-id="${r.id}" data-v="${k}"${k === r.status ? ' disabled' : ''}>${t}</button>`).join('')}</div>
+        <small style="font-size:12px;color:var(--f)">The customer sees this status on their request. Reply to them by phone${people.find((x) => x.id === r.owner_id)?.phone ? ` (${esc(people.find((x) => x.id === r.owner_id).phone)})` : ''} or from your own email until sending is switched on.</small></div></div>`);
+  }
+  if (T === 'requests') return shell('inbox', [['Inbox']], `${head('Inbox', sub)}${tabs}
+    ${tbl([['Request'], ['Customer', 'hm'], ['Topic', 'hm'], ['Updated', 'hm'], ['Status'], ['']], reqs.map((r) => `<tr data-href="${B()}inbox/r/${r.id}/">${td(`<div class="op-n"><b>${esc(r.subject)}</b><small>${esc(r.ref)}</small></div>`)}${td(esc(pn(r.owner_id)), 'hm')}${td(esc(TOPIC[r.topic] || r.topic), 'hm')}${td(`${age(r.updated_at)} ago`, 'hm')}${td(opPl(RQS[r.status][0], RQS[r.status][1]))}${td(`<a class="b b-line b-sm" href="${B()}inbox/r/${r.id}/" data-link>Open</a>`, 'rt')}</tr>`), 'No support requests yet.')}`);
+  const cur = th.find((t) => t.fid === id);
+  const list = th.map((t) => `<tr data-href="${B()}inbox/messages/${t.fid}/">${td(`<div class="op-n"><b>${esc(t.f ? `${ref(t.f)} · ${cust(t.f)}` : 'Filing')}</b><small style="white-space:normal">${esc(t.last.body.slice(0, 110))}</small></div>`)}${td(esc(t.f ? svc(t.f) : ''), 'hm')}${td(`${age(t.last.created_at)} ago`, 'hm')}${td(t.last.sender === 'customer' ? opPl('a', 'Needs reply') : opPl('g', 'Replied'))}</tr>`);
+  const conv = cur ? `<div class="op-card"><h2 class="op-ct">${esc(cur.f ? `${ref(cur.f)} · ${cust(cur.f)} · ${svc(cur.f)}` : 'Conversation')}</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow:auto">${cur.list.map((m) => `<div style="align-self:${m.sender === 'staff' ? 'flex-end' : 'flex-start'};max-width:85%;padding:10px 12px;border-radius:10px;background:${m.sender === 'staff' ? 'var(--blbg)' : 'var(--bg, #f4f4f4)'};font-size:14px;line-height:20px"><small style="display:block;font-size:12px;color:var(--f);margin-bottom:2px">${esc(m.sender === 'staff' ? m.author_name || 'Encirco' : m.author_name || pn(m.owner_id))} · ${age(m.created_at)} ago${m.kind === 'query_reply' ? ' · query reply' : ''}</small>${esc(m.body)}</div>`).join('')}</div>
+    <form data-opreply="${cur.fid}" data-owner="${cur.last.owner_id}" style="display:flex;flex-direction:column;gap:8px"><label class="sr" for="opr">Reply</label><textarea id="opr" name="body" rows="3" maxlength="2000" required placeholder="Reply as ${esc(O.me?.name || 'Encirco')}" style="padding:10px;border:1px solid var(--ln);border-radius:8px;font:inherit;font-size:14px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end">${cur.f ? `<a class="b b-line b-sm" href="${B()}case/${cur.fid}/" data-link>Open case</a>` : ''}<button class="b b-blue b-sm" type="submit">Send reply</button></div></form></div>` : none('message', 'Pick a conversation', 'Messages customers send from a filing or Business email show here.');
+  shell('inbox', [['Inbox']], `${head('Inbox', sub)}${tabs}<div class="op-split">${tbl([['Conversation'], ['Service', 'hm'], ['Last', 'hm'], ['']], list, 'No filing messages yet.')}${conv}</div>`);
+}
 
 // ---------- Routes ----------
 FLOW_ROUTES.unshift(
@@ -563,7 +602,10 @@ FLOW_ROUTES.unshift(
   [/^\/dashboard\/ops\/emails\/?$/, () => view('emails', emails), 'more'],
   [/^\/dashboard\/ops\/automations\/?$/, () => view('automations', automations), 'more'],
   [/^\/dashboard\/ops\/insights\/?$/, () => view('insights', insights), 'more'],
-  [/^\/dashboard\/ops\/(inbox)\/?$/, (k) => view(k, () => soon(k)), 'more'],
+  [/^\/dashboard\/ops\/inbox\/?$/, () => view('inbox', () => inbox('requests')), 'more'],
+  [/^\/dashboard\/ops\/inbox\/r\/([0-9a-f-]{36})\/?$/, (id) => view('inbox', () => inbox('requests', id)), 'more'],
+  [/^\/dashboard\/ops\/inbox\/messages\/?$/, () => view('inbox', () => inbox('messages')), 'more'],
+  [/^\/dashboard\/ops\/inbox\/messages\/([0-9a-f-]{36})\/?$/, (id) => view('inbox', () => inbox('messages', id)), 'more'],
 );
 
 // ---------- Events ----------
@@ -577,6 +619,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-op]'); if (!b || b.tagName === 'SELECT' || b.type === 'checkbox') return;
   const a = b.dataset.op, f = W.opCase;
   const run = async (fn, ok) => { b.disabled = true; try { await fn(); if (ok) C().toast(ok); O.loaded = 0; rerender(); } catch (err) { b.disabled = false; C().toast(friendly(err)); } };
+  if (a === 'rqst') return run(async () => { const { error } = await sb.from('enc_support_requests').update({ status: b.dataset.v, updated_at: new Date().toISOString() }).eq('id', b.dataset.id); if (error) throw error; await audit(`Support request set to ${b.dataset.v}`); }, 'Status updated.');
   if (a === 'tpl') { W.opTpl = b.dataset.v; return rerender(); }
   if (a === 'auto') { W.opAuto = b.dataset.v; return rerender(); }
   if (a === 'broadcast') return isAdmin() && broadcastSheet();
@@ -642,6 +685,14 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('submit', async (e) => {
+  if (e.target.matches('[data-opreply]')) {
+    e.preventDefault();
+    const fm = e.target, body = fm.body.value.trim(), btn = $('button[type=submit]', fm); if (!body) return;
+    btn.disabled = true;
+    const { error } = await sb.from('enc_messages').insert({ filing_id: fm.dataset.opreply, owner_id: fm.dataset.owner, sender: 'staff', kind: 'message', author_name: O.me?.name || 'Encirco', body });
+    if (error) { btn.disabled = false; return C().toast(friendly(error)); }
+    await audit('Replied to a customer message', O.f.find((x) => x.id === fm.dataset.opreply)); C().toast('Reply sent. It shows on the customer’s filing page.'); return rerender();
+  }
   const fm = e.target; if (!fm.matches('[data-opform]')) return;
   e.preventDefault();
   const k = fm.dataset.opform, fd = new FormData(fm), f = W.opCase, btn = $('button[type=submit]', fm);
