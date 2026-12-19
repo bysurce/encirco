@@ -770,7 +770,7 @@ a.lr1:hover .c b{color:var(--text-accent)}
 .av1.ph,img.av1{object-fit:cover;padding:0;background:var(--bg-muted)}
 img.ph{object-fit:cover}
 /* Phones: Figma App / Mobile / Header, Page header and Tab bar */
-.ah1-m,.tb1{display:none}
+.ah1-m,.mtb1{display:none}
 @media (max-width:860px){
   .ah1{height:56px}.ah1-bc{display:none}.ah1-m{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
   .ah1-mw{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px;min-width:0;font:inherit;cursor:pointer;color:var(--text-primary)}
@@ -780,14 +780,69 @@ img.ph{object-fit:cover}
   .ah1-mb{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;color:var(--text-primary);flex:none}
   .ah1-mt{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ah1-r{gap:12px}.ah1-r .hp{display:none}.ah1-r .ib1{width:32px;height:32px}
-  .tb1{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg-surface);border-top:1px solid var(--border-subtle);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-  .tb1 a,.tb1 button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;font-weight:500;color:var(--text-tertiary);border:0;background:none;padding:0;cursor:pointer;text-decoration:none}
-  .tb1 .pl{position:relative;display:grid;place-items:center;padding:4px 14px;border-radius:999px}
-  .tb1 .pl .k-i{width:20px;height:20px}
-  .tb1 [aria-current="page"]{color:var(--text-primary)}.tb1 [aria-current="page"] .pl{background:var(--bg-muted)}
-  .tb1 i{position:absolute;left:30px;top:0;background:#ef4444;color:#fff;font-style:normal;font-size:10px;line-height:14px;padding:0 5px;border-radius:999px}
+  .mtb1{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg-surface);border-top:1px solid var(--border-subtle);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .mtb1 a,.mtb1 button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;font-weight:500;color:var(--text-tertiary);border:0;background:none;padding:0;cursor:pointer;text-decoration:none}
+  .mtb1 .pl{position:relative;display:grid;place-items:center;padding:4px 14px;border-radius:999px}
+  .mtb1 .pl .k-i{width:20px;height:20px}
+  .mtb1 [aria-current="page"]{color:var(--text-primary)}.mtb1 [aria-current="page"] .pl{background:var(--bg-muted)}
+  .mtb1 i{position:absolute;left:30px;top:0;background:#ef4444;color:#fff;font-style:normal;font-size:10px;line-height:14px;padding:0 5px;border-radius:999px}
   [data-view]{padding-bottom:84px}
 }
 @media (min-width:861px){.ah1 .ms{display:none}}
-@media (max-width:860px){.rc1-h{flex-wrap:wrap;padding-top:20px}.rc1-h .lg{width:48px;height:48px;font-size:18px}.rc1-h .t{flex-basis:calc(100% - 64px)}.rc1-h>.k-btn,.rc1-h>a.k-btn{width:100%}.rc1-h h1{font-size:20px}.rc1-tabs{overflow-x:auto;white-space:nowrap}}
+@media (max-width:860px){.rc1-h{flex-wrap:wrap;padding-top:20px}.rc1-h .lg{width:48px;height:48px;font-size:18px}.rc1-h .t{flex-basis:calc(100% - 64px)}.rc1-h>.k-btn,.rc1-h>a.k-btn{width:auto}.rc1-h h1{font-size:20px}.rc1-tabs{overflow-x:auto;white-space:nowrap}}
 .os1-n{display:block;margin-top:8px;font-size:12px;color:var(--text-tertiary)}
+/* Phones, part 2: Figma M01–M20 */
+.stp-m{display:none}
+@media (max-width:860px){
+  /* Page header (M02, M03, M07): back arrow, breadcrumb, more */
+  .ah1.inner .ah1-r{display:none}
+  .ah1-mt{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+  .ah1-mt a,.ah1-mt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-primary);text-decoration:none}
+  .ah1-mt .sl{color:var(--text-tertiary);flex:none}
+  .ah1-mt>a{color:var(--text-primary);flex:none;max-width:45%}
+  .ah1-more{width:32px;height:32px;flex:none}
+  /* Menu (M04): the sidebar fills the space between the header and the tab bar */
+  .sb1{top:56px!important;bottom:72px!important;width:100%!important;box-shadow:none!important;border-right:0}
+  .ap1.open .sb1{transform:none}
+  .sb1 .sb1-ws{display:none}
+  .ap1.open .mtb1 [aria-current="page"]{color:var(--text-tertiary)}.ap1.open .mtb1 [aria-current="page"] .pl{background:none}
+  .ap1.open .mtb1 [data-menutab]{color:var(--text-primary)}.ap1.open .mtb1 [data-menutab] .pl{background:var(--bg-muted)}
+  /* Business switcher (M16): a bottom sheet over a dimmed page */
+  .sw-bd{position:fixed;inset:0;background:rgba(17,17,17,.45);z-index:55}
+  .ah1-m .sw1{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;z-index:60;border-radius:16px 16px 0 0;padding:8px 8px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+  .ah1-m .sw1::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--border-strong);margin:4px auto 8px}
+  /* Home (M01): stats straight after the greeting */
+  .hm-title{order:0}.ct1>.st1{order:1}.ct1>.bn1,.ct1>.pk1{order:2}.ct1>.hm-cols{order:3}
+  .hm-acts{display:flex;gap:10px}.hm-acts .k-btn{flex:1}
+  /* Lists (M02): search and New on one row */
+  .k-tool{flex-wrap:nowrap}.k-tool .k-search{flex:1;min-width:0}.k-tool .sp{display:none}.k-tool .k-btn{flex:none}
+  /* Forms (M07): progress bar, Back and Continue in one row */
+  .stp{display:none}
+  .stp-m{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+  .stp-m .bars{display:flex;gap:4px}.stp-m i{flex:1;height:4px;border-radius:2px;background:var(--border-default)}
+  .stp-m i.done{background:var(--bg-accent)}.stp-m i.cur{background:var(--bg-inverse)}
+  .stp-m small{font-size:12px;color:var(--text-secondary)}
+  .acts1{flex-wrap:nowrap}.acts1 [data-draft]{display:none}.acts1 .sp{display:none}
+  .acts1 .k-btn.bk{flex:none;gap:6px}.acts1 [type=submit]{flex:1}
+}
+@media (min-width:861px){.acts1 .bk .k-i{display:none}}
+@media (max-width:860px){.ah1:has(.sw1){z-index:61}}
+.k-tool .nr{display:none}.k-tool .k-btn .k-i{margin-right:2px}
+@media (min-width:861px){.k-tool .k-btn .k-i{display:none}}
+@media (max-width:860px){
+  .k-tool .wd{display:none}.k-tool .nr{display:inline}
+  .tb2{box-shadow:none;border-radius:0;background:none}.tb2 .th{display:none}.tb2 .tr{padding:0;min-height:66px}
+  .mtb1{z-index:52}.mtb1 a,.mtb1 button{box-shadow:none!important;border:0!important;text-decoration:none!important}.mtb1 a::after,.mtb1 a::before{display:none!important}
+}
+/* Phones: M06 Notifications, buttons sit under the title and each row's button under its text */
+@media (max-width:860px){
+  .nt-head{flex-wrap:wrap}.nt-head h1{flex-basis:100%;margin-bottom:4px}
+  .nl1 .it{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;column-gap:14px;row-gap:10px;padding:14px 16px;position:relative}
+  .nl1 .rt{grid-column:2;flex-wrap:wrap;justify-content:flex-start}.nl1 .c{padding-right:14px}.nl1 .rt:not(:has(.k-btn)){position:absolute;top:14px;right:16px}
+  .nl1 .it:not(:has(.rt .k-btn)) .c{padding-right:64px}
+  .nl1 .dot{position:absolute;top:20px;right:8px}
+}
+@media (max-width:860px){
+  .tb2.cmp1 .th{display:grid}.tb2.cmp1 .tr{min-height:52px}
+  .lr1 .c b{white-space:normal}
+}

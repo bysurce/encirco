@@ -106,9 +106,11 @@ function drawSide(path) {
 function drawHead(crumbs) {
   const name = D.profile?.full_name || D.user?.email;
   // Phones (Figma App / Mobile / Header and Page header): workspace switcher on top-level pages, back arrow on inner pages.
-  const cb = curBiz(), back = crumbs.length > 1 ? crumbs[crumbs.length - 2][1] : '';
-  const mob = back ? `<a class="ah1-mb" href="${back}" data-link aria-label="Back">${ic('Arrow left', 20)}</a><span class="ah1-mt">${esc(crumbs[crumbs.length - 1][0])}</span>`
-    : `<button class="ah1-mw" type="button" data-mswitch aria-label="Switch business"><span class="sb1-lg">${cb?.logo_url ? `<img src="${esc(cb.logo_url)}" alt="">` : esc(initials(cb?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(cb?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button>`;
+  const cb = curBiz(), home = path === '' || ['new/', 'notifications/', 'compass/'].includes(path);
+  const back = crumbs.length > 1 ? crumbs[crumbs.length - 2][1] || BASE : BASE;
+  const mob = !home ? `<a class="ah1-mb" href="${back}" data-link aria-label="Back">${ic('Arrow left', 20)}</a><span class="ah1-mt">${crumbs.map(([t, h], i) => `${i ? '<span class="sl">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</span><button class="ib1 ah1-more" type="button" data-search aria-label="More">${ic('More', 18)}</button>`
+    : `<button class="ah1-mw" type="button" data-mswitch aria-label="Switch business" aria-expanded="false"><span class="sb1-lg">${cb?.logo_url ? `<img src="${esc(cb.logo_url)}" alt="">` : esc(initials(cb?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(cb?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button>`;
+  head.classList.toggle('inner', !home);
   head.innerHTML = `<div class="ah1-m">${mob}</div><div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
     <div class="ah1-r"><button class="ib1 ms" type="button" data-search aria-label="Search">${ic('Search', 18)}</button><a class="ib1 hp" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
 }
@@ -116,10 +118,10 @@ function drawHead(crumbs) {
 // Phones: bottom tab bar (Figma App / Mobile / Tab bar): Home, Compass, Alerts, Email, Menu.
 function drawTabs(p) {
   let bar = document.querySelector('[data-tabs]');
-  if (!bar) { bar = document.createElement('nav'); bar.className = 'tb1'; bar.dataset.tabs = ''; bar.setAttribute('aria-label', 'Main'); app.appendChild(bar); }
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'mtb1'; bar.dataset.tabs = ''; bar.setAttribute('aria-label', 'Main'); app.appendChild(bar); }
   const n = notes().filter((x) => x.unread).length;
   const t = (h, label, icon, extra = '') => `<a href="${BASE}${h}" data-link${(h === '' ? p === '' : p.startsWith(h)) ? ' aria-current="page"' : ''}><span class="pl">${ic(icon, 20)}${extra}</span>${label}</a>`;
-  bar.innerHTML = t('', 'Home', 'Home') + t('compass/', 'Compass', 'Sparkle') + t('notifications/', 'Alerts', 'Bell', n ? `<i>${n > 9 ? '9+' : n}</i>` : '') + t('business-email/', 'Email', 'Mail') + `<button type="button" data-openside><span class="pl">${ic('Menu', 20)}</span>Menu</button>`;
+  bar.innerHTML = t('', 'Home', 'Home') + t('compass/', 'Compass', 'Sparkle') + t('notifications/', 'Alerts', 'Bell', n ? `<i>${n > 9 ? '9+' : n}</i>` : '') + t('business-email/', 'Email', 'Mail') + `<button type="button" data-openside data-menutab><span class="pl">${ic('Menu', 20)}</span>Menu</button>`;
 }
 
 // ---------- Pieces ----------
@@ -305,8 +307,8 @@ function palette() {
   draw(); q.focus();
 }
 function switcher(btnEl) {
-  const open = $('.sw1', side);
-  if (open) { open.remove(); btnEl.setAttribute('aria-expanded', 'false'); return; }
+  const open = $('.sw1', btnEl.parentElement);
+  if (open) { open.remove(); $('.sw-bd')?.remove(); btnEl.setAttribute('aria-expanded', 'false'); return; }
   const p = plan(), cur = curBiz();
   btnEl.setAttribute('aria-expanded', 'true');
   const A = D.access || {};
@@ -362,14 +364,16 @@ document.addEventListener('click', async (e) => {
   const t = e.target;
   const link = t.closest('a[data-link]');
   const pick = t.closest('[data-pickbiz]');
-  if (pick) { e.preventDefault(); store.set('enc-biz', pick.dataset.pickbiz); close(); $('.sw1', side)?.remove(); nav(BASE); return; }
+  if (pick) { e.preventDefault(); store.set('enc-biz', pick.dataset.pickbiz); close(); $('.sw1', side)?.remove(); $('.sw1', head)?.remove(); $('.sw-bd')?.remove(); nav(BASE); return; }
   if (link && !e.metaKey && !e.ctrlKey && link.origin === location.origin && link.pathname.startsWith(BASE)) { e.preventDefault(); close(); nav(link.pathname + link.search); return; }
   if (t.closest('[data-switch]')) return switcher(t.closest('[data-switch]'));
-  if (!t.closest('.sw1')) $('.sw1', side)?.remove();
+  if (!t.closest('.sw1')) { $('.sw1', side)?.remove(); if (!t.closest('[data-mswitch]')) { $('.sw1', head)?.remove(); $('.sw-bd')?.remove(); } }
   if (t.closest('[data-search]')) return palette();
   if (t.closest('[data-feedback]')) return feedback();
   if (t.closest('[data-x]') || (t.matches('[data-ov]'))) return close();
-  if (t.closest('[data-mswitch]')) { app.classList.add('open'); const sbtn = $('[data-switch]', side); if (sbtn && !$('.sw1', side)) switcher(sbtn); return; }
+  if (t.closest('[data-mswitch]')) { const b = t.closest('[data-mswitch]'); if (!$('.sw1', head)) document.body.insertAdjacentHTML('beforeend', '<div class="sw-bd" data-swclose></div>'); switcher(b); return; }
+  if (t.closest('[data-swclose]')) { $('.sw1', head)?.remove(); $('.sw-bd')?.remove(); return; }
+  if (t.closest('[data-menutab]') && app.classList.contains('open')) return app.classList.remove('open');
   if (t.closest('[data-openside]')) return app.classList.add('open');
   if (t.closest('[data-closeside]')) return app.classList.remove('open');
   const me = t.closest('[data-me]');
