@@ -49,7 +49,7 @@ function setTop(kind) {
 // ---------- Views (text from the Figma frames) ----------
 const VIEWS = {
   signin: () => shell(`${head('Welcome back', 'Sign in to run your business.')}
-    <div class="si-sso"><button class="k-btn secondary md" type="button" data-oauth="google">${G}Sign in with Google</button><button class="k-btn secondary md" type="button" data-oauth="twitter">${X}Sign in with X</button></div>
+    <div class="si-sso"><button class="k-btn secondary md" type="button" data-oauth="google">${G}Sign in with Google</button><button class="k-btn secondary md" type="button" data-oauth="x">${X}Sign in with X</button></div>
     <div class="si-or">or</div>
     ${field({ label: 'Email', name: 'email', type: 'email', value: S.email, ph: 'you@company.ng', attrs: 'autocomplete="email" required' })}
     ${field({ label: 'Password', name: 'password', type: 'password', ph: '', attrs: 'autocomplete="current-password" required', bad: S.wrong })}
