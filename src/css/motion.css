@@ -217,4 +217,4 @@ body:has(.w-nav[data-menu]) .w-ann{display:none}
 .w-ckm .sw{width:36px}.w-ckm .sw[aria-checked="true"]{background:#0061fe}.w-ckm .sw[aria-checked="true"]::after{transform:translateX(16px)}
 .w-ckm footer{background:#f8f8f8;border-top-color:#f0f0f0}
 .w-ckm .nd{color:#9b9b9b}
-@media (max-width:600px){.w-ck{left:16px;right:16px;bottom:16px}.w-ck::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(17,17,17,.32)}}
+@media (max-width:600px){.w-ck{left:16px;right:16px;bottom:16px;width:auto;max-width:none}.w-ckm footer{padding:16px 20px}.w-ckm footer .w-btn{flex:1 1 0;min-width:0;padding:0 10px;white-space:nowrap}}

@@ -140,6 +140,7 @@ const modeSwitch = (ai) => `<div class="ap-mode" role="tablist" aria-label="View
 const row = ({ href, icon, title, sub, right, act }) => `<${href ? `a href="${href}" data-link` : act ? `button type="button" data-act="${act}"` : 'div'} class="ap-row"><span class="ap-ri">${ic(icon)}</span><span class="ap-rt"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${right || ''}</${href ? 'a' : act ? 'button' : 'div'}>`;
 const empty = (icon, title, text, cta = '') => `<div class="ap-empty"><span class="ap-ri">${ic(icon)}</span><b>${esc(title)}</b><p>${esc(text)}</p>${cta}</div>`;
 
+function notFound() { return `${top([['Page not found']])}${empty('search', 'Page not found', 'There’s no page at this address. The link may be old or mistyped.', `<a class="b b-line" href="${location.pathname.startsWith('/dashboard/ops') ? '/dashboard/ops/' : '/dashboard/'}" data-link>Back to home</a>`)}`; }
 const ROUTES = [
   ...FLOW_ROUTES,
   [/^\/dashboard\/?$/, home, 'home'],
@@ -156,8 +157,9 @@ const ROUTES = [
 function render({ focus = false } = {}) {
   const path = location.pathname;
   $('[data-apintro]')?.remove();
-  const [, fn, tab] = ROUTES.find(([re]) => re.test(path)) || ROUTES[0];
-  const m = path.match((ROUTES.find(([re]) => re.test(path)) || ROUTES[0])[0]);
+  const hit = ROUTES.find(([re]) => re.test(path)) || [/^/, notFound, 'more'];
+  const [, fn, tab] = hit;
+  const m = path.match(hit[0]);
   drawTabs(tab);
   onRender(tab);
   document.body.dataset.view = fn.name;

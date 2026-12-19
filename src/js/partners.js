@@ -1,7 +1,7 @@
 // Encirco Partners (Figma Flow 11, PP1–PP7): banks open account requests, resellers track
 // commission, developers manage API keys and webhooks. Every number and row comes from Supabase;
 // when there is nothing yet the page says so instead of showing sample data.
-import { sb, configured, friendly, esc, themeSeg } from './sb.js';
+import { sb, configured, friendly, esc } from './sb.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -381,7 +381,13 @@ async function route() {
   const k = S.p.kind;
   const [page, arg] = parse();
   const allowed = KINDS[k].nav.filter(Boolean).map((n) => n[0]);
-  if (!page || !allowed.includes(page) || page === 'docs' || page === 'new') return go(BASE + KINDS[k].home + '/', true);
+  if (!page) return go(BASE + KINDS[k].home + '/', true);
+  if (!allowed.includes(page) || page === 'docs' || page === 'new') {
+    navHtml('');
+    document.title = 'Page not found · Encirco Partners';
+    $('#pp-view').innerHTML = `<div class="pp-card">${empty('search', 'Page not found', `There’s no page at this address. <a class="pp-acc-t" href="${BASE}${KINDS[k].home}/">Back to ${esc(S.p.name)}</a>`)}</div>`;
+    return;
+  }
   navHtml(page);
   window.scrollTo(0, 0);
   const fn = {
@@ -1032,7 +1038,6 @@ function settings() {
       <section class="pp-box"><h2>Your account</h2><dl class="pp-kv"><div><dt>Name</dt><dd>${esc(S.m.name || DASH)}</dd></div><div><dt>Email</dt><dd>${esc(S.user.email)}</dd></div><div><dt>Role</dt><dd>${esc(roleLabel(S.m))}</dd></div></dl>
         <div class="pp-row"><a class="pp-sbtn line" href="/reset/">Change password</a><button class="pp-sbtn ghost" type="button" data-signout>Sign out</button></div></section>
     </div><div class="r w320">
-      <section class="pp-box"><h2>Appearance</h2><p class="note">Saved on this device.</p>${themeSeg()}</section>
     </div></div>`;
 }
 

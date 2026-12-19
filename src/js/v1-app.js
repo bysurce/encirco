@@ -243,6 +243,7 @@ function section(key, rest) {
     ${fs.length ? `<div class="tbl1" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>${fs.map((x) => `<a class="tr" role="row" href="${fHref(x)}" data-link><span class="nm"><span class="k-ibox">${ic(icon, 18)}</span><span><b>${fTitle(x)}</b><small>${esc(SERVICE[x.filing_slug] || '')}</small></span></span><span class="hm">${esc(SERVICE[x.filing_slug] || '')}</span><span class="hm">${new Date(x.updated_at || x.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span><span>${pill(x)}</span>${ic('Chevron right', 16)}</a>`).join('')}</div>`
     : `<div class="ep1" style="padding-top:64px"><span class="bg" style="background:var(--bg-accent-subtle)">${ic(icon, 32).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><b>Nothing here yet</b><p>When you start one it shows up here with its status.</p>${btn('brand', cta, href)}</div>`}</div>`;
 }
+const notFound = () => `<div class="ct1"><div class="ep1"><span class="bg" style="background:var(--bg-accent-subtle)">${ic('Search', 32).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><b>Page not found</b><p>There’s no page at this address. The link may be old or mistyped.</p>${btn('secondary', 'Back to home', BASE)}</div></div>`;
 const soon = (title, what) => `<div class="ct1"><div class="ep1"><span class="bg" style="background:var(--bg-accent-subtle)">${ic('Clock', 32).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><b>Arriving soon</b><p>${esc(what)} is being rebuilt in the new design. Ask your filing agent and we will do it for you meanwhile.</p>${btn('secondary', 'Contact support', `${BASE}support/`)}</div></div>`;
 
 function compassView() {
@@ -339,7 +340,7 @@ function render() {
   else if (a === 'compass') { html = compassView(); crumbs = [['Compass']]; }
   else if (a === 'settings') { html = settingsView(b); crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
   else if (a === 'support') { html = supportView(); crumbs = [['Support']]; }
-  else { html = home(); crumbs = [['Home']]; history.replaceState(null, '', BASE); }
+  else { html = notFound(); crumbs = [['Page not found']]; }
   drawSide(path); drawHead(crumbs); drawTabs(path);
   view.innerHTML = html;
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
