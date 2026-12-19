@@ -116,7 +116,7 @@ export const fHref = (f) => `${C.BASE}${f.mode === 'ai' ? 't' : 'f'}/${f.id}/`;
 
 function drawSide(active) {
   const el = $('[data-dside]');
-  if (!el) return;
+  if (!el || /^\/dashboard\/ops\b/.test(location.pathname)) return; // Ops draws its own sidebar
   const { D } = C;
   const p = D.profile;
   const name = D.biz?.name || p.workspace_name || 'Your workspace';

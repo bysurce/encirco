@@ -89,7 +89,8 @@ const CSS = `.op{display:flex;flex-direction:column;gap:20px;width:1116px;max-wi
 .op-sheet-note{margin:0;font-size:13px;line-height:18px;color:var(--m)}
 @media (max-width:1180px){.op-cc,.op-split,.op-split.n{grid-template-columns:1fr}.op-quick{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:899px){.op{width:auto;max-width:none;margin:0 16px;padding:12px 0 120px}.op-row2,.op-case,.op-kyc,.op-names{grid-template-columns:1fr}.op-tbl .hm{display:none}.op-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.op-search{width:100%;margin:0}.op-h{flex-wrap:wrap}.op-h .t{flex-basis:100%}}`;
-function css() { if (!document.getElementById('op-css')) { const s = document.createElement('style'); s.id = 'op-css'; s.textContent = CSS; document.head.append(s); } }
+const CSS2 = `.op-tog{width:36px;height:20px;border-radius:10px;border:0;background:#e3e3e3;position:relative;cursor:pointer;padding:0}.op-tog::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}.op-tog[aria-checked="true"]{background:#0061fe}.op-tog[aria-checked="true"]::after{transform:translateX(16px)}.op-tog[disabled]{opacity:.55;cursor:not-allowed}.op-tbl td.ct,.op-tbl th.ct{text-align:center;width:90px}.op-approw{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}.op-av.sq{border-radius:8px}`;
+function css() { if (!document.getElementById('op-css')) { const s = document.createElement('style'); s.id = 'op-css'; s.textContent = CSS + CSS2; document.head.append(s); } }
 
 // ---------- Data ----------
 const O = { me: null, staff: [], f: [], loaded: 0, checked: false };
@@ -141,6 +142,9 @@ function shell(cur, crumbs, html, wide) {
 function view(cur, paint) {
   css();
   queueMicrotask(async () => {
+    // Draw the Ops sidebar and header straight away, so the customer app never shows while data loads.
+    if (!O.loaded) { nav(cur); const t = C().view.querySelector('.dk-top .dk-crumb'); if (t) t.innerHTML = '<b>Ops</b>'; }
+    else nav(cur);
     try { await load(); } catch (err) { return shell(cur, [['Error']], `<p>${esc(friendly(err))}</p>`); }
     if (!O.me) { C().view.innerHTML = `<div class="trk"><h1>Staff only</h1><p>This console is for the Encirco operations team. <a href="${C().BASE}" data-link>Back to your dashboard</a>.</p></div>`; return; }
     try { await paint(); } catch (err) { shell(cur, [['Error']], `<div class="op-ban grey">${esc(friendly(err))}</div>`); }
@@ -327,14 +331,26 @@ async function pricing() {
 }
 
 // ---------- AD10 · Team ----------
-function team() {
-  const st = O.staff;
-  const openN = (u) => O.f.filter((f) => f.assignee === u && open(f)).length;
-  const turn = (u) => { const xs = O.f.filter((f) => f.assignee === u && f.status === 'approved' && f.submitted_at); return xs.length ? `${(xs.reduce((s, f) => s + (new Date(f.updated_at) - new Date(f.submitted_at)) / 864e5, 0) / xs.length).toFixed(1)} days` : '—'; };
-  shell('team', [['Team & roles']], `${head('Team', `${st.length} people · ${st.filter((s) => s.on_shift).length} on shift · ${st.length ? Math.round(O.f.filter(open).length / st.length) : 0} open cases each on average`)}
-    ${tbl([['Agent'], ['Role'], ['Specialty', 'hm'], ['Open cases'], ['Avg turnaround', 'hm'], ['Status']], st.map((s) => `<tr>${td(`<span class="op-who"><span class="op-av">${ini(s.name)}</span>${esc(s.name)}${s.user_id === O.me.user_id ? ' (you)' : ''}</span>`)}${td(esc(s.title || s.role[0].toUpperCase() + s.role.slice(1)))}${td(esc(s.specialty || '—'), 'hm')}${td(`<b style="font-weight:500;color:var(--k)">${openN(s.user_id)}</b>`)}${td(turn(s.user_id), 'hm')}${td(s.user_id === O.me.user_id ? `<label style="display:inline-flex;align-items:center;gap:8px"><input class="dk-toggle" type="checkbox" data-op="shift"${s.on_shift ? ' checked' : ''} aria-label="On shift">${s.on_shift ? 'On shift' : 'Off'}</label>` : s.on_shift ? pill('g', 'checkc', 'On shift') : pill('', 'clock', 'Off'))}</tr>`), 'No staff yet.')}
-    ${isAdmin() ? `<div class="op-card"><h2>Add a teammate</h2><p style="margin:0;font-size:13px;color:var(--m)">They need an Encirco account first. Adding them gives access to every customer’s filings and documents.</p><form class="op-bar" data-opform="staff" style="align-items:stretch"><div class="op-in" style="flex:1 1 200px"><input name="email" type="email" required placeholder="Email they sign in with"></div><div class="op-in" style="flex:1 1 160px"><input name="name" required maxlength="80" placeholder="Full name"></div><div class="op-in" style="flex:0 1 140px"><select name="role">${['agent', 'finance', 'support', 'admin'].map((r) => `<option value="${r}">${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select></div><div class="op-in" style="flex:1 1 160px"><input name="specialty" maxlength="120" placeholder="Specialty (optional)"></div><button class="b b-dark b-sm" type="submit">Add</button></form></div>` : ''}
-    <div class="op-ban grey">${di('info', 16)}<span>Every staff action on a case is written to the audit log. Customers’ documents are visible to all staff; per-case access limits are on the roadmap.</span></div>`);
+// ---------- AD22 · Team & roles (Figma "Access & roles") ----------
+// Everyone signs up with a normal Encirco account. Partner adds the Partner portal to their menu, Admin adds this console.
+const KIND = { bank: 'Bank', reseller: 'Reseller', developer: 'Developer' };
+const APPKIND = { bank: 'Bank', reseller: 'Accountant', developer: 'Developer' };
+const tog = (on, attrs, label, dis) => `<button type="button" class="op-tog" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attrs}${dis ? ' disabled' : ''}></button>`;
+async function team() {
+  const [acc, apps] = await Promise.all([sb.rpc('enc_access_list'), sb.from('enc_partner_applications').select('*').eq('status', 'pending').order('created_at')]);
+  if (acc.error) throw acc.error;
+  const rows = acc.data || [], pend = apps.data || [];
+  const meP = rows.find((r) => r.user_id === O.me.user_id)?.primary_admin;
+  const q = (W.opTq || '').toLowerCase();
+  const list = rows.filter((r) => !q || `${r.email} ${r.full_name || ''} ${r.partner || ''}`.toLowerCase().includes(q)).slice(0, 200);
+  const who2 = (r) => `<span class="op-who"><span class="op-av">${ini(r.full_name || r.email)}</span><span class="op-n"><b>${esc(r.full_name || r.email)}${r.primary_admin ? ' <span class="op-pl b">Primary admin</span>' : r.partner_kind ? ` <span class="op-pl p">${KIND[r.partner_kind]}</span>` : ''}</b><small>${r.primary_admin ? 'Primary admin · cannot be removed' : esc([r.full_name ? r.email : '', r.staff_title || (r.staff_role ? r.staff_role[0].toUpperCase() + r.staff_role.slice(1) : ''), r.partner || ''].filter(Boolean).join(' · ') || 'Customer')}</small></span></span>`;
+  shell('team', [['Team & roles']], `${head('Team & roles', 'Everyone signs up with a normal Encirco account. Give them Partner or Admin here and it shows up in their menu.', meP ? '<button class="b b-blue" type="button" data-op="invadmin">Invite admin</button>' : '')}
+    ${W.opInv ? `<form class="op-card" data-opform="invadmin" style="gap:10px"><h2 class="op-ct">Invite admin</h2><p style="margin:0;font-size:13px;color:var(--m)">They need an Encirco account first. Admins see every customer’s filings and documents.</p><div class="op-bar" style="align-items:stretch"><div class="op-in" style="flex:1 1 260px"><input name="email" type="email" required placeholder="Email they signed up with" aria-label="Email"></div><button class="b b-blue" type="submit">Make admin</button><button class="b b-line" type="button" data-op="invadmin">Cancel</button></div></form>` : ''}
+    <div class="op-card" style="gap:6px"><div style="display:flex;align-items:center;justify-content:space-between"><h2 class="op-ct">Partner applications</h2>${pend.length ? opPl('a', `${pend.length} waiting`) : ''}</div>
+      ${pend.length ? pend.map((a) => `<div class="op-approw"><span class="op-av sq">${ini(a.company)}</span><span class="op-n" style="flex:1"><b>${esc(a.company)}</b><small>${esc(a.work_email)}${a.clients ? ` · ${esc(a.clients)} clients` : a.kind === 'developer' ? ' · wants API and MCP access' : ''}</small></span>${opPl('p', APPKIND[a.kind])}<button class="b b-line b-sm" type="button" data-op="appdec" data-id="${a.id}">Decline</button><button class="b b-blue b-sm" type="button" data-op="appok" data-id="${a.id}">Approve</button></div>`).join('') : '<p style="margin:0;font-size:13px;color:var(--f)">No applications waiting. People apply from “Become a partner” in their menu.</p>'}</div>
+    <div class="op-bar"><div class="op-in" style="flex:1 1 260px">${di('search', 14)}<input data-optq value="${esc(W.opTq || '')}" placeholder="Search accounts by email, name or partner" aria-label="Search accounts"></div><span style="font-size:13px;color:var(--f)">${rows.length} accounts</span></div>
+    ${tbl([['Account'], ['Customer', 'ct'], ['Partner', 'ct'], ['Admin', 'ct'], ['']], list.map((r) => `<tr>${td(who2(r))}${td(tog(r.customer, '', `${r.email} has businesses`, true), 'ct')}${td(tog(Boolean(r.partner), `data-op="acc" data-u="${r.user_id}" data-w="partner" data-v="${r.partner ? 0 : 1}"`, `Partner portal for ${r.email}`), 'ct')}${td(tog(Boolean(r.staff_role), `data-op="acc" data-u="${r.user_id}" data-w="admin" data-v="${r.staff_role ? 0 : 1}"`, `Admin console for ${r.email}`, r.primary_admin || !meP), 'ct')}${td(r.primary_admin ? di('lock', 14) : '', 'rt')}</tr>`), 'No accounts match.')}
+    <div class="op-ban grey">${di('info', 16)}<span>Customer means they have their own businesses on Encirco. Partner adds the Partner portal to their menu. Admin adds this console. Only the primary admin can make someone an admin.</span></div>`);
 }
 
 // ---------- AD11 · Audit log ----------
@@ -619,6 +635,9 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-op]'); if (!b || b.tagName === 'SELECT' || b.type === 'checkbox') return;
   const a = b.dataset.op, f = W.opCase;
   const run = async (fn, ok) => { b.disabled = true; try { await fn(); if (ok) C().toast(ok); O.loaded = 0; rerender(); } catch (err) { b.disabled = false; C().toast(friendly(err)); } };
+  if (a === 'invadmin') { W.opInv = !W.opInv; return rerender(); }
+  if (a === 'acc') return run(async () => { const { error } = await sb.rpc('enc_set_access', { p_user: b.dataset.u, p_what: b.dataset.w, p_on: b.dataset.v === '1' }); if (error) throw error; }, b.dataset.v === '1' ? `${b.dataset.w === 'admin' ? 'Admin' : 'Partner'} access on.` : 'Access removed.');
+  if (a === 'appok' || a === 'appdec') return run(async () => { const { error } = await sb.rpc('enc_decide_partner_app', { p_id: b.dataset.id, p_approve: a === 'appok' }); if (error) throw error; }, a === 'appok' ? 'Approved. The Partner portal now shows in their menu.' : 'Declined.');
   if (a === 'rqst') return run(async () => { const { error } = await sb.from('enc_support_requests').update({ status: b.dataset.v, updated_at: new Date().toISOString() }).eq('id', b.dataset.id); if (error) throw error; await audit(`Support request set to ${b.dataset.v}`); }, 'Status updated.');
   if (a === 'tpl') { W.opTpl = b.dataset.v; return rerender(); }
   if (a === 'auto') { W.opAuto = b.dataset.v; return rerender(); }
@@ -671,7 +690,7 @@ document.addEventListener('change', async (e) => {
 let qT;
 document.addEventListener('input', (e) => {
   const t = e.target; if (!onO()) return;
-  const key = t.matches('[data-opf]') ? 'opF' : t.matches('[data-opcq]') ? 'opCq' : t.matches('[data-opaq]') ? 'opAq' : null;
+  const key = t.matches('[data-opf]') ? 'opF' : t.matches('[data-opcq]') ? 'opCq' : t.matches('[data-opaq]') ? 'opAq' : t.matches('[data-optq]') ? 'opTq' : null;
   if (!key) return;
   W[key] = t.value; clearTimeout(qT);
   qT = setTimeout(() => { const sel = `[data-${key.replace('op', 'op').toLowerCase()}]`; rerender(); setTimeout(() => { const i = $(sel); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30); }, 250);
@@ -724,6 +743,14 @@ document.addEventListener('submit', async (e) => {
       C().toast('Approved. The customer can see it now.');
     }
     if (k === 'note') { const body = String(fd.get('body') || '').trim(); if (!body) throw new Error('Write a note.'); const { error } = await sb.from('enc_staff_notes').insert({ filing_id: f.id, body }); if (error) throw error; }
+    if (k === 'invadmin') {
+      const em = String(fd.get('email') || '').trim().toLowerCase();
+      const { data, error } = await sb.rpc('enc_access_list'); if (error) throw error;
+      const u = (data || []).find((r) => (r.email || '').toLowerCase() === em);
+      if (!u) throw new Error('No Encirco account uses that email. Ask them to sign up first, then try again.');
+      const r = await sb.rpc('enc_set_access', { p_user: u.user_id, p_what: 'admin', p_on: true }); if (r.error) throw r.error;
+      W.opInv = false; C().toast(`${em} is now an admin.`);
+    }
     if (k === 'staff') { const { error } = await sb.rpc('enc_admin_add_staff', { p_email: fd.get('email'), p_name: fd.get('name'), p_role: fd.get('role'), p_title: '', p_specialty: fd.get('specialty') || '' }); if (error) throw error; C().toast('Added to the team.'); }
     if (k === 'reserve') { const n = String(fd.get('name')); const { error } = await sb.from('enc_name_checks').update({ status: 'reserved', reserved_name: n, reservation_no: String(fd.get('no') || '').trim() || null, agent: O.me.user_id, agent_name: O.me.name }).eq('id', fm.dataset.id); if (error) throw error; await audit(`Reserved name ${n}`, O.f.find((x) => x.id === O.nameRows?.find((c) => c.id === fm.dataset.id)?.filing_id)); C().toast('Name reserved.'); }
     if (k === 'nquery') { const sug = ['s1', 's2', 's3'].map((x) => String(fd.get(x) || '').trim().toUpperCase()).filter(Boolean); const reason = [fd.get('why'), String(fd.get('detail') || '').trim()].filter(Boolean).join('. '); const { error } = await sb.from('enc_name_checks').update({ status: 'queried', reason, suggestions: sug, agent: O.me.user_id, agent_name: O.me.name }).eq('id', fm.dataset.id); if (error) throw error; await audit('Queried a name', O.f.find((x) => x.id === O.nameRows?.find((c) => c.id === fm.dataset.id)?.filing_id)); C().toast('Query sent.'); }

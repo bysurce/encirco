@@ -24,15 +24,21 @@ ${nest(logo, 80, 236, 600, 134)}
 ${nest(mark, 760, 190, 560, 560)}
 </svg>`;
 const SRC = 'src/assets/img/og-source.png';
-if (existsSync(SRC)) {
+if (existsSync('brand/thumbnail.png')) {
+  // The thumbnail you supplied (2400 x 1523): keep the whole card and headline, trim the photo above the card,
+  // and copy a 29 px edge on each side to reach 1200 x 630.
+  const b = await sharp('brand/thumbnail.png').extract({ left: 0, top: 140, width: 2400, height: 1290 }).extend({ left: 29, right: 29, extendWith: 'copy' }).toBuffer();
+  await sharp(b).resize(1200, 630, { fit: 'fill' }).jpeg({ quality: 84, mozjpeg: true }).toFile('src/assets/og/share.jpg');
+  console.log('share image: brand/thumbnail.png');
+} else if (existsSync(SRC)) {
   // Crop the Figma thumbnail to 1200x630: trim the photo above the dashboard card and a sliver below the headline.
   const { width: W, height: H } = await sharp(SRC).metadata();
   const h = Math.min(H, Math.round((W * 630) / 1200));
   const top = Math.min(H - h, Math.round(H * 0.132));
-  await sharp(SRC).extract({ left: 0, top, width: W, height: h }).resize(1200, 630).flatten({ background: '#0061fe' }).jpeg({ quality: 82, mozjpeg: true }).toFile('src/assets/og/default.jpg');
+  await sharp(SRC).extract({ left: 0, top, width: W, height: h }).resize(1200, 630).flatten({ background: '#0061fe' }).jpeg({ quality: 82, mozjpeg: true }).toFile('src/assets/og/share.jpg');
   console.log('share image: Figma thumbnail');
 } else {
-  await sharp(Buffer.from(og)).flatten({ background: '#fcfcfc' }).jpeg({ quality: 88, mozjpeg: true }).toFile('src/assets/og/default.jpg');
+  await sharp(Buffer.from(og)).flatten({ background: '#fcfcfc' }).jpeg({ quality: 88, mozjpeg: true }).toFile('src/assets/og/share.jpg');
   console.log('share image: wordmark card (thumbnail not found)');
 }
 console.log('raster images drawn');

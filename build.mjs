@@ -110,7 +110,7 @@ const partial = (n) => readFileSync(join(SRC, 'partials', n + '.html'), 'utf8');
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const attr = (s) => String(s).replace(/"/g, '&quot;');
 
-const OG_DEFAULT = '/assets/og/default.jpg';
+const OG_DEFAULT = '/assets/og/share.jpg';
 // Every title reads "Encirco | Page". Pages declare "Page — Encirco" (or "Page — Encirco Docs"); this puts the brand first.
 const brandTitle = (t) => (/^Encirco /.test(t) && !t.includes(' | ') ? t.replace(/^Encirco (.+)$/, 'Encirco | $1') : t.replace(/^(.+?)\s+—\s+(Encirco.*)$/, '$2 | $1'));
 const abs = (u) => (u.startsWith('http') ? u : SITE + u);
