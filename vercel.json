@@ -21,9 +21,26 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/v1",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1"
+    },
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1/:path*"
+    },
     {
       "source": "/blog/:slug/",
       "destination": "/blog/_post/"
