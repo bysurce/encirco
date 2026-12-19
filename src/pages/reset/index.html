@@ -1,30 +1,11 @@
-<!--@head title="Reset your password, Encirco" desc="Reset the password on your Encirco account." body="ob-page" noindex-->
-<main id="main" class="ob" data-at="reset">
-  <div class="ob-bento" aria-hidden="true"><div class="ob-tile"><img src="/assets/img/photo-suit.jpg" alt="" width="628" height="876"></div></div>
-  <div class="ob-right">
-    <div class="ob-top">
-      <a class="ob-logo" href="/" aria-label="Encirco home"><img src="/assets/icons/logo.svg" alt="encirco" width="107" height="24"></a>
-      <span class="ob-sp"></span>
-      <a class="ob-topr ob-help" href="/contact/"><span class="lg">Need help? Chat with us</span><span class="sm">Help</span></a>
-    </div>
-    <div class="ob-body">
-      <div class="ob-content">
-        <section class="ob-step" aria-labelledby="h-reset">
-          <form class="ob-form js-reset-request" novalidate>
-            <div class="ob-head"><h1 id="h-reset">Reset your password</h1><p>Enter the email on your account and we’ll send you a link to set a new password.</p></div>
-            <label class="ob-field"><span>Email</span><input class="ob-input" type="email" name="email" autocomplete="email" placeholder="you@company.ng" required></label>
-            <p class="form-msg" role="status" aria-live="polite"></p>
-            <div class="ob-cta">
-              <button class="ob-btn ob-btn-accent" type="submit">Send reset link</button>
-              <p class="ob-resend"><a class="ob-link" href="/login/">Back to log in</a></p>
-            </div>
-          </form>
-          <form class="ob-form js-reset-set" novalidate hidden>
-            <div class="ob-head"><h1>Set a new password</h1><p>Choose a password you don’t use anywhere else.</p></div>
-            <label class="ob-field"><span>New password</span><input class="ob-input" type="password" name="password" autocomplete="new-password" required minlength="8"><small>At least 8 characters.</small></label>
-            <p class="form-msg" role="status" aria-live="polite"></p>
-            <div class="ob-cta"><button class="ob-btn ob-btn-accent" type="submit">Save password</button></div>
-          </form>
-        </section>
-<!--@obshell_end-->
-<script type="module" src="/js/auth.js"></script>
+<!--@head title="Reset your password, Encirco" desc="Reset the password on your Encirco account." body="v1 ob1-page" noindex-->
+<a class="skip" href="#ob1">Skip to content</a>
+<div class="ob1">
+  <header class="k-top">
+    <a class="logo" href="/" aria-label="Encirco home"><img src="/assets/icons/logo.svg" alt="encirco" width="116" height="26"></a>
+    <div class="right" data-top></div>
+  </header>
+  <main id="ob1" class="si-main" tabindex="-1" data-si="reset"><p class="sr" role="status">Loading</p></main>
+</div>
+<div class="k-toast" role="status" aria-live="polite" data-toast hidden></div>
+<script type="module" src="/js/v1-login.js"></script>

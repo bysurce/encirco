@@ -3,6 +3,13 @@ import cfg from './config.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/+esm';
 
 export const configured = Boolean(cfg.url && cfg.key);
+// "Keep me signed in" unticked: the session only lasts while this browser tab is open.
+try {
+  if (localStorage.getItem('enc-keep') === '0' && !sessionStorage.getItem('enc-alive')) {
+    Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k));
+    localStorage.removeItem('enc-keep');
+  } else sessionStorage.setItem('enc-alive', '1');
+} catch { /* storage off */ }
 export const sb = configured ? createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
 
 export function setMsg(el, text, kind = 'err') {
