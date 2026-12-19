@@ -2,6 +2,7 @@
 // One engine: list with tabs, empty state, numbered steps with an order summary, review and pay,
 // submitted, record page (shared with Registrations), reply to a query, certificate.
 // The trademark "search" step explains the registry search our agent runs; it never shows invented results.
+import { CLASSES as TM_CLASSES } from './f-tm-data.js';
 import { record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon, payNow } from './v1-flows.js';
 
 let C;
@@ -76,7 +77,8 @@ const SCUML = {
 };
 
 // ---------- Trademarks ----------
-const CLASSES = [[25, 'Clothing, footwear, headwear'], [35, 'Advertising and retail services'], [3, 'Cosmetics and cleaning'], [29, 'Meat, fish and processed food'], [30, 'Coffee, tea, bakery and snacks'], [43, 'Restaurants, catering and hotels'], [41, 'Education and entertainment'], [42, 'Software and technology'], [9, 'Electronics and apps'], [36, 'Finance, insurance and real estate'], [44, 'Health and beauty services'], [32, 'Drinks and juices'], [5, 'Pharmaceuticals'], [16, 'Paper and printed goods'], [20, 'Furniture'], [14, 'Jewellery and watches']];
+// All 45 Nice classes (12th edition): [class, what it covers].
+const CLASSES = TM_CLASSES.map(([n, short, ex]) => [n, ex, short]);
 const clsName = (n) => (CLASSES.find((c) => c[0] === Number(n)) || [n, ''])[1];
 const TM = {
   key: 'trademarks', slug: 'trademark', label: 'Trademarks', icon: 'Trademark', newTitle: 'New trademark', cta: 'New trademark', viewLabel: 'View trademark',
@@ -91,7 +93,7 @@ const TM = {
   view: {
     mark: (d) => ({ title: 'New trademark', body: `<div class="cd2"><p class="q">What do you want to protect?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="mark_type" value="word"${d.mark_type !== 'logo' ? ' checked' : ''}>${ic('Type', 18)}Word mark</label><label class="k-tile"><input type="radio" name="mark_type" value="logo"${d.mark_type === 'logo' ? ' checked' : ''}>${ic('Image', 18)}Logo</label></div>
       ${field('Name to protect', 'mark', d.mark || (C.curBiz()?.name || '').replace(/\s+(ltd|limited)\.?$/i, ''), { attrs: 'required maxlength="80"' })}
-      ${select('What you sell', 'cls', CLASSES.map(([n, t]) => [String(n), `${t} (class ${n})`]), String(d.classes?.[0] || 25))}</div>` }),
+      ${select('Trademark class', 'cls', CLASSES.map(([n, ex, short]) => [String(n), `Class ${n} · ${short} (${ex.toLowerCase()})`]), String(d.classes?.[0] || 25))}</div>` }),
     search: (d) => ({ title: 'Registry search', body: `<div class="cd2"><div class="bnr info">${ic('Search', 20)}<span class="c"><b>Queen searches the register for “${esc(d.mark || '')}” in class ${esc(d.classes?.[0] || '')}</b><small>Before filing, we check for identical and similar marks and tell you the risk.</small></span></div>
       <p class="lead">If we find a mark that would likely block yours, we stop before filing and you can change the name, protect a logo instead, or talk it through with a trademark agent. You don’t pay twice.</p>
       ${note('Info', 'The search covers the public register. It is not legal advice.')}</div>` }),

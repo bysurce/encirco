@@ -51,6 +51,15 @@ const dt = (k, v) => `<div class="dt1"><span>${esc(k)}</span><span>${v}</span></
 
 // Counter for textareas, inside the current view
 export function bindCommon(root) {
+  // Required fields get a red asterisk; text fields that can be left blank say "Optional".
+  let any = false;
+  root.querySelectorAll('.k-field, .k-ta').forEach((lab) => {
+    const ctl = lab.querySelector('input, textarea, select'), cap = lab.querySelector(':scope > span:first-child, :scope > .k-label');
+    if (!ctl || !cap || cap.querySelector('.req, .opt') || ['radio', 'checkbox', 'hidden', 'file'].includes(ctl.type)) return;
+    if (ctl.required) { cap.insertAdjacentHTML('beforeend', '<span class="req" aria-hidden="true">*</span>'); any = true; }
+    else if (ctl.tagName !== 'SELECT' && !/^(optional|.*\(optional\))$/i.test(cap.textContent.trim()) && !/optional/i.test(cap.textContent)) cap.insertAdjacentHTML('beforeend', '<span class="opt">Optional</span>');
+  });
+  if (any && !root.querySelector('.req-key')) { const h = root.querySelector('h1'); if (h) h.insertAdjacentHTML('afterend', '<p class="req-key"><span class="req" aria-hidden="true">*</span> Required</p>'); }
   root.querySelectorAll('[data-count]').forEach((t) => t.addEventListener('input', () => { const c = t.parentElement.querySelector('[data-cnt]'); if (c) c.textContent = `${t.value.length} / ${t.maxLength}`; }));
 }
 

@@ -5,7 +5,7 @@ import { FLOW_ROUTES } from './flows.js';
 import { opsKit } from './f-ops.js';
 import { partnerPeople } from './f-access.js';
 
-const { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, audit, isAdmin, short, age, N, big, ini } = opsKit;
+const { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, audit, isAdmin, hasRole, short, age, N, big, ini } = opsKit;
 
 const CSS = `.opp .op-h h1{font-size:22px;line-height:28px;letter-spacing:-.22px}.opp .op-h p{font-size:13px;line-height:18px}.opp .op-h{align-items:center}
 .opp .op-kpi{gap:4px}.opp .op-kpi span{line-height:18px}.opp .op-kpi b{font-size:22px;line-height:28px;letter-spacing:-.22px}.opp .op-kpi small{font-size:13px;line-height:18px}
@@ -189,7 +189,7 @@ const human = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).
 async function cms(tab = 'posts') {
   const [s, pl_, po, fq, rv, ft] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('slug, title, excerpt, category, featured, published, published_at, created_at').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort')), q(sb.from('enc_footer_links').select('*').order('col').order('sort'))]);
   P.cms = { settings: s.rows, plans: pl_.rows, posts: po.rows, faqs: fq.rows, reviews: rv.rows, footer: ft.rows };
-  const ad = isAdmin(), S = Object.fromEntries(s.rows.map((r) => [r.key, r.value]));
+  const ad = hasRole('content'), S = Object.fromEntries(s.rows.map((r) => [r.key, r.value]));
   const annSet = ANN.some((k) => k in S), on = ['true', 'on'].includes(S.announcement_on), style = ['blue', 'light'].includes(S.announcement_style) ? S.announcement_style : 'navy';
   const inp = (name, v, ph_ = '', extra = '') => (ad ? `<div class="op-in"><input name="${name}" value="${esc(v)}" placeholder="${esc(ph_)}" data-orig="${esc(v)}"${extra}></div>` : `<div class="op-in ro">${esc(v || '—')}</div>`);
   const dirtyPill = '<span class="opp-pl a" data-oppdirty hidden>Unpublished</span>';

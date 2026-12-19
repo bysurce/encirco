@@ -113,6 +113,16 @@ const cust = (f) => shortCo((f.businesses?.status !== 'registered' && f.data?.re
 const staffName = (id) => O.staff.find((s) => s.user_id === id)?.name || '';
 const who = (id) => { const n = staffName(id); return `<span class="op-who"><span class="op-av">${n ? ini(n) : 'U'}</span>${esc(n || 'Unassigned')}</span>`; };
 const isAdmin = () => O.me?.role === 'admin';
+// Admin tiers: admin sees everything; the others see only their own pages.
+const ROLES = { admin: 'Admin', support: 'Support admin', content: 'Content admin', agent: 'Filing agent', finance: 'Finance admin' };
+const ROLE_PAGES = {
+  support: ['', 'command', 'customers', 'customer', 'insights', 'inbox', 'emails'],
+  content: ['', 'cms'],
+  agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'customers', 'customer', 'handoffs', 'partners'],
+  finance: ['', 'command', 'payments', 'pricing', 'plans', 'customers', 'customer'],
+};
+const hasRole = (...r) => isAdmin() || r.includes(O.me?.role);
+const canSee = (k) => isAdmin() || (ROLE_PAGES[O.me?.role] || []).includes(k);
 async function audit(action, f, r) { try { await sb.from('enc_audit').insert({ actor_kind: 'staff', actor_name: O.me?.name || null, action, filing_id: f?.id || null, ref: r || (f ? ref(f) : null) }); } catch {} }
 async function event(f, kind, title, detail) { const { error } = await sb.from('enc_filing_events').insert({ filing_id: f.id, kind, title, detail: detail || null, actor: O.me?.name || 'Encirco' }); if (error) throw error; }
 async function upd(f, patch, action) { const { data, error } = await sb.from('enc_filings').update(patch).eq('id', f.id).select(FSEL).single(); if (error) throw error; Object.assign(f, data); if (action) await audit(action, f); return f; }
@@ -129,11 +139,11 @@ const NAV = [
 function nav(cur) {
   const el = $('[data-dside]'); if (!el) return;
   const item = ([k, t, i, cnt, soon]) => { const n = cnt ? cnt(O) : 0; return `<a class="${soon ? 'off' : ''}" href="${B()}${k ? k + '/' : ''}" data-link${k === cur ? ' aria-current="page"' : ''}>${di(i, 16)}<span>${t}</span>${n ? `<span class="c">${n}</span>` : soon ? '<span class="c">Soon</span>' : ''}</a>`; };
-  el.innerHTML = `<div class="dk-side-top op-nav"><div style="position:relative"><button type="button" class="op-ws" data-op="opsw" aria-haspopup="menu" aria-expanded="${Boolean(W.opSw)}" style="width:100%;border:0;background:none;cursor:pointer;text-align:left"><span class="op-logo">${di('shield', 14)}</span><span><b>Encirco Ops</b><small>Internal</small></span><span class="pl p">${O.me?.role === 'admin' ? 'God mode' : esc(O.me?.role ? O.me.role[0].toUpperCase() + O.me.role.slice(1) : 'Staff')}</span>${di('down', 14)}</button>
+  el.innerHTML = `<div class="dk-side-top op-nav"><div style="position:relative"><button type="button" class="op-ws" data-op="opsw" aria-haspopup="menu" aria-expanded="${Boolean(W.opSw)}" style="width:100%;border:0;background:none;cursor:pointer;text-align:left"><span class="op-logo">${di('shield', 14)}</span><span><b>Encirco Ops</b><small>Internal</small></span><span class="pl p">${O.me?.role === 'admin' ? 'God mode' : esc(ROLES[O.me?.role] || 'Staff')}</span>${di('down', 14)}</button>
       ${W.opSw ? `<div class="op-swm" role="menu"><p>Switch to</p><a role="menuitem" href="${C().BASE}"><span class="i">${di('home', 14)}</span><span><b>Encirco app</b><small>Your businesses and filings</small></span></a><a role="menuitem" href="/partners/"><span class="i">${di('link', 14)}</span><span><b>Partner portal</b><small>Open any partner workspace</small></span></a><a role="menuitem" href="${B()}" data-link aria-current="true"><span class="i">${di('shield', 14)}</span><span><b>Admin console</b><small>God mode</small></span>${di('check', 14)}</a><div class="ft">Signed in as ${esc(C().D.user?.email || '')}</div></div>` : ''}</div>
     <label class="st-q" style="display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--ln);border-radius:6px;background:var(--cd);color:var(--f)">${di('search', 14)}<input data-opq style="flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:14px;color:var(--k)" placeholder="Search RC, ref, email…" aria-label="Search the console"></label>
-    ${NAV.map(([h, xs]) => `${h ? `<div class="dk-label"><span>${h}</span></div>` : '<div style="height:8px"></div>'}<nav class="dk-nav">${xs.map(item).join('')}</nav>`).join('')}</div>
-    <div class="op-me"><span class="op-av l">${ini(O.me?.name)}</span><span><b>${esc(O.me?.name || '')}</b><small class="${O.me?.on_shift ? '' : 'off'}">${esc(O.me?.title || O.me?.role || '')} · ${O.me?.on_shift ? 'on shift' : 'off shift'}</small></span><a class="dk-icb" href="${C().BASE}" data-link aria-label="Back to the customer app">${di('arrowl', 16)}</a></div>`;
+    ${NAV.map(([h, xs]) => [h, xs.filter(([k]) => canSee(k))]).filter(([, xs]) => xs.length).map(([h, xs]) => `${h ? `<div class="dk-label"><span>${h}</span></div>` : '<div style="height:8px"></div>'}<nav class="dk-nav">${xs.map(item).join('')}</nav>`).join('')}</div>
+    <div class="op-me"><span class="op-av l">${ini(O.me?.name)}</span><span><b>${esc(O.me?.name || '')}</b><small class="${O.me?.on_shift ? '' : 'off'}">${esc(O.me?.title || O.me?.role || '')} · ${O.me?.on_shift ? 'on shift' : 'off shift'}</small></span><button class="dk-icb" type="button" data-op="optheme" aria-label="${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}" title="${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light mode' : 'Dark mode'}">${di(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon', 16)}</button><a class="dk-icb" href="${C().BASE}" data-link aria-label="Back to the customer app">${di('arrowl', 16)}</a></div>`;
 }
 function shell(cur, crumbs, html, wide) {
   const c = [['Ops', crumbs.length ? B() : ''], ...crumbs].map(([t, h], i) => (i ? '<i>/</i>' : '') + (h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<b>${esc(t)}</b>`)).join('');
@@ -148,6 +158,8 @@ function view(cur, paint) {
     else nav(cur);
     try { await load(); } catch (err) { return shell(cur, [['Error']], `<p>${esc(friendly(err))}</p>`); }
     if (!O.me) { C().view.innerHTML = `<div class="trk"><h1>Staff only</h1><p>This console is for the Encirco operations team. <a href="${C().BASE}" data-link>Back to your dashboard</a>.</p></div>`; return; }
+    const page = cur === 'queue' && /\/case\//.test(location.pathname) ? 'case' : cur;
+    if (!canSee(page)) return shell(cur, [['No access']], `${head('No access', `This page isn’t part of your role (${esc(ROLES[O.me.role] || 'Staff')}). Ask an admin if you need it.`)}`);
     try { await paint(); } catch (err) { shell(cur, [['Error']], `<div class="op-ban grey">${esc(friendly(err))}</div>`); }
   });
   return '<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>';
@@ -369,7 +381,7 @@ function payments(tab = 'confirm') {
 async function pricing() {
   const { data, error } = await sb.from('enc_filing_prices').select('*').order('sort'); if (error) throw error;
   const formula = ['annual-returns', 'share-capital', 'trademark'];
-  const ad = isAdmin();
+  const ad = hasRole('finance');
   shell('pricing', [['Services & pricing']], `${head('Services & pricing', 'What customers see at checkout. Changing a fee rewrites that service’s receipt lines as service fee, government fee and VAT.')}
     ${tbl([['Service'], ['Govt fee'], ['Encirco fee'], ['VAT', 'hm'], ['Customer pays'], ['SLA', 'hm'], ['Live'], ['']], (data || []).map((p) => `<tr data-slug="${p.slug}">${td(`<div class="op-n"><b>${esc(p.service)}</b><small>${esc(p.slug)}${formula.includes(p.slug) ? ' · priced by formula' : ''}</small></div>`)}${td(ad && !formula.includes(p.slug) ? `<div class="op-in" style="width:110px"><span>₦</span><input name="gov" inputmode="numeric" value="${p.gov_fee_ngn}" aria-label="Government fee"></div>` : money(p.gov_fee_ngn))}${td(ad && !formula.includes(p.slug) ? `<div class="op-in" style="width:110px"><span>₦</span><input name="fee" inputmode="numeric" value="${p.encirco_fee_ngn}" aria-label="Encirco fee"></div>` : money(p.encirco_fee_ngn))}${td(money(p.vat_ngn), 'hm')}${td(`<b style="font-weight:500;color:var(--k)">${formula.includes(p.slug) ? 'From ' : ''}${money(p.total_ngn)}</b>`)}${td(ad ? `<div class="op-in" style="width:110px"><input name="time" value="${esc(p.typical_time)}" aria-label="Turnaround"></div>` : esc(p.typical_time), 'hm')}${td(`<input class="dk-toggle" type="checkbox" name="live"${p.published ? ' checked' : ''}${ad ? '' : ' disabled'} aria-label="Live">`)}${td(ad ? `<button class="b b-line b-sm" type="button" data-op="price" data-slug="${p.slug}">Save</button>` : '', 'rt')}</tr>`), 'No services.')}
     <div class="op-ban">${di('info', 16)}<span>${ad ? 'VAT is 7.5% of the Encirco fee and is worked out when you save. Annual returns, share capital and trademarks are priced by formula, so only their turnaround and live status change here.' : 'Only admins can change prices.'}</span></div>`);
@@ -394,8 +406,8 @@ async function team() {
     <div class="op-card" style="gap:6px"><div style="display:flex;align-items:center;justify-content:space-between"><h2 class="op-ct">Partner applications</h2>${pend.length ? opPl('a', `${pend.length} waiting`) : ''}</div>
       ${pend.length ? pend.map((a) => `<div class="op-approw"><span class="op-av sq">${ini(a.company)}</span><span class="op-n" style="flex:1"><b>${esc(a.company)}</b><small>${esc(a.work_email)}${a.clients ? ` · ${esc(a.clients)} clients` : a.kind === 'developer' ? ' · wants API and MCP access' : ''}</small></span>${opPl('p', APPKIND[a.kind])}<button class="b b-line b-sm" type="button" data-op="appdec" data-id="${a.id}">Decline</button><button class="b b-blue b-sm" type="button" data-op="appok" data-id="${a.id}">Approve</button></div>`).join('') : '<p style="margin:0;font-size:13px;color:var(--f)">No applications waiting. People apply from “Become a partner” in their menu.</p>'}</div>
     <div class="op-bar"><div class="op-in" style="flex:1 1 260px">${di('search', 14)}<input data-optq value="${esc(W.opTq || '')}" placeholder="Search accounts by email, name or partner" aria-label="Search accounts"></div><span style="font-size:13px;color:var(--f)">${rows.length} accounts</span></div>
-    ${tbl([['Account'], ['Customer', 'ct'], ['Partner', 'ct'], ['Admin', 'ct'], ['']], list.map((r) => `<tr>${td(who2(r))}${td(tog(r.customer, '', `${r.email} has businesses`, true), 'ct')}${td(tog(Boolean(r.partner), `data-op="acc" data-u="${r.user_id}" data-w="partner" data-v="${r.partner ? 0 : 1}"`, `Partner portal for ${r.email}`), 'ct')}${td(tog(Boolean(r.staff_role), `data-op="acc" data-u="${r.user_id}" data-w="admin" data-v="${r.staff_role ? 0 : 1}"`, `Admin console for ${r.email}`, r.primary_admin || !meP), 'ct')}${td(r.primary_admin ? di('lock', 14) : '', 'rt')}</tr>`), 'No accounts match.')}
-    <div class="op-ban grey">${di('info', 16)}<span>Customer means they have their own businesses on Encirco. Partner adds the Partner portal to their menu. Admin adds this console. Only the primary admin can make someone an admin.</span></div>`);
+    ${tbl([['Account'], ['Customer', 'ct'], ['Partner', 'ct'], ['Console role', 'ct'], ['']], list.map((r) => `<tr>${td(who2(r))}${td(tog(r.customer, '', `${r.email} has businesses`, true), 'ct')}${td(tog(Boolean(r.partner), `data-op="acc" data-u="${r.user_id}" data-w="partner" data-v="${r.partner ? 0 : 1}"`, `Partner portal for ${r.email}`), 'ct')}${td(r.primary_admin ? opPl('b', 'Admin') : `<div class="op-in" style="min-width:150px"><select data-oprole="${r.user_id}" aria-label="Role for ${esc(r.email)}">${[['', 'No console access'], ...Object.entries(ROLES)].map(([k, t]) => `<option value="${k}"${(r.staff_role || '') === k ? ' selected' : ''}${(k === 'admin' || r.staff_role === 'admin') && !meP && k !== (r.staff_role || '') ? ' disabled' : ''}>${t}</option>`).join('')}</select></div>`, 'ct')}${td(r.primary_admin ? di('lock', 14) : '', 'rt')}</tr>`), 'No accounts match.')}
+    <div class="op-ban grey">${di('info', 16)}<span>Console roles: Admin sees everything. Support admin gets live chat, support requests and customers. Content admin gets Website &amp; CMS. Filing agent gets the filings queue, cases, queries, names and KYC. Finance admin gets payments, pricing and plans. Only the primary admin can add or remove admins.</span></div>`);
 }
 
 // ---------- AD11 · Audit log ----------
@@ -725,6 +737,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'appok' || a === 'appdec') return run(async () => { const { error } = await sb.rpc('enc_decide_partner_app', { p_id: b.dataset.id, p_approve: a === 'appok' }); if (error) throw error; }, a === 'appok' ? 'Approved. The Partner portal now shows in their menu.' : 'Declined.');
   if (a === 'rqst') return run(async () => { const { error } = await sb.from('enc_support_requests').update({ status: b.dataset.v, updated_at: new Date().toISOString() }).eq('id', b.dataset.id); if (error) throw error; await audit(`Support request set to ${b.dataset.v}`); }, 'Status updated.');
   if (a === 'chatend') return run(async () => { const { error } = await sb.rpc('enc_chat_close', { p_chat: b.dataset.id }); if (error) throw error; }, 'Chat ended.');
+  if (a === 'optheme') { const d = document.documentElement.getAttribute('data-theme') !== 'dark'; document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light'); try { localStorage.setItem('enc-ops-theme', d ? 'dark' : 'light'); } catch (_) { /* keep for this visit */ } return rerender(); }
   if (a === 'tpl') { W.opTpl = b.dataset.v; return rerender(); }
   if (a === 'auto') { W.opAuto = b.dataset.v; return rerender(); }
   if (a === 'broadcast') return isAdmin() && broadcastSheet();
@@ -761,6 +774,13 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', async (e) => {
   if (!onO()) return;
   const t = e.target;
+  if (t.matches('select[data-oprole]')) {
+    t.disabled = true;
+    const { error } = await sb.rpc('enc_set_staff_role', { p_user: t.dataset.oprole, p_role: t.value || null });
+    t.disabled = false;
+    if (error) { C().toast(friendly(error)); return rerender(); }
+    C().toast(t.value ? `Role set: ${ROLES[t.value]}.` : 'Console access removed.'); return rerender();
+  }
   if (t.matches('select[data-op=assign]') && W.opCase) { try { await upd(W.opCase, { assignee: t.value || null }, t.value ? `Assigned to ${staffName(t.value)}` : 'Unassigned'); C().toast('Assigned.'); rerender(); } catch (err) { C().toast(friendly(err)); } }
   if (t.matches('[data-opsw]')) {
     const err = $('[data-opswerr]'), k = t.dataset.opsw, v = t.checked;
@@ -853,4 +873,4 @@ document.addEventListener('submit', async (e) => {
 });
 
 // Shared with src/js/f-ops-p.js (Partner handoffs, Partners & API, Website & CMS).
-export const opsKit = { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, pill, audit, isAdmin, short, dt, age, days, ini, N, big, cust, ref, csv };
+export const opsKit = { O, B, $, $$, C, W, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, pill, audit, isAdmin, hasRole, short, dt, age, days, ini, N, big, cust, ref, csv };

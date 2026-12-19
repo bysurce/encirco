@@ -65,6 +65,8 @@ const I = {
   maximize: '<path d="M7 4H4V7"/><path d="M17 4H20V7"/><path d="M7 20H4V17"/><path d="M17 20H20V17"/>',
   briefcase: '<path d="M8 7H4C2.89 7 2 7.89 2 9V19C2 20.10 2.89 21 4 21H20C21.10 21 22 20.10 22 19V9C22 7.89 21.10 7 20 7H16M8 7V3.6C8 3.26 8.26 3 8.6 3H15.4C15.73 3 16 3.26 16 3.6V7M8 7H16"/>',
   user: '<path d="M5 20V19C5 15.13 8.13 12 12 12V12C15.86 12 19 15.13 19 19V20"/><path d="M12 12C14.20 12 16 10.20 16 8C16 5.79 14.20 4 12 4C9.79 4 8 5.79 8 8C8 10.20 9.79 12 12 12Z"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
   folder: '<path d="M2 11V4.6C2 4.26 2.26 4 2.6 4H8.77C8.92 4 9.05 4.05 9.16 4.14L12.33 6.85C12.44 6.94 12.57 7 12.72 7H21.4C21.73 7 22 7.26 22 7.6V11M2 11V19.4C2 19.73 2.26 20 2.6 20H21.4C21.73 20 22 19.73 22 19.4V11M2 11H22"/>',
 };
 export const di = (n, s = 16, cls = '') => `<svg class="dk-i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n] || I.file}</svg>`;

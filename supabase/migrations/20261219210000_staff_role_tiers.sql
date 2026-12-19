@@ -1,0 +1,2 @@
+-- Applied as staff_role_tiers: enc_staff roles admin/support/content/agent/finance, enc_has_role(), enc_set_staff_role(),
+-- CMS writes for content admins, prices/plans for finance, payment changes limited to finance/admin, enc_my_access returns role.
