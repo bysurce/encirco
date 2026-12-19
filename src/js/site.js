@@ -34,6 +34,17 @@
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     document.documentElement.style.overflow = open ? 'hidden' : '';
   };
+  // Phones (Figma WM2): each accordion shows the same items as the desktop menu, with icons, notes and the feature card.
+  nav?.querySelectorAll('.w-mnav details').forEach((d, i) => {
+    const src = nav.querySelectorAll('.w-dd .w-menu')[i];
+    if (!src) return;
+    const body = document.createElement('div'); body.className = 'w-mnav-b';
+    src.querySelectorAll('.w-menu-b > *, .w-menu-f').forEach((n) => body.appendChild(n.cloneNode(true)));
+    body.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    d.querySelectorAll(':scope > a').forEach((a) => a.remove());
+    d.appendChild(body);
+  });
+  nav?.querySelectorAll('.w-mnav details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) nav.querySelectorAll('.w-mnav details').forEach((o) => { if (o !== d) o.open = false; }); }));
   burger?.addEventListener('click', () => setMenu(!nav.hasAttribute('data-menu')));
   nav?.querySelectorAll('.w-mnav a').forEach((a) => a.addEventListener('click', () => setMenu(false)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAll(); setMenu(false); } });

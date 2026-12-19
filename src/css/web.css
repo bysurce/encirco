@@ -776,3 +776,33 @@ body.w{background:#fff}
 
 /* The "Run Encirco in your AI tools" pill stays on one line on phones */
 @media (max-width:640px){.w1-mcp{white-space:nowrap;max-width:100%;font-size:12px;padding:8px 12px}.w1-mcp-x{display:none}}
+/* Phones (Figma WM3): one card per filing, price all in and typical time */
+@media (max-width:640px){
+  .w-fp .w-table-wrap{overflow:visible;border:1px solid var(--line,#e6e8ec);border-radius:16px}
+  .w-fp .w-table,.w-fp .w-table tbody,.w-fp .w-table tr,.w-fp .w-table th,.w-fp .w-table td{display:block;width:100%}
+  .w-fp .w-table thead{display:none}
+  .w-fp .w-table tr{padding:16px;border-bottom:1px solid var(--line,#e6e8ec)}.w-fp .w-table tr:last-child{border-bottom:0}
+  .w-fp .w-table th{padding:0 0 8px;font-size:14px;font-weight:500;text-align:left;border:0}
+  .w-fp .w-table td{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border:0;text-align:right}
+  .w-fp .w-table td::before{content:attr(data-l);color:#6b7280;text-align:left}
+  .w-fp .w-table td.total{font-weight:500;font-size:14px}
+}
+/* Phones (Figma WM2): accordion menu with the desktop menu's items */
+@media (max-width:1080px){
+  .w-mnav{gap:0;padding:8px 16px 32px}
+  .w-mnav summary{padding:18px 0;font-size:20px;line-height:28px}
+  .w-mnav>a.w-mnav-a{padding:18px 0;font-size:20px;line-height:28px;display:flex;justify-content:space-between}
+  .w-mnav-b{display:flex;flex-direction:column;gap:4px;padding:0 0 20px}
+  .w-mnav-b .w-menu-col{display:flex;flex-direction:column;gap:2px;padding-bottom:8px}
+  .w-mnav-b .w-menu-col .w-over{padding:8px 0 6px}
+  .w-mnav-b .w-mi{padding:10px 8px}
+  .w-mnav-b .w-mi{align-self:stretch}
+  .w-mnav-b .w-feat{width:auto;margin-top:8px}.w-mnav-b .w-feat img{height:auto;aspect-ratio:16/7}
+  .w-mnav-b .w-menu-f{display:flex;flex-direction:column;gap:10px;background:var(--color-bg-panel);border-radius:12px;padding:16px;margin-top:12px;font-size:13px;color:var(--color-text-secondary)}
+  .w-mnav-b .w-menu-f span{display:flex;align-items:center;gap:8px}
+  .w-mnav-b>a.w-mi,.w-mnav-b>*:not(.w-menu-col):not(.w-feat):not(.w-menu-f){max-width:100%}
+  .w-mnav details .w-mnav-b a.w-mi{display:flex;width:auto;padding:10px 8px;font-size:inherit;color:var(--color-text-primary)}
+  .w-mnav details .w-mnav-b a.w-feat{display:flex;padding:12px;color:var(--color-text-primary)}
+  .w-mnav .w-btn{margin-top:12px;height:48px;justify-content:center;width:100%}
+  .w-mnav .w-btn+.w-btn{margin-top:10px}
+}
