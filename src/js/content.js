@@ -21,6 +21,7 @@ const QUERIES = {
   logos: 'enc_logos?select=*&order=sort',
   posts: 'enc_posts?select=slug,title,excerpt,category,author_name,author_role,cover_url,cover_alt,cover_color,read_minutes,featured,published_at&order=published_at.desc',
   tools: 'enc_mcp_tools?select=*&order=sort',
+  footer: 'enc_footer_links?select=*&published=eq.true&order=sort',
 };
 
 // New-style publishable keys (sb_publishable_…) go in the apikey header only; legacy anon JWTs also as Bearer.
@@ -46,6 +47,23 @@ export async function fetchPost(url, key, slug) {
 
 // ---------- Section renderers (each returns the inner HTML of a [data-live] slot) ----------
 export const render = {
+  // Announcement bar (Figma Website / Announcement bar: Navy, Blue or Light), edited in Ops > Website & CMS.
+  ann: (d) => {
+    const S = d.settings || {};
+    if (!['true', 'on'].includes(String(S.announcement_on)) || !S.announcement_text) return '';
+    const style = ['navy', 'blue', 'light'].includes(S.announcement_style) ? S.announcement_style : 'navy';
+    const key = Array.from(`${S.announcement_text}|${S.announcement_link}`).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+    const short = S.announcement_text_short || S.announcement_text;
+    const link = S.announcement_link ? `<a href="${esc(S.announcement_link)}">${esc(S.announcement_link_label || 'Learn more')}${ico('arrow-right', 13)}</a>` : '';
+    return `<div class="w-ann ${style}" data-ann="${key}" role="region" aria-label="Announcement"><p>${S.announcement_tag ? `<span class="tag">${esc(S.announcement_tag)}</span>` : ''}<span class="lg">${esc(S.announcement_text)}</span><span class="sm">${esc(short)}</span>${link}</p><button type="button" class="x" aria-label="Dismiss announcement"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 4 4 12M4 4l8 8"/></svg></button></div>`;
+  },
+
+  // Footer link columns with optional Kit / Tag (Blue, Green, Purple, Orange, Grey), edited in Ops > Website & CMS.
+  footer: (d) => [['product', 'Product'], ['compliance', 'Compliance'], ['resources', 'Resources'], ['company', 'Company']].map(([k, t]) => {
+    const rows = (d.footer || []).filter((r) => r.col === k);
+    return `<div class="w-foot-col"><p>${t}</p>${rows.map((r) => `<a href="${esc(r.href)}">${esc(r.label)}${r.tag ? `<span class="w-ktag ${esc(r.tag_tone || 'blue')}">${esc(r.tag)}</span>` : ''}</a>`).join('')}</div>`;
+  }).join(''),
+
   heroTrust: (d) => esc(d.settings?.hero_trust),
   ctaTrust: (d) => esc(d.settings?.cta_trust),
   rating: () => '',

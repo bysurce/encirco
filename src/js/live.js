@@ -6,7 +6,7 @@ import { fetchContent, fetchPost, render, renderPost, relatedPosts, helpers } fr
 const NEEDS = {
   heroTrust: ['settings'], ctaTrust: ['settings'], rating: ['settings'], logos: ['logos'],
   reviews: ['reviews', 'settings'], services: ['services'], plans: ['plans'], filings: ['filings'],
-  faqHome: ['faqs'], contactEmail: ['settings'], planPick: ['plans'], faqPricing: ['faqs'], tools: ['tools'], blogFeatured: ['posts'], blogGrid: ['posts'], enterprise: ['plans'], menuPost: ['posts'],
+  faqHome: ['faqs'], contactEmail: ['settings'], planPick: ['plans'], faqPricing: ['faqs'], tools: ['tools'], blogFeatured: ['posts'], blogGrid: ['posts'], enterprise: ['plans'], menuPost: ['posts'], ann: ['settings'], footer: ['footer'],
 };
 
 async function refresh() {

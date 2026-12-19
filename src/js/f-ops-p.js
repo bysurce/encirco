@@ -22,6 +22,7 @@ const CSS = `.opp .op-h h1{font-size:22px;line-height:28px;letter-spacing:-.22px
 .opp-ch{display:flex;align-items:center;gap:8px}.opp-ch h2{flex:1;margin:0;font-size:16px;line-height:24px;font-weight:400;letter-spacing:-.08px;color:var(--k)}
 .opp-card{gap:10px}.opp-card.s8{gap:8px}
 .opp-ann{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:9px 14px;border-radius:8px;background:#071731;box-sizing:border-box;color:#fff;font-size:12px;line-height:18px;font-weight:500;text-align:center}.opp-ann i{flex:none;padding:1px 6px;border-radius:5px;background:#0061fe;font-style:normal;font-size:11px;line-height:16px;letter-spacing:.22px}
+.opp-ann{background:#0d0d0d}.opp-ann i{background:#e8f1ff;color:#0a3a8c}.opp-ann u{text-decoration:none;color:#7fb0ff}.opp-ann.light{background:#f5f8ff;color:#111}.opp-ann.light u{color:#0061fe}.opp-ann.blue u{color:#fff}.opp-ktag{display:inline-flex;height:20px;align-items:center;padding:0 6px;border-radius:6px;font-size:12px;font-weight:500}.opp-ktag.blue{background:#e8f1ff;color:#0a3a8c}.opp-ktag.green{background:#e7f7ea;color:#1d6b34}.opp-ktag.purple{background:#f1ecfd;color:#3d2a80}.opp-ktag.orange{background:#fde3cf;color:#8a3d0a}.opp-ktag.grey{background:#eeeeec;color:#444}
 .opp-ann.blue{background:#0061fe}.opp-ann.blue i{background:#fff;color:#0061fe}.opp-ann.off{opacity:.45}.opp-ann.none{background:var(--mu2);color:var(--m);font-weight:400}.opp-ann.none i{display:none}
 .opp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.opp-f{display:flex;flex-direction:column;gap:4px;min-width:0}.opp-f>span{font-size:13px;line-height:18px;font-weight:500;color:var(--m)}
 .opp .op-in{min-height:34px;padding:0 10px}.opp .op-in input,.opp .op-in select,.opp .op-in textarea{font-size:13px}.opp .op-in.ro{color:var(--k);font-size:13px;line-height:18px;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -33,7 +34,7 @@ const CSS = `.opp .op-h h1{font-size:22px;line-height:28px;letter-spacing:-.22px
 .opp-chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--k)}
 .opp-key{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--cd)}.opp-key code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--k)}
 .opp-late{display:flex;flex-direction:column;gap:6px}.opp-late a{font-size:13px;color:var(--bl)}
-@media (prefers-color-scheme:dark){body.app .opp-ann:not(.blue):not(.none){background:#0c1b3a}}
+@media (prefers-color-scheme:dark){body.app .opp-ann:not(.blue):not(.none):not(.light){background:#0c1b3a}}
 @media (max-width:899px){.opp-row,.opp-row.cms,.opp-fields,.opp-acc{grid-template-columns:1fr}.opp-det{padding:16px}}`;
 function css() { if (!document.getElementById('op-css-p')) { const s = document.createElement('style'); s.id = 'op-css-p'; s.textContent = CSS; document.head.append(s); } }
 
@@ -181,23 +182,27 @@ async function partner(id) {
 }
 
 // ---------- AD19 · Website & CMS ----------
-const ANN = ['announcement_on', 'announcement_text', 'announcement_link', 'announcement_style'];
+const ANN = ['announcement_on', 'announcement_tag', 'announcement_text', 'announcement_text_short', 'announcement_link', 'announcement_link_label', 'announcement_style'];
+const TONES = [['blue', 'Blue'], ['green', 'Green'], ['purple', 'Purple'], ['orange', 'Orange'], ['grey', 'Grey']];
+const COLS = [['product', 'Product'], ['compliance', 'Compliance'], ['resources', 'Resources'], ['company', 'Company']];
 const human = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\burl\b/i, 'URL');
 async function cms(tab = 'posts') {
-  const [s, pl_, po, fq, rv] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('slug, title, excerpt, category, featured, published, published_at, created_at').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort'))]);
-  P.cms = { settings: s.rows, plans: pl_.rows, posts: po.rows, faqs: fq.rows, reviews: rv.rows };
+  const [s, pl_, po, fq, rv, ft] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('slug, title, excerpt, category, featured, published, published_at, created_at').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort')), q(sb.from('enc_footer_links').select('*').order('col').order('sort'))]);
+  P.cms = { settings: s.rows, plans: pl_.rows, posts: po.rows, faqs: fq.rows, reviews: rv.rows, footer: ft.rows };
   const ad = isAdmin(), S = Object.fromEntries(s.rows.map((r) => [r.key, r.value]));
-  const annSet = ANN.some((k) => k in S), on = S.announcement_on === 'true', style = S.announcement_style === 'blue' ? 'blue' : 'navy';
+  const annSet = ANN.some((k) => k in S), on = ['true', 'on'].includes(S.announcement_on), style = ['blue', 'light'].includes(S.announcement_style) ? S.announcement_style : 'navy';
   const inp = (name, v, ph_ = '', extra = '') => (ad ? `<div class="op-in"><input name="${name}" value="${esc(v)}" placeholder="${esc(ph_)}" data-orig="${esc(v)}"${extra}></div>` : `<div class="op-in ro">${esc(v || '—')}</div>`);
   const dirtyPill = '<span class="opp-pl a" data-oppdirty hidden>Unpublished</span>';
   const annCard = `<form class="op-card opp-card" data-oppform="ann"><div class="opp-ch"><h2>Announcement bar</h2>${dirtyPill}${ad ? `<input class="dk-toggle" type="checkbox" name="on" aria-label="Show the announcement bar"${on ? ' checked' : ''}>` : sp(on ? 'g' : '', on ? 'On' : 'Off')}</div>
-      <div class="opp-ann ${S.announcement_text ? `${style}${on ? '' : ' off'}` : 'none'}" data-oppann><i>NEW</i><span data-oppanntxt>${esc(S.announcement_text || 'No announcement set here yet.')}</span></div>
-      <div class="opp-fields"><label class="opp-f"><span>Message</span>${inp('text', S.announcement_text || '', 'What’s new, in one line', ' maxlength="140"')}</label><label class="opp-f"><span>Link</span>${inp('link', S.announcement_link || '', '/pricing/#growth', ' maxlength="200"')}</label><label class="opp-f"><span>Style</span>${ad ? `<div class="op-in"><select name="style" data-orig="${style}"><option value="navy"${style === 'navy' ? ' selected' : ''}>Navy</option><option value="blue"${style === 'blue' ? ' selected' : ''}>Blue</option></select>${di('down', 14)}</div>` : `<div class="op-in ro">${style === 'blue' ? 'Blue' : 'Navy'}</div>`}</label></div>
+      <div class="opp-ann ${S.announcement_text ? `${style}${on ? '' : ' off'}` : 'none'}" data-oppann>${S.announcement_tag ? `<i>${esc(S.announcement_tag)}</i>` : ''}<span data-oppanntxt>${esc(S.announcement_text || 'No announcement set here yet.')}</span>${S.announcement_link_label ? `<u>${esc(S.announcement_link_label)} →</u>` : ''}</div>
+      <div class="opp-fields"><label class="opp-f"><span>Tag</span>${inp('tag', S.announcement_tag || '', 'New', ' maxlength="20"')}</label><label class="opp-f"><span>Message</span>${inp('text', S.announcement_text || '', 'What’s new, in one line', ' maxlength="140"')}</label><label class="opp-f"><span>Message on phones</span>${inp('short', S.announcement_text_short || '', 'A shorter version', ' maxlength="60"')}</label><label class="opp-f"><span>Link text</span>${inp('label', S.announcement_link_label || '', 'See Scale', ' maxlength="40"')}</label><label class="opp-f"><span>Link</span>${inp('link', S.announcement_link || '', '/pricing/#plans', ' maxlength="200"')}</label><label class="opp-f"><span>Style</span>${ad ? `<div class="op-in"><select name="style" data-orig="${style}"><option value="navy"${style === 'navy' ? ' selected' : ''}>Navy</option><option value="blue"${style === 'blue' ? ' selected' : ''}>Blue</option><option value="light"${style === 'light' ? ' selected' : ''}>Light</option></select>${di('down', 14)}</div>` : `<div class="op-in ro">${{ blue: 'Blue', light: 'Light' }[style] || 'Navy'}</div>`}</label></div>
       ${annSet ? '' : '<p class="dk-hint">The bar on encir.co today is part of the site template. What you publish here is stored in site settings; the site starts showing it once it reads the bar from settings.</p>'}<p class="opp-msg" data-oppmsg hidden></p></form>`;
-  const tabs = [['posts', 'Posts', po.rows.length], ['faqs', 'FAQs', fq.rows.length], ['reviews', 'Reviews', rv.rows.length]];
+  const tabs = [['posts', 'Posts', po.rows.length], ['faqs', 'FAQs', fq.rows.length], ['reviews', 'Reviews', rv.rows.length], ['footer', 'Footer links', ft.rows.length]];
   const T = tabs.find((t) => t[0] === tab) ? tab : 'posts';
   const status = (r) => (r.published ? sp('g', 'Live') : sp('', 'Draft'));
-  const body = T === 'faqs' ? tbl([['Question'], ['Page'], ['Order', 'hm'], ['Status']], fq.rows.map((r) => `<tr${ad ? ` data-oppedit="faq" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(r.question)}</span>`, 'k')}${td(`/${r.page === 'home' ? '' : esc(r.page) + '/'}`)}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), 'No FAQs yet.')
+  const tagPill = (r) => (r.tag ? `<span class="opp-ktag ${esc(r.tag_tone || 'blue')}">${esc(r.tag)}</span>` : '—');
+  const body = T === 'footer' ? tbl([['Link'], ['Column'], ['Tag'], ['Order', 'hm'], ['Status']], ft.rows.map((r) => `<tr${ad ? ` data-oppedit="footer" data-id="${r.id}"` : ''}>${td(`${esc(r.label)}<br><small style="color:var(--t3)">${esc(r.href)}</small>`, 'k')}${td(esc((COLS.find((c) => c[0] === r.col) || [, r.col])[1]))}${td(tagPill(r))}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), ft.err ? 'Footer links couldn’t be read.' : 'No footer links yet.')
+    : T === 'faqs' ? tbl([['Question'], ['Page'], ['Order', 'hm'], ['Status']], fq.rows.map((r) => `<tr${ad ? ` data-oppedit="faq" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(r.question)}</span>`, 'k')}${td(`/${r.page === 'home' ? '' : esc(r.page) + '/'}`)}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), 'No FAQs yet.')
     : T === 'reviews' ? tbl([['Review'], ['By'], ['Rating', 'hm'], ['Status']], rv.rows.map((r) => `<tr${ad ? ` data-oppedit="review" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(String(r.quote || '').slice(0, 90))}${String(r.quote || '').length > 90 ? '…' : ''}</span>`, 'k')}${td(`${esc(r.author_name)}${r.author_detail ? ` · ${esc(r.author_detail)}` : ''}`)}${td(r.rating ? `${N(r.rating)} / 5` : '—', 'hm')}${td(status(r))}</tr>`), 'No reviews on the site yet. Reviews you add show on the home page.')
       : tbl([['Page'], ['URL'], ['Published', 'hm'], ['Status']], po.rows.map((r) => `<tr${ad ? ` data-oppedit="post" data-id="${esc(r.slug)}"` : ''}>${td(`Blog, “${esc(r.title)}”`, 'k')}${td(`/blog/${esc(r.slug)}/`)}${td(r.published_at ? short(r.published_at) : 'Not yet', 'hm')}${td(r.featured && r.published ? `${status(r)} ${sp('b', 'Featured')}` : status(r))}</tr>`), 'No posts yet.');
   const plans = pl_.rows.flatMap((r) => (r.price_monthly_ngn != null || r.price_yearly_ngn != null ? [[`m:${r.slug}`, `${r.name} / month`, r.price_monthly_ngn], [`y:${r.slug}`, `${r.name} / month, yearly`, r.price_yearly_ngn]].filter((z) => z[2] != null) : [[`l:${r.slug}`, r.name, r.price_label || '']]));
@@ -210,7 +215,7 @@ async function cms(tab = 'posts') {
   shell('cms', [['Website & CMS']], `${head('Website &amp; CMS', 'Edit encir.co without a developer. Changes go live when you publish.', right)}
     ${ad ? '' : `<div class="op-ban grey">${di('lock', 16)}<span>Only admins can edit the website. You can see what’s live.</span></div>`}
     <div class="opp-row cms"><div class="opp-col">${annCard}
-      <div class="opp-ch"><nav class="op-tabs" style="flex:1">${tabs.map(([k, t, n]) => `<a href="${B()}cms/${k === 'posts' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${ad && T !== 'posts' ? `<button class="b b-line b-sm" type="button" data-opp="new" data-k="${T === 'faqs' ? 'faq' : 'review'}">${di('plus', 14)}${T === 'faqs' ? 'New FAQ' : 'New review'}</button>` : ''}</div>
+      <div class="opp-ch"><nav class="op-tabs" style="flex:1">${tabs.map(([k, t, n]) => `<a href="${B()}cms/${k === 'posts' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${ad && T !== 'posts' ? `<button class="b b-line b-sm" type="button" data-opp="new" data-k="${{ faqs: 'faq', reviews: 'review', footer: 'footer' }[T]}">${di('plus', 14)}${{ faqs: 'New FAQ', reviews: 'New review', footer: 'New link' }[T]}</button>` : ''}</div>
       <div data-oppeditor></div>${body}
       ${po.err || fq.err || rv.err ? `<div class="op-ban grey">${di('info', 16)}<span>Some content couldn’t be read: ${esc(friendly(po.err || fq.err || rv.err))}</span></div>` : '<p class="dk-hint">Drafts and hidden rows show here once the database update waiting for approval lets staff read them; until then you see what’s live.</p>'}</div>
     <div class="opp-col">${plansCard}${setCard}</div></div>`, 'opp');
@@ -222,11 +227,13 @@ function editor(kind, r) {
   const inp = (name, v, extra = '') => `<div class="op-in"><input name="${name}" value="${esc(v ?? '')}"${extra}></div>`;
   const ta = (name, v, rows = 3, extra = '') => `<div class="op-in"><textarea name="${name}" rows="${rows}"${extra}>${esc(v ?? '')}</textarea></div>`;
   const pages = [...new Set(['home', 'pricing', ...(P.cms.faqs || []).map((x) => x.page)])];
-  const fields = kind === 'faq' ? `${f('Question', inp('question', r.question, ' required maxlength="300"'), 1)}${f('Answer', ta('answer', r.answer, 4, ' required maxlength="3000"'), 1)}${f('Page', `<div class="op-in"><select name="page">${pages.map((pg) => `<option value="${esc(pg)}"${pg === (r.page || 'home') ? ' selected' : ''}>${esc(human(pg))}</option>`).join('')}</select></div>`)}${f('Order', inp('sort', r.sort ?? ((P.cms.faqs || []).length + 1), ' inputmode="numeric"'))}`
+  const sel = (name, opts, v) => `<div class="op-in"><select name="${name}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  const fields = kind === 'footer' ? `${f('Link text', inp('label', r.label, ' required maxlength="60"'))}${f('Goes to', inp('href', r.href, ' required maxlength="300" placeholder="/pricing/ or https://…"'))}${f('Column', sel('col', COLS, r.col || 'product'))}${f('Order', inp('sort', r.sort ?? ((P.cms.footer || []).filter((x) => x.col === (r.col || 'product')).length + 1), ' inputmode="numeric"'))}${f('Tag (optional)', inp('tag', r.tag, ' maxlength="20" placeholder="New, Hiring, Soon"'))}${f('Tag colour', sel('tag_tone', TONES, r.tag_tone || 'blue'))}`
+    : kind === 'faq' ? `${f('Question', inp('question', r.question, ' required maxlength="300"'), 1)}${f('Answer', ta('answer', r.answer, 4, ' required maxlength="3000"'), 1)}${f('Page', `<div class="op-in"><select name="page">${pages.map((pg) => `<option value="${esc(pg)}"${pg === (r.page || 'home') ? ' selected' : ''}>${esc(human(pg))}</option>`).join('')}</select></div>`)}${f('Order', inp('sort', r.sort ?? ((P.cms.faqs || []).length + 1), ' inputmode="numeric"'))}`
     : kind === 'review' ? `${f('Review', ta('quote', r.quote, 3, ' required maxlength="1000"'), 1)}${f('Name', inp('author_name', r.author_name, ' required maxlength="120"'))}${f('Business or role', inp('author_detail', r.author_detail, ' maxlength="160"'))}${f('Rating (1–5)', inp('rating', r.rating ?? 5, ' inputmode="numeric"'))}${f('Order', inp('sort', r.sort ?? ((P.cms.reviews || []).length + 1), ' inputmode="numeric"'))}`
       : `${f('Title', inp('title', r.title, ' required maxlength="200"'), 1)}${f('Summary', ta('excerpt', r.excerpt, 2, ' maxlength="400"'), 1)}<p class="dk-hint w2">The article body isn’t edited here yet.</p>`;
-  const flags = `${tog('published', nw ? false : r.published, 'Live on encir.co')}${kind === 'post' ? tog('featured', r.featured, 'Featured') : ''}`;
-  return `<form class="op-card opp-card" data-oppform="${kind}" data-id="${esc(nw ? '' : kind === 'post' ? r.slug : r.id)}" data-dirty="1"><div class="opp-ch"><h2>${nw ? (kind === 'faq' ? 'New FAQ' : 'New review') : kind === 'faq' ? 'Edit FAQ' : kind === 'review' ? 'Edit review' : 'Edit post'}</h2><span class="opp-pl a" data-oppdirty>Unpublished</span></div>
+  const flags = `${tog('published', nw ? kind === 'footer' : r.published, 'Live on encir.co')}${kind === 'post' ? tog('featured', r.featured, 'Featured') : ''}`;
+  return `<form class="op-card opp-card" data-oppform="${kind}" data-id="${esc(nw ? '' : kind === 'post' ? r.slug : r.id)}" data-dirty="1"><div class="opp-ch"><h2>${nw ? ({ faq: 'New FAQ', review: 'New review', footer: 'New footer link' }[kind]) : ({ faq: 'Edit FAQ', review: 'Edit review', footer: 'Edit footer link' }[kind] || 'Edit post')}</h2><span class="opp-pl a" data-oppdirty>Unpublished</span></div>
     <div class="opp-form">${fields}<div class="w2" style="display:flex;gap:16px;flex-wrap:wrap">${flags}</div><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="close">Cancel</button><button class="b b-blue b-sm" type="submit">${nw ? 'Add' : 'Save'}</button></div></div></form>`;
 }
 
@@ -238,7 +245,8 @@ async function save(fm) {
   if (k === 'ann') {
     const text = String(fd.get('text') || '').trim();
     if (fd.get('on') && !text) throw local('Write the message before turning the bar on.');
-    const rows = [['announcement_on', fd.get('on') ? 'true' : 'false'], ['announcement_text', text], ['announcement_link', String(fd.get('link') || '').trim()], ['announcement_style', String(fd.get('style') || 'navy')]].map(([key, value]) => ({ key, value, updated_at: now }));
+    const g = (n) => String(fd.get(n) || '').trim();
+    const rows = [['announcement_on', fd.get('on') ? 'true' : 'false'], ['announcement_tag', g('tag')], ['announcement_text', text], ['announcement_text_short', g('short')], ['announcement_link', g('link')], ['announcement_link_label', g('label')], ['announcement_style', String(fd.get('style') || 'navy')]].map(([key, value]) => ({ key, value, updated_at: now }));
     await must(sb.from('enc_site_settings').upsert(rows, { onConflict: 'key' }).select('key'));
     return audit(`Website · announcement bar ${fd.get('on') ? 'on' : 'off'}${text ? `: ${text.slice(0, 60)}` : ''}`, null, 'CMS');
   }
@@ -254,6 +262,13 @@ async function save(fm) {
     return;
   }
   const pub = !!fd.get('published');
+  if (k === 'footer') {
+    const row = { label: String(fd.get('label') || '').trim(), href: String(fd.get('href') || '').trim(), col: String(fd.get('col') || 'product'), sort: int(fd.get('sort')), tag: String(fd.get('tag') || '').trim() || null, tag_tone: String(fd.get('tag_tone') || 'blue'), published: pub, updated_at: now };
+    if (!row.label || !row.href) throw local('Add the link text and where it goes.');
+    if (!/^(\/|https?:\/\/|mailto:)/.test(row.href)) throw local('Links start with /, https:// or mailto:.');
+    if (id) await must(sb.from('enc_footer_links').update(row).eq('id', id).select('id')); else await must(sb.from('enc_footer_links').insert(row).select('id'));
+    return audit(`Website · ${id ? 'edited' : 'added'} footer link “${row.label}”${row.tag ? ` with tag ${row.tag}` : ''}${pub ? '' : ' (hidden)'}`, null, 'CMS');
+  }
   if (k === 'faq') {
     const row = { question: String(fd.get('question') || '').trim(), answer: String(fd.get('answer') || '').trim(), page: String(fd.get('page') || 'home'), sort: int(fd.get('sort')), published: pub };
     if (!row.question || !row.answer) throw local('Write the question and the answer.');
@@ -338,7 +353,7 @@ FLOW_ROUTES.unshift(
   [/^\/dashboard\/ops\/partners\/?$/, pv('partners', partners), 'more'],
   [/^\/dashboard\/ops\/partners\/([0-9a-f-]{36})\/?$/, (id) => pv('partners', () => partner(id))(), 'more'],
   [/^\/dashboard\/ops\/cms\/?$/, pv('cms', () => cms('posts')), 'more'],
-  [/^\/dashboard\/ops\/cms\/(faqs|reviews)\/?$/, (t) => pv('cms', () => cms(t))(), 'more'],
+  [/^\/dashboard\/ops\/cms\/(faqs|reviews|footer)\/?$/, (t) => pv('cms', () => cms(t))(), 'more'],
 );
 
 // ---------- Events ----------
@@ -347,7 +362,7 @@ function markDirty(fm) { if (!fm || !['ann', 'settings', 'plans'].includes(fm.da
 document.addEventListener('click', async (e) => {
   if (!onP()) return;
   const row = e.target.closest('tr[data-oppedit]');
-  if (row && !e.target.closest('a,button,input,select,label')) { const kd = row.dataset.oppedit, r = (P.cms[{ faq: 'faqs', review: 'reviews', post: 'posts' }[kd]] || []).find((x) => String(kd === 'post' ? x.slug : x.id) === row.dataset.id); const slot = $('[data-oppeditor]'); if (slot && r) { slot.innerHTML = editor(kd, r); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('input,textarea', slot)?.focus(); } return; }
+  if (row && !e.target.closest('a,button,input,select,label')) { const kd = row.dataset.oppedit, r = (P.cms[{ faq: 'faqs', review: 'reviews', post: 'posts', footer: 'footer' }[kd]] || []).find((x) => String(kd === 'post' ? x.slug : x.id) === row.dataset.id); const slot = $('[data-oppeditor]'); if (slot && r) { slot.innerHTML = editor(kd, r); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('input,textarea', slot)?.focus(); } return; }
   const b = e.target.closest('[data-opp]'); if (!b) return;
   const a = b.dataset.opp;
   if (a === 'toggle') { const el = document.getElementById(b.dataset.t); if (el) { el.hidden = !el.hidden; if (!el.hidden) $('input:not([type=hidden]),select', el)?.focus(); } return; }
@@ -374,7 +389,7 @@ document.addEventListener('input', (e) => {
   markDirty(fm);
   if (fm.dataset.oppform === 'ann') {
     const fd = new FormData(fm), box = $('[data-oppann]', fm), txt = String(fd.get('text') || '').trim();
-    if (box) { box.className = `opp-ann ${txt ? `${fd.get('style') === 'blue' ? 'blue' : 'navy'}${fd.get('on') ? '' : ' off'}` : 'none'}`; $('[data-oppanntxt]', box).textContent = txt || 'No announcement set here yet.'; }
+    if (box) { box.className = `opp-ann ${txt ? `${['blue', 'light'].includes(fd.get('style')) ? fd.get('style') : 'navy'}${fd.get('on') ? '' : ' off'}` : 'none'}`; $('[data-oppanntxt]', box).textContent = txt || 'No announcement set here yet.'; }
   }
 });
 document.addEventListener('change', (e) => { if (onP() && e.target.closest('form[data-oppform]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });

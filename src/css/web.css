@@ -632,3 +632,10 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
 @media (max-width:960px){.w1-h1{font-size:44px;letter-spacing:-1px}.w1-h1 br{display:none}.w1-ov{grid-template-columns:1fr}.w1-ov article{border-right:0;border-bottom:1px solid var(--color-border-subtle)}.w1-reviews .grid,.w1-simple .cards,.w1-hl{grid-template-columns:1fr}.w1-reviews h2,.w1-simple h2{font-size:36px}.w1-simple{padding-top:96px}.w1-logos .row{gap:28px 40px;font-size:24px}}
 @media (max-width:640px){.w1-hero{padding:56px 16px 40px}.w1-h1{font-size:36px}.w1-mcp{height:auto;padding:8px 14px;font-size:13px}.w1-tabs{justify-content:flex-start;width:calc(100% + 32px);margin-left:-16px;border-radius:0;padding:5px 16px}.w1-shot{aspect-ratio:4/3}.w1-shot img{object-position:30% center}.w1-ov .t,.w1-hl .t{padding:28px 20px}.w1-reviews{padding:72px 16px}}
 .w-plan-p{flex-wrap:wrap}.w-plan-p .w-plan-alt{flex-basis:100%;font-size:13px;line-height:18px;color:var(--color-text-tertiary);margin-top:4px}
+/* Kit / Tag tones (Figma Components) used in the footer, and announcement bar themes */
+.w-ktag{display:inline-flex;align-items:center;height:20px;padding:0 6px;margin-left:8px;border-radius:6px;font-size:12px;font-weight:500;line-height:16px;vertical-align:middle}
+.w-ktag.blue{background:#e8f1ff;color:#0a3a8c}.w-ktag.green{background:#e7f7ea;color:#1d6b34}.w-ktag.purple{background:#f1ecfd;color:#3d2a80}.w-ktag.orange{background:#fde3cf;color:#8a3d0a}.w-ktag.grey{background:#eeeeec;color:#444}
+body.w .w-ann.navy{background:#0d0d0d;color:#fff}
+body.w .w-ann.blue{background:#0061fe;color:#fff}.w-ann.blue a{color:#fff}.w-ann.blue a:hover{color:#dbe7ff}
+body.w .w-ann.light{background:#f5f8ff;color:#111}.w-ann.light a{color:#0061fe}.w-ann.light a:hover{color:#0043b3}.w-ann.light .x{color:#6b6b6b}.w-ann.light .x:hover{color:#111}
+body.w .w-ann .tag{background:#e8f1ff;color:#0a3a8c;text-transform:none;letter-spacing:0;font-size:12px}

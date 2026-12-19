@@ -1,9 +1,6 @@
 <a class="skip" href="#main">Skip to content</a>
-<div class="w-ann" data-ann="compass-growth-v1" role="region" aria-label="Announcement">
-  <p><span class="tag">New</span><span class="lg">Compass, your AI business advisor, comes with Growth.</span><span class="sm">Compass comes with Growth.</span><a href="/pricing/#plans"><span class="lg">See Scale</span><span class="sm">See Scale</span>[[i:arrow-right:13]]</a></p>
-  <button type="button" class="x" aria-label="Dismiss announcement"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 4 4 12M4 4l8 8"/></svg></button>
-</div>
-<script>(function(){var b=document.querySelector('.w-ann');if(!b)return;try{if(localStorage.getItem('enc-ann-dismissed')===b.dataset.ann)b.hidden=true}catch(e){}b.querySelector('.x').addEventListener('click',function(){b.hidden=true;try{localStorage.setItem('enc-ann-dismissed',b.dataset.ann)}catch(e){}})})();</script>
+<div data-live="ann"><!--@live:ann--></div>
+<script>(function(){var w=document.currentScript.previousElementSibling;function chk(){var b=w.querySelector('.w-ann');if(!b)return;try{if(localStorage.getItem('enc-ann-dismissed')===b.dataset.ann)b.hidden=true}catch(e){}}chk();w.addEventListener('click',function(e){if(!e.target.closest('.x'))return;var b=w.querySelector('.w-ann');b.hidden=true;try{localStorage.setItem('enc-ann-dismissed',b.dataset.ann)}catch(e){}});document.addEventListener('content:updated',chk)})();</script>
 <header class="w-nav" data-wnav>
   <div class="w-nav-in">
     <a class="w-nav-logo" href="/" aria-label="Encirco home"><img src="/assets/icons/logo.svg" alt="encirco" width="112" height="25"></a>
