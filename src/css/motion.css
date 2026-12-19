@@ -202,3 +202,19 @@ body:has(.w-nav[data-menu]) .w-ann{display:none}
   .w-ann .lg{display:none}
   .w-ann .sm{display:inline}
 }
+
+/* Figma Website / Cookie banner (222:3792) and Cookie preferences (222:3810) */
+.w-ck{border-radius:16px;border:1px solid #e6e6e6;box-shadow:0 16px 48px rgba(0,0,0,.14);background:#fff}
+.w-ck-h .ic{background:#f5f8ff;color:#0061fe}
+.w-ck h2{font-weight:500;color:#111}
+.w-ck p{color:#6b6b6b}.w-ck p a{color:#0061fe}
+.w-ck-b .w-btn,.w-ckm footer .w-btn{height:40px;padding:0 18px}
+.w-ck-m{color:#6b6b6b}
+.w-ckm-p{border-radius:20px;border-color:#e6e6e6;box-shadow:0 16px 48px rgba(0,0,0,.14)}
+.w-ckm header{border-bottom-color:#f0f0f0}.w-ckm li{border-bottom-color:#f0f0f0}
+.w-ckm li .ic{background:#f2f2f2;color:#111}
+.w-ckm .al{background:#f2f2f2;color:#6b6b6b}
+.w-ckm .sw{width:36px}.w-ckm .sw[aria-checked="true"]{background:#0061fe}.w-ckm .sw[aria-checked="true"]::after{transform:translateX(16px)}
+.w-ckm footer{background:#f8f8f8;border-top-color:#f0f0f0}
+.w-ckm .nd{color:#9b9b9b}
+@media (max-width:600px){.w-ck{left:16px;right:16px;bottom:16px}.w-ck::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(17,17,17,.32)}}

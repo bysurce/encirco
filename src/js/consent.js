@@ -31,7 +31,7 @@
     banner.innerHTML = `
       <div class="w-ck-h"><span class="ic">${ico('shield')}</span><h2>This website uses cookies</h2></div>
       <p>We use essential cookies to keep encir.co working and secure. With your OK, we also use analytics to improve the site. We never sell your data. Read our <a href="/cookies/">Cookie Policy</a>.</p>
-      <div class="w-ck-b"><button type="button" class="w-btn w-btn-acc" data-ck="accept">Accept all</button><button type="button" class="w-btn w-btn-white" data-ck="reject">Reject all</button></div>
+      <div class="w-ck-b"><button type="button" class="w-btn w-btn-dark" data-ck="accept">Accept all</button><button type="button" class="w-btn w-btn-white" data-ck="reject">Reject all</button></div>
       <button type="button" class="w-ck-m" data-ck="manage">${ico('settings', 14)}Manage preferences</button>`;
     banner.addEventListener('click', (e) => {
       const a = e.target.closest('[data-ck]')?.dataset.ck;
@@ -75,7 +75,7 @@
         <footer><span class="nd">${ico('shield', 14)}NDPA &amp; GDPR compliant</span>
           <button type="button" class="w-btn w-btn-ghost" data-ck="reject">Reject all</button>
           <button type="button" class="w-btn w-btn-white" data-ck="save">Save choices</button>
-          <button type="button" class="w-btn w-btn-acc" data-ck="accept">Accept all</button></footer>
+          <button type="button" class="w-btn w-btn-dark" data-ck="accept">Accept all</button></footer>
       </div>`;
     const panel = modal.querySelector('[role=dialog]');
     const pick = () => Object.fromEntries(OPTIONAL.map((k) => [k, modal.querySelector(`[data-k="${k}"]`).getAttribute('aria-checked') === 'true']));
