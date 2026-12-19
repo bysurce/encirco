@@ -31,7 +31,7 @@ const N = (n) => C.naira(n || 0);
 const dm = (iso, t = false) => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + (t ? `, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''); };
 const dmy = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const field = (label, name, v = '', { type = 'text', ph = '', attrs = '', hint = '', pre = '' } = {}) => `<label class="k-field"><span>${label}</span><span class="k-box">${pre ? `<span class="pre">${pre}</span>` : ''}<input name="${name}" type="${type}" value="${esc(v)}" placeholder="${esc(ph)}" ${attrs}></span>${hint ? `<small class="k-hint">${hint}</small>` : ''}</label>`;
-export const area = (label, name, v = '', max = 500, ph = '') => `<label class="k-ta"><span class="k-label">${label}</span><textarea name="${name}" maxlength="${max}" placeholder="${esc(ph)}" data-count>${esc(v)}</textarea><span class="cnt" data-cnt>${String(v || '').length} / ${max}</span></label>`;
+export const area = (label, name, v = '', max = 500, ph = '', attrs = '') => `<label class="k-ta"><span class="k-label">${label}</span><textarea name="${name}" maxlength="${max}" placeholder="${esc(ph)}" ${attrs} data-count>${esc(v)}</textarea><span class="cnt" data-cnt>${String(v || '').length} / ${max}</span></label>`;
 export const select = (label, name, opts, v) => `<label class="k-field"><span>${label}</span><span class="k-box"><select name="${name}">${opts.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>${ic('Chevron down', 16)}</span></label>`;
 export const note = (icon, t, cls = '') => `<p class="nt1 ${cls}">${ic(icon, 16)}<span>${t}</span></p>`;
 export const steps = (title, list, cur, done, hrefOf) => `<nav class="stp" aria-label="${esc(title)} steps"><p>${esc(title)}</p>${list.map(([k, t], i) => { const st = k === cur ? 'cur' : done(k, i) ? 'done' : ''; const icon = st === 'cur' ? 'Radio button' : st === 'done' ? 'Check circle solid' : 'Circle'; return hrefOf && st !== 'cur' && (st === 'done' || i < list.findIndex((x) => x[0] === cur)) ? `<a class="${st}" href="${hrefOf(k)}" data-link>${ic(icon, 18)}${t}</a>` : `<span class="${st}"${st === 'cur' ? ' aria-current="step"' : ''}>${ic(icon, 18)}${t}</span>`; }).join('')}</nav>` + (() => { const ci = Math.max(0, list.findIndex((x) => x[0] === cur)); return `<div class="stp-m" aria-hidden="true"><div class="bars">${list.map((x, i) => `<i class="${i < ci ? 'done' : i === ci ? 'cur' : ''}"></i>`).join('')}</div><small>Step ${ci + 1} of ${list.length} · ${esc(list[ci]?.[1] || '')}</small></div>`; })();
@@ -100,6 +100,16 @@ const shortName = (d) => (d.names?.[0] || '').trim();
 const NG_STATES = ['Abia', 'Abuja (FCT)', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
 // Match what someone typed to a state: "lagos", "FCT", "Abuja", "Akwa-Ibom" all work.
 const toState = (v) => { const k = String(v || '').toLowerCase().replace(/state|[^a-z]/g, ''); if (!k) return ''; if (['fct', 'abuja', 'abujafct', 'fctabuja'].includes(k)) return 'Abuja (FCT)'; return NG_STATES.find((s) => s.toLowerCase().replace(/[^a-z]/g, '') === k) || ''; };
+// Someone has to witness the directors' signatures. Encirco provides one by default, or they name their own.
+const witnessBlock = (w = {}) => { const own = w.by === 'own'; return `<fieldset class="wt1"><legend>Witness</legend><p class="wt1-s">Someone has to witness everyone’s signatures. They can’t be a director or shareholder.</p>
+  <label class="k-ocard wt1-o"><input type="radio" name="witness" value="encirco"${own ? '' : ' checked'}><span class="vf1" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#0061fe" d="M12 1.5l2.6 1.9 3.2-.1 1 3.1 2.6 1.9-1 3.1 1 3.1-2.6 1.9-1 3.1-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3.1-2.6-1.9 1-3.1-1-3.1 2.6-1.9 1-3.1 3.2.1z"/><path d="M8 12.3l2.6 2.6L16.2 9.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="t"><b>Encirco witness <span class="vf1-t">Verified</span></b><small>An Encirco agent witnesses the signatures for you. Included in the price.</small></span></label>
+  <label class="k-ocard wt1-o"><input type="radio" name="witness" value="own"${own ? ' checked' : ''}>${ic('User plus', 22)}<span class="t"><b>I’ll provide my own witness</b><small>A friend, colleague or lawyer who isn’t on the company</small></span></label>
+  <div class="wt1-f" data-wown${own ? '' : ' hidden'}>
+    ${field('Witness full name', 'w_name', w.name || '', { attrs: 'required maxlength="120"' })}
+    <div class="ob1-row">${field('Phone', 'w_phone', w.phone || '', { type: 'tel', attrs: 'required maxlength="20"' })}${field('Email', 'w_email', w.email || '', { type: 'email', attrs: 'maxlength="120"' })}</div>
+    ${field('Home address', 'w_address', w.address || '', { attrs: 'required maxlength="200"' })}
+    ${field('Occupation', 'w_occ', w.occupation || '', { attrs: 'required maxlength="60"' })}
+  </div></fieldset>`; };
 const fullAddr = (a) => [a?.street, a?.state].filter(Boolean).join(', ');
 const hasLtd = (n) => /\b(limited|ltd\.?)\s*$/i.test(String(n || '').trim());
 const addLtd = (n) => `${String(n || '').trim().replace(/\s+(ltd\.?|limited)\s*$/i, '')} Limited`;
@@ -228,7 +238,7 @@ function newFlow(B, f, step) {
     const a = d.address || {};
     return wrap(co ? 'About the business' : 'About the business', `<div class="cd2">
       ${field('What does the business do?', 'activity', d.activity || C.curBiz()?.industry || '', { ph: 'Fashion design and retail of clothing', attrs: 'required maxlength="160"' })}
-      ${area('Describe it in your own words', 'description', d.description || '', 500, 'We design and sell ready-to-wear clothing for women in Lagos, online and from our studio in Ikeja.')}
+      ${area('Describe it in your own words', 'description', d.description || '', 500, 'We design and sell ready-to-wear clothing for women in Lagos, online and from our studio in Ikeja.', 'required minlength="20"')}
       ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja', attrs: 'required maxlength="200" autocomplete="street-address"' })}
       ${field('State', 'state', a.state || C.curBiz()?.state || '', { ph: 'Start typing, e.g. Lagos', attrs: 'required maxlength="40" list="ng-states" autocomplete="address-level1"' })}<datalist id="ng-states">${NG_STATES.map((x) => `<option value="${x}">`).join('')}</datalist>
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
@@ -244,6 +254,7 @@ function newFlow(B, f, step) {
       <div data-pform hidden></div>
       <div class="addr1" data-addrow>${co ? `<button class="addl" type="button" data-addp="director">${ic('Plus', 16)}Add a director</button><button class="addl" type="button" data-addp="shareholder">${ic('Plus', 16)}Add a shareholder</button>` : `<button class="addl" type="button" data-addp="proprietor">${ic('Plus', 16)}Add a proprietor</button>`}</div>
       ${co ? select('Company secretary', 'secretary', [['none', 'Not needed for a small company'], ['director', 'One of the directors'], ['other', 'Someone else, we will ask for their details']], d.secretary || 'none') : ''}
+      ${co ? witnessBlock(d.witness) : ''}
       ${note('User plus', 'Invite someone and they fill in their own details, NIN slip and signature. They only see their own information until they submit.')}</div>`);
   }
   if (step === 'ids') {
@@ -285,7 +296,7 @@ function newFlow(B, f, step) {
       ${probs.length ? `<div class="rv1-x">${ic('Warning circle', 18)}<div><b>Fix ${probs.length === 1 ? 'this' : 'these'} before you pay</b>${probs.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>` : ''}
       ${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
       ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', esc(N(tot))) : ''}`)}
-      ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc({ none: 'Not needed for a small company', director: 'One of the directors', other: 'Someone else' }[d.secretary || 'none'])) : ''}`)}
+      ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc({ none: 'Not needed for a small company', director: 'One of the directors', other: 'Someone else' }[d.secretary || 'none'])) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}
       ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
       <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
@@ -325,13 +336,20 @@ function bindFlow(B, f, step, S) {
     if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
     if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
     if (step === 'people' && fd.has('secretary')) d.secretary = fd.get('secretary');
+    if (step === 'people' && fd.has('witness')) {
+      const g = (n) => String(fd.get(n) || '').trim();
+      d.witness = fd.get('witness') === 'own' ? { by: 'own', name: g('w_name'), phone: g('w_phone'), email: g('w_email'), address: g('w_address'), occupation: g('w_occ') } : { by: 'encirco' };
+    }
     return d;
   };
   const check = (d) => {
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
-    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
-    if (step === 'people') { const m2 = checkPeople(d.directors || [], f?.filing_slug === 'company'); if (m2) return m2; }
+    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
+    if (step === 'people') {
+      const m2 = checkPeople(d.directors || [], f?.filing_slug === 'company'); if (m2) return m2;
+      if (d.witness?.by === 'own') { const w = d.witness; if (!w.name || !w.phone || !w.address || !w.occupation) return 'Add your witness’s full name, phone, address and occupation, or let Encirco provide the witness.'; if ((d.directors || []).some((p) => pname(p).toLowerCase() === w.name.toLowerCase())) return 'The witness can’t be one of the directors or shareholders.'; }
+    }
     return '';
   };
   // live name rules
@@ -381,6 +399,7 @@ function bindFlow(B, f, step, S) {
       for (const x of f.data.directors) x.shares = isSh(x) ? Math.round((tot * pctOf(x)) / 100) : 0;
       f.data.shareholders = f.data.directors.filter(isSh).map((x) => ({ name: pname(x), shares: x.shares, pct: pctOf(x) }));
     };
+    fm.querySelectorAll('input[name=witness]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-wown]'); w.hidden = fm.querySelector('input[name=witness]:checked').value !== 'own'; if (!w.hidden) w.querySelector('input')?.focus(); }));
     fm.querySelectorAll('[data-addp]').forEach((b) => b.addEventListener('click', () => open(null, b.dataset.addp)));
     fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
   }

@@ -989,3 +989,11 @@ body.inv1-only .ap1{grid-template-columns:1fr}
 @media (max-width:560px){.rv1-g,.rv1-w{padding-left:0}}
 body.inv1-only .ah1-bc{display:flex!important}
 .pi1.dir{background:var(--bg-muted);color:var(--text-secondary)}.inv1-dir .k-btn{align-self:flex-start}
+/* Witness */
+.wt1{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.wt1 legend{padding:0;font-size:14px;font-weight:500;color:var(--text-primary);margin-bottom:2px}
+.wt1-s{margin:0 0 2px;font-size:13px;line-height:18px;color:var(--text-secondary)}
+.wt1-f{display:flex;flex-direction:column;gap:16px;padding:4px 0 0}.wt1-f[hidden]{display:none}
+.vf1{display:inline-flex;flex:none}
+.vf1-t{display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--bg-accent-subtle);color:var(--text-accent);font-size:12px;line-height:18px;font-weight:500;vertical-align:1px}
+.vf1-i{display:inline-flex;align-items:center}
