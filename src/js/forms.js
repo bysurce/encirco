@@ -70,11 +70,12 @@ const ref = ready ? new URL(cfg.url).hostname.split('.')[0] : '';
 let signedIn = false;
 try { signedIn = Boolean(ref && localStorage.getItem(`sb-${ref}-auth-token`)); } catch {}
 if (signedIn) {
-  document.querySelectorAll('[data-login], .nav-login').forEach((a) => { a.href = '/dashboard/'; a.textContent = 'Dashboard'; });
+  // Signed in: one button, “Go to dashboard”. The Log in link would only repeat it, so hide it.
+  document.querySelectorAll('[data-login], .nav-login').forEach((a) => { a.hidden = true; a.style.display = 'none'; });
   document.querySelectorAll('.w-nav [data-cta], .nav-cta').forEach((a) => {
     a.href = '/dashboard/';
     const label = [...a.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-    if (label) label.textContent = 'Go to dashboard '; else a.textContent = 'Go to dashboard';
+    a.textContent = 'Go to dashboard ›';
   });
 }
 
