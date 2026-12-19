@@ -911,3 +911,19 @@ body:has(.qn1-bd) .ch1-fab{display:none}
 .req{color:#d92d20;margin-left:3px;font-weight:500}
 .opt{margin-left:8px;font-size:12px;font-weight:400;color:var(--text-tertiary)}
 .req-key{margin:-8px 0 12px;font-size:13px;color:var(--text-tertiary)}
+/* Share capital explainer (company registration) */
+.sc1{display:flex;flex-direction:column;gap:10px}
+.sc1-x{background:var(--bg-panel,#f6f7f9);border-radius:12px;padding:14px 16px;font-size:13px;line-height:19px;color:var(--text-secondary)}
+.sc1-x b{display:block;font-size:14px;font-weight:500;color:var(--text-primary);margin-bottom:4px}.sc1-x p{margin:0 0 6px}.sc1-x p:last-child{margin:0;color:var(--text-primary)}
+/* Trademark class picker */
+.tc1{display:flex;flex-direction:column;gap:10px}
+.tc1-h{display:flex;align-items:baseline;justify-content:space-between}.tc1-h .k-label{font-size:14px;font-weight:500}.tc1-h small{font-size:13px;color:var(--text-tertiary)}
+.tc1-x{margin:0;font-size:13px;line-height:19px;color:var(--text-secondary)}
+.tc1-q{display:flex;align-items:center;gap:8px;padding:0 12px}.tc1-q input{flex:1;border:0;background:none;height:44px;font:inherit;font-size:15px;outline:none}
+.tc1-l{max-height:320px;overflow:auto;border-radius:12px;box-shadow:inset 0 0 0 1px var(--border-default);padding:4px}
+.tc1-i{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer}
+.tc1-i[hidden]{display:none}.tc1-i:hover{background:var(--bg-muted)}
+.tc1-i input{margin-top:3px;width:16px;height:16px;accent-color:var(--bg-accent);flex:none}
+.tc1-i .n{flex:none;min-width:26px;font-size:13px;font-weight:500;color:var(--text-tertiary);padding-top:1px}
+.tc1-i b{display:block;font-size:14px;font-weight:500}.tc1-i small{display:block;font-size:13px;color:var(--text-secondary)}
+.tc1-i:has(input:checked){background:var(--bg-accent-faint,#eef4ff)}

@@ -1,0 +1,2 @@
+-- Applied as share_capital_and_trademark_class_pricing: company +₦20,000 per extra ₦1M share capital (enc_share_capital_extra),
+-- trademark ₦60,000 first class + ₦50,000 each extra (enc_trademark_total); enc_request_payment discounts every class's Encirco fee.

@@ -93,8 +93,8 @@ const TM = {
   view: {
     mark: (d) => ({ title: 'New trademark', body: `<div class="cd2"><p class="q">What do you want to protect?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="mark_type" value="word"${d.mark_type !== 'logo' ? ' checked' : ''}>${ic('Type', 18)}Word mark</label><label class="k-tile"><input type="radio" name="mark_type" value="logo"${d.mark_type === 'logo' ? ' checked' : ''}>${ic('Image', 18)}Logo</label></div>
       ${field('Name to protect', 'mark', d.mark || (C.curBiz()?.name || '').replace(/\s+(ltd|limited)\.?$/i, ''), { attrs: 'required maxlength="80"' })}
-      ${select('Trademark class', 'cls', CLASSES.map(([n, ex, short]) => [String(n), `Class ${n} · ${short} (${ex.toLowerCase()})`]), String(d.classes?.[0] || 25))}</div>` }),
-    search: (d) => ({ title: 'Registry search', body: `<div class="cd2"><div class="bnr info">${ic('Search', 20)}<span class="c"><b>Queen searches the register for “${esc(d.mark || '')}” in class ${esc(d.classes?.[0] || '')}</b><small>Before filing, we check for identical and similar marks and tell you the risk.</small></span></div>
+      ${clsPicker(d.classes?.length ? d.classes : [25])}</div>` }),
+    search: (d) => ({ title: 'Registry search', body: `<div class="cd2"><div class="bnr info">${ic('Search', 20)}<span class="c"><b>Queen searches the register for “${esc(d.mark || '')}” in ${d.classes?.length > 1 ? `classes ${esc(d.classes.join(', '))}` : `class ${esc(d.classes?.[0] || '')}`}</b><small>Before filing, we check for identical and similar marks and tell you the risk.</small></span></div>
       <p class="lead">If we find a mark that would likely block yours, we stop before filing and you can change the name, protect a logo instead, or talk it through with a trademark agent. You don’t pay twice.</p>
       ${note('Info', 'The search covers the public register. It is not legal advice.')}</div>` }),
     owner: (d) => ({ title: 'Owner and details', body: `<div class="cd2"><p class="q">Who owns the trademark?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="owner" value="business"${d.owner !== 'me' ? ' checked' : ''}>${ic('Building', 18)}${esc(C.curBiz()?.name || 'My business')}</label><label class="k-tile"><input type="radio" name="owner" value="me"${d.owner === 'me' ? ' checked' : ''}>${ic('User', 18)}Me, personally</label></div>
@@ -104,11 +104,11 @@ const TM = {
       ${docRow('Power of attorney', 'We prepare it, you sign it before we file', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` }),
   },
   collect: (step, fd, d) => {
-    if (step === 'mark') { d.mark_type = fd.get('mark_type') || 'word'; d.mark = String(fd.get('mark') || '').trim(); d.classes = [Number(fd.get('cls')) || 25]; }
+    if (step === 'mark') { d.mark_type = fd.get('mark_type') || 'word'; d.mark = String(fd.get('mark') || '').trim(); d.classes = fd.getAll('cls').map(Number).filter((n) => n >= 1 && n <= 45); if (!d.classes.length) d.classes = []; }
     if (step === 'owner') { d.owner = fd.get('owner') || 'business'; d.address = String(fd.get('address') || '').trim(); d.goods = String(fd.get('goods') || '').trim(); }
     return d;
   },
-  check: (step, d) => (step === 'mark' && !d.mark ? 'Enter the name to protect.' : step === 'owner' && !d.address ? 'Add the address for the certificate.' : ''),
+  check: (step, d) => (step === 'mark' && !d.mark ? 'Enter the name to protect.' : step === 'mark' && !d.classes?.length ? 'Pick at least one class.' : step === 'owner' && !d.address ? 'Add the address for the certificate.' : ''),
   review: (d) => [['Mark', `${d.mark} (${d.mark_type === 'logo' ? 'logo' : 'word mark'})`], ['Class', `${d.classes?.[0]}, ${d.goods || clsName(d.classes?.[0])}`], ['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address', d.address || '—']],
   reviewNote: ['Clock', 'Registration takes 12 to 18 months. You can use the TM symbol from the day we file.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and file`,
   timeline: (f) => {
@@ -222,10 +222,20 @@ function list(cfg, B) {
 }
 
 // Trademarks are priced per class (and per mark when a word and logo are filed together), the same as enc_trademark_total.
+// Trademark: ₦60,000 for the first class, ₦50,000 for each extra class (same as enc_trademark_total).
 function perClass(slug, p, d) {
   if (slug !== 'trademark' || !p) return p;
-  const n = Math.max(1, Math.min(45, Array.isArray(d.classes) ? d.classes.length : 1)) * (d.mark_type === 'combined' ? 2 : 1);
-  return { ...p, gov_fee_ngn: p.gov_fee_ngn * n, encirco_fee_ngn: p.encirco_fee_ngn * n, vat_ngn: p.vat_ngn * n, total_ngn: p.total_ngn * n, classes: n };
+  const k = Math.max(1, Math.min(45, Array.isArray(d.classes) ? d.classes.length : 1)), m = d.mark_type === 'combined' ? 2 : 1;
+  const total = (60000 + 50000 * (k - 1)) * m, fee = p.encirco_fee_ngn * k * m, vat = Math.round(fee * 0.075);
+  return { ...p, encirco_fee_ngn: fee, vat_ngn: vat, gov_fee_ngn: total - fee - vat, total_ngn: total, classes: k * m };
+}
+// Pick every class the mark should cover, from all 45, with a search box.
+function clsPicker(sel) {
+  const on = new Set(sel.map(Number));
+  return `<div class="tc1" data-cls><div class="tc1-h"><span class="k-label">Trademark classes<span class="req" aria-hidden="true">*</span></span><small data-clsn>${on.size} selected</small></div>
+    <p class="tc1-x">A class is a group of goods or services. Your trademark only protects you in the classes you pick, so choose every one you sell in. The first class is ₦60,000 and each extra class adds ₦50,000.</p>
+    <div class="k-box tc1-q">${ic('Search', 16)}<input type="search" placeholder="Search classes, like “shoes” or “software”" aria-label="Search classes" data-clsq></div>
+    <div class="tc1-l" role="group" aria-label="Trademark classes">${CLASSES.map(([n, ex, short]) => `<label class="tc1-i" data-t="${esc(`${n} ${short} ${ex}`.toLowerCase())}"><input type="checkbox" name="cls" value="${n}"${on.has(n) ? ' checked' : ''}><span class="n">${n}</span><span class="c"><b>${esc(short)}</b><small>${esc(ex)}</small></span></label>`).join('')}</div></div>`;
 }
 
 function flow(cfg, B, f, step) {
@@ -251,6 +261,18 @@ function flow(cfg, B, f, step) {
 function bind(cfg, B, f, step) {
   const fm = document.querySelector('[data-flow]'); if (!fm) return;
   bindCommon(fm);
+  // Trademark classes: search, count and live price
+  const box = fm.querySelector('[data-cls]');
+  if (box) {
+    const upd = () => {
+      const n = box.querySelectorAll('input[name=cls]:checked').length; box.querySelector('[data-clsn]').textContent = `${n} selected`;
+      const os = document.querySelector('.sd1 .os1'), mt = fm.querySelector('input[name=mark_type]:checked')?.value || 'word';
+      const p = withPlan(perClass('trademark', price('trademark'), { classes: Array(Math.max(1, n)).fill(0), mark_type: mt }), 'trademark');
+      if (os && p) os.outerHTML = summary(p);
+    };
+    box.addEventListener('change', upd);
+    box.querySelector('[data-clsq]').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.tc1-i').forEach((l) => { l.hidden = Boolean(q) && !l.dataset.t.includes(q); }); });
+  }
   const S = cfg.steps, idx = S.findIndex((s) => s[0] === step);
   const err = (t) => { const e = fm.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
   const busy = async (fn) => { const b = fm.querySelector('[type=submit]'); const t = b.textContent; b.disabled = true; try { await fn(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };

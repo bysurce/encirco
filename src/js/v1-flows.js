@@ -65,6 +65,10 @@ export function bindCommon(root) {
 
 // ---------- filings data ----------
 const price = (slug) => withPlan(C.D.prices[slug] || null, slug);
+// Share capital: ₦1,000,000 is included; each extra ₦1M (or part of one) adds ₦20,000 (same as enc_share_capital_extra).
+export const scExtra = (sc) => 20000 * Math.max(0, Math.ceil((Number(sc) || 1000000) / 1000000) - 1);
+const SC_OPTS = [100000, 500000, 1000000, 2000000, 3000000, 4000000, 5000000, 10000000, 20000000, 50000000];
+const withSC = (p, sc) => { const x = scExtra(sc); return p && x ? { ...p, total_ngn: p.total_ngn + x, list_ngn: (p.list_ngn ?? p.total_ngn) + x } : p; };
 const bizOf = (f) => C.D.biz.find((b) => b.id === f.business_id) || null;
 async function saveFiling(f, patch = {}) {
   const row = { data: f.data, title: f.title, step: f.step, business_id: f.business_id, ...patch, updated_at: new Date().toISOString() };
@@ -170,7 +174,7 @@ function newFlow(B, f, step) {
   const idx = S.findIndex((s) => s[0] === step);
   const doneUpto = S.findIndex((s) => s[0] === (f?.step || 'type'));
   const href = (k) => `${B}new/${k === 'type' ? '' : k + '/'}${f ? `?id=${f.id}` : ''}`;
-  const pr = price(slug);
+  const pr = slug === 'company' ? withSC(price(slug), d.share_capital) : price(slug);
   const side = `<aside class="sd1">${summary(pr ? { ...pr, gov_label: 'CAC fee' } : null)}${hand()}</aside>`;
   const back = idx > 0 ? href(S[idx - 1][0]) : null;
   const wrap = (title, body, opts = {}) => ({ crumbs: [['Registrations', B], ['New registration']], html: `<div class="fl1">${steps('New registration', S, step, (k, i) => i < Math.max(doneUpto, idx) || (f && i <= doneUpto && k !== step), f ? href : null)}<form class="fm1" novalidate data-flow><h1>${title}</h1>${body}${actions({ back, ...opts })}</form>${side}</div>`, bind: () => bindFlow(B, f, step, S) });
@@ -200,7 +204,8 @@ function newFlow(B, f, step) {
       ${area('Describe it in your own words', 'description', d.description || '', 500, 'We design and sell ready-to-wear clothing for women in Lagos, online and from our studio in Ikeja.')}
       ${field('Registered address', 'street', a.street || '', { ph: '12 Allen Avenue, Ikeja, Lagos', attrs: 'required maxlength="200" autocomplete="street-address"' })}
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
-      ${co ? `${field('Share capital', 'share_capital', d.share_capital ? Number(d.share_capital).toLocaleString('en-NG') : '1,000,000', { pre: '₦', attrs: 'inputmode="numeric" required', hint: 'Minimum ₦100,000' })}${note('Info', 'Share capital above ₦1M adds stamp duty. Most small companies start at ₦1M.')}` : ''}</div>`);
+      ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label>`; })()}
+        <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>`);
   }
   if (step === 'people') {
     const ds = d.directors || [];
@@ -245,6 +250,10 @@ function bindFlow(B, f, step, S) {
   const fm = document.querySelector('[data-flow]'); if (!fm) return;
   bindCommon(fm);
   // Type step: switching between business name and company updates the name label and the order summary straight away.
+  fm.querySelector('[data-sc]')?.addEventListener('change', (e) => {
+    const os = document.querySelector('.sd1 .os1'), p = withSC(price('company'), e.target.value);
+    if (os && p) os.outerHTML = summary({ ...p, gov_label: 'CAC fee' });
+  });
   if (step === 'type') fm.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', () => {
     const co = r.value === 'company';
     const lab = fm.querySelector('input[name=n1]')?.closest('.k-field')?.firstElementChild;

@@ -16,8 +16,8 @@
     f.querySelectorAll('[data-only]').forEach((el) => { el.hidden = el.dataset.only !== k; });
     // One all-in price per service; the government fee is never shown on its own.
     let gov = s.gov, fee = s.fee; const rows = [];
-    if (k === 'company') { const cap = num(f.cap.value); if (cap > 1000000) gov += Math.round((cap - 1000000) * 0.0075); }
-    else if (k === 'trademark') { const c = Math.max(1, Math.min(10, num(f.classes.value) || 1)); gov = s.gov * c; fee = s.fee * c; }
+    if (k === 'company') { const cap = num(f.cap.value); gov += 20000 * Math.max(0, Math.ceil((cap || 1000000) / 1000000) - 1); }
+    else if (k === 'trademark') { const c = Math.max(1, Math.min(45, num(f.classes.value) || 1)); fee = s.fee * c; gov = 60000 + 50000 * (c - 1) - fee - Math.round(fee * 0.075); }
     else if (k === 'annual-returns') { const y = Math.max(1, Math.min(10, num(f.years.value) || 1)); gov = s.gov * y; fee = s.fee * y; }
     const list = gov + fee + Math.round(fee * 0.075);
     // Growth: 10% off our fee and its VAT, the same as the app charges.
