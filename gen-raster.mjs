@@ -25,9 +25,8 @@ ${nest(mark, 760, 190, 560, 560)}
 </svg>`;
 const SRC = 'src/assets/img/og-source.png';
 if (existsSync('brand/thumbnail.png')) {
-  // The thumbnail you supplied (2400 x 1523): keep the whole card and headline, trim the photo above the card,
-  // and copy a 29 px edge on each side to reach 1200 x 630.
-  const b = await sharp('brand/thumbnail.png').extract({ left: 0, top: 140, width: 2400, height: 1290 }).extend({ left: 29, right: 29, extendWith: 'copy' }).toBuffer();
+  // The thumbnail you supplied, already cropped to 2400 x 1260 (1200 x 630 at 2x).
+  const b = await sharp('brand/thumbnail.png').toBuffer();
   await sharp(b).resize(1200, 630, { fit: 'fill' }).jpeg({ quality: 84, mozjpeg: true }).toFile('src/assets/og/share.jpg');
   console.log('share image: brand/thumbnail.png');
 } else if (existsSync(SRC)) {
