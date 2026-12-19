@@ -305,6 +305,16 @@ export const T = {
       footnote("Reply from the admin Inbox. The customer sees your reply straight away, as Queen.").replace("padding:0 0 16px", "padding:0"),
     ] }) };
   },
+  personInvite: (o: { name?: string; inviter: string; company: string; role: string; kind?: string; url: string }): Mail => {
+    const subject = `${o.inviter} invited you to add your details for ${o.company}`;
+    const what = o.kind === "business-name" ? "proprietor" : (o.role || "director").toLowerCase();
+    return { subject, html: layout({ subject, preheader: `Add your details as ${what} so ${o.company} can be registered`, header: { label: "Registration", title: "Add your details", subtitle: o.company }, blocks: [
+      p(`Hi${o.name ? " " + esc(o.name.split(" ")[0]) : ""}, ${esc(o.inviter)} is registering <b>${esc(o.company)}</b> with the Corporate Affairs Commission and added you as ${esc(what)}.`),
+      p("Sign in with this email address to fill in your own details, and upload your NIN slip and signature. It takes about 5 minutes. You only see your own information until you submit."),
+      button("Add my details", o.url),
+      footnote("Not expecting this? You can ignore this email and nothing will be filed for you.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
   contactReply: (o: { name: string; topic: string }): Mail => {
     const subject = "We’ve got your message";
     return { subject, html: layout({ subject, preheader: "A member of the Encirco team will reply within one working day.", header: { label: "Message received", title: `Thanks, ${first(o.name) || "there"}`, subtitle: "We’ll reply within one working day." }, blocks: [
@@ -440,6 +450,12 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       const c = (e.context || {}) as Record<string, string>;
       const m = T.chatAlert({ name: c.full_name || c.email || "A customer", email: c.email || "", business: c.business || "", last: c.last || "", url: `${SITE}/dashboard/ops/inbox/chat/${r.id}/` });
       return send({ to: [team], tag: "chat-alert", idempotencyKey: `chat-alert-${r.id}-${String(r.handed_off_at || "")}`, ...m });
+    }
+    case "person_invite": {
+      const c = (e.context || {}) as Record<string, string>;
+      if (!c.to) return;
+      const m = T.personInvite({ name: c.name, inviter: c.inviter || "Your co-founder", company: c.company || "a new company", role: c.role, kind: c.kind, url: `${SITE}/login/?next=${encodeURIComponent(new URL(c.url).pathname)}&email=${encodeURIComponent(c.to)}` });
+      return send({ to: [c.to], tag: "person-invite", idempotencyKey: `person-invite-${r.id}`, ...m });
     }
     case "contact_request": {
       const s = await settings();

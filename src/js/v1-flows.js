@@ -4,6 +4,7 @@
 // Filings are real rows in enc_filings; payment, name check and submission use the existing RPCs.
 // Nothing here claims a check or a payment that did not happen.
 
+import { personPanel, bindPanel, readPanel, checkPeople, roleLine, stateTag, isDir, isSh, pctOf, sharesTotal } from './v1-people.js';
 let C;
 const REG = ['company', 'business-name'];
 const OTHER_REG = ['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'];
@@ -236,39 +237,61 @@ function newFlow(B, f, step) {
   }
   if (step === 'people') {
     const ds = d.directors || [];
-    const tot = Number(d.share_capital) || 1000000;
-    const row = (p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(pname(p)))}</span><span class="c"><b>${esc(pname(p))}</b><small>${esc(co ? `${p.role || 'Director'}${p.shares ? ` / ${Number(p.shares).toLocaleString('en-NG')} shares, ${Math.round((p.shares / tot) * 100)}%` : ''}` : p.role || 'Proprietor')}</small></span>${p.me ? '<span class="k-pill green">You</span>' : p.email ? '<span class="k-pill grey">Added</span>' : ''}<button type="button" class="ed" data-editp="${i}" aria-label="Edit ${esc(pname(p))}">${ic('Edit', 16)}</button></div>`;
-    return wrap(co ? 'Directors and shareholders' : 'Proprietors', `<div class="cd2"><div class="k-stack" data-people>${ds.map(row).join('') || '<p class="lead">Add everyone who will own or run the business.</p>'}</div>
+    const row = (p, i) => { const [tc, tt] = stateTag(p); return `<div class="pr1"><span class="av1 s36">${esc(C.initials(pname(p) || p.email || '?'))}</span><span class="c"><b>${esc(pname(p) || p.email)}</b><small>${esc(roleLine(p, co))}${p.invite?.status === 'invited' ? ` · invite sent to ${esc(p.email)}` : ''}</small></span><span class="k-pill ${tc}">${tt}</span><button type="button" class="ed" data-editp="${i}" aria-label="Edit ${esc(pname(p))}">${ic('Edit', 16)}</button></div>`; };
+    const shT = sharesTotal(ds);
+    return wrap(co ? 'Directors and shareholders' : 'Proprietors', `<div class="cd2"><div class="k-stack" data-people>${ds.map(row).join('') || `<p class="lead">${co ? 'Add the directors who will run the company and the shareholders who will own it. One person can be both.' : 'Add everyone who will own the business.'}</p>`}</div>
+      ${co && ds.some(isSh) ? `<p class="sht1 ${Math.abs(shT - 100) > 0.05 ? 'bad' : 'ok'}">${ic(Math.abs(shT - 100) > 0.05 ? 'Warning circle' : 'Check circle', 16)}Shares add up to ${shT}%${Math.abs(shT - 100) > 0.05 ? `. ${shT < 100 ? `${Math.round((100 - shT) * 100) / 100}% still to give out.` : 'That’s more than 100%.'}` : ''}</p>` : ''}
       <div data-pform hidden></div>
-      <button class="addl" type="button" data-addp>${ic('Plus', 16)}${co ? 'Add a director or shareholder' : 'Add a proprietor'}</button>
+      <div class="addr1" data-addrow>${co ? `<button class="addl" type="button" data-addp="director">${ic('Plus', 16)}Add a director</button><button class="addl" type="button" data-addp="shareholder">${ic('Plus', 16)}Add a shareholder</button>` : `<button class="addl" type="button" data-addp="proprietor">${ic('Plus', 16)}Add a proprietor</button>`}</div>
       ${co ? select('Company secretary', 'secretary', [['none', 'Not needed for a small company'], ['director', 'One of the directors'], ['other', 'Someone else, we will ask for their details']], d.secretary || 'none') : ''}
-      ${ds.some((p) => !p.me) ? note('User plus', 'Queen contacts each person to collect their ID and signature. You can also upload them on the next step.') : ''}</div>`);
+      ${note('User plus', 'Invite someone and they fill in their own details, NIN slip and signature. They only see their own information until they submit.')}</div>`);
   }
   if (step === 'ids') {
     const ds = d.directors || [];
+    if (f && C.docsFor !== f.id) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
     const have = (who, kind) => (C.docsCache || []).find((x) => x.person === who && x.kind === kind);
     const up = (who, kind, label) => { const doc = have(who, kind); return docRow(`${who}, ${label}`, doc ? `Uploaded ${dm(doc.created_at)}` : `Waiting for ${who.split(' ')[0]}`, Boolean(doc), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${esc(who)}|${kind}"></label>`); };
-    return wrap('IDs and signatures', `<div class="cd2">${ds.map((p) => up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'signature', 'signature')).join('') || '<p class="lead">Add the people on the last step first.</p>'}
+    const waitRow = (p) => `<div class="dr1"><span class="ic">${ic('Mail', 18)}</span><span class="c"><b>${esc(pname(p))}</b><small>Invite sent to ${esc(p.email)}. They upload their own NIN slip and signature.</small></span><span class="k-pill orange">Invited</span></div>`;
+    return wrap('IDs and signatures', `<div class="cd2">${ds.map((p) => (p.invite?.status === 'invited' ? waitRow(p) : up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'signature', 'signature'))).join('') || '<p class="lead">Add the people on the last step first.</p>'}
       ${docRow('Passport photos', 'Taken from the ID, no upload needed', true)}
       ${note('Bell', 'You can pay now. We file once everyone has signed, and remind them every day.')}</div>`);
   }
-  // review
+  // review: everything they entered, section by section, with a way back to change each part.
   const ds = d.directors || [];
   const tot = Number(d.share_capital) || 1000000;
   const pay = f?.payment_status && f.payment_status !== 'unpaid';
+  if (f && C.docsFor !== f.id) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
+  const hasDoc = (p, k) => (C.docsCache || []).some((x) => x.person === pname(p) && x.kind === k);
+  const sec = (title, step2, body) => `<section class="cd2 rv1"><div class="rv1-h"><b>${title}</b>${pay ? '' : `<a class="k-btn ghost sm" href="${href(step2)}" data-link>${ic('Edit', 14)}Edit</a>`}</div>${body}</section>`;
+  const mask = (n) => (n ? `•••••••${String(n).slice(-4)}` : '—');
+  const home = (p) => [[p.house, p.street].filter(Boolean).join(' '), p.city, p.res_state, p.country].filter(Boolean).join(', ');
+  const person = (p) => {
+    const [tc, tt] = stateTag(p);
+    const waiting = p.invite?.status === 'invited';
+    return `<div class="rv1-p"><div class="rv1-ph"><span class="av1 s36">${esc(C.initials(pname(p) || '?'))}</span><span class="c"><b>${esc(pname(p))}</b><small>${esc(roleLine(p, co))}</small></span><span class="k-pill ${tc}">${tt}</span></div>
+      ${waiting ? `<p class="rv1-w">${ic('Mail', 14)}Waiting for ${esc(p.first || 'them')} to add their details. Invite sent to ${esc(p.email)}.</p>` : `<div class="rv1-g">
+        ${dt('Date of birth', esc(p.dob ? dmy(p.dob) : '—'))}${dt('Nationality', esc(p.nationality || '—'))}${p.origin ? dt('State or country of origin', esc(p.origin)) : ''}${p.gender ? dt('Gender', esc(p.gender)) : ''}${p.occupation ? dt('Occupation', esc(p.occupation)) : ''}
+        ${dt('Phone', esc(p.phone || '—'))}${dt('Email', esc(p.email || '—'))}${dt('NIN', esc(mask(p.nin)))}${dt('Home address', esc(home(p) || '—'))}
+        ${dt('NIN slip', hasDoc(p, 'nin') ? 'Uploaded' : '<span class="rv1-m">Not uploaded yet</span>')}${dt('Signature', hasDoc(p, 'signature') ? 'Uploaded' : '<span class="rv1-m">Not uploaded yet</span>')}</div>`}</div>`;
+  };
+  const probs = [checkPeople(ds, co)].filter(Boolean);
+  if (!d.address?.state) probs.push('Add the state of the registered address in Business details.');
+  if (co && (d.names || []).some((n) => !/\b(limited|ltd\.?)\s*$/i.test(String(n).trim()))) probs.push('The company name must end with “Limited”.');
+  const waiting = ds.filter((p) => p.invite?.status === 'invited');
   return {
     crumbs: [['Registrations', B], ['New registration']],
-    html: `<div class="fl1">${steps('New registration', S, 'review', () => true, f ? href : null)}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><div class="cd2">
-      ${dt(co ? 'Company' : 'Business name', esc(fullName(f)))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}
-      ${dt('Type', co ? `Limited company, ${tot <= 1000000 ? 'up to ₦1M shares' : `${N(tot)} shares`}` : 'Business name')}
-      ${dt(co ? 'Directors' : 'Proprietors', esc(ds.filter((p) => co ? /director/i.test(p.role || 'Director') : true).map(pname).join(', ') || '—'))}
-      ${co ? dt('Shareholders', esc(ds.filter((p) => p.shares).map((p) => `${pname(p)} ${Math.round((p.shares / tot) * 100)}%`).join(', ') || '—')) : ''}
-      ${dt('Address', esc(fullAddr(d.address) || '—'))}
-      <hr>
+    html: `<div class="fl1">${steps('New registration', S, 'review', () => true, f ? href : null)}<form class="fm1" novalidate data-flow><h1>Review and pay</h1>
+      <p class="lead">Check everything below before you pay. This is what we send to the Corporate Affairs Commission.</p>
+      ${probs.length ? `<div class="rv1-x">${ic('Warning circle', 18)}<div><b>Fix ${probs.length === 1 ? 'this' : 'these'} before you pay</b>${probs.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>` : ''}
+      ${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
+      ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', esc(N(tot))) : ''}`)}
+      ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc({ none: 'Not needed for a small company', director: 'One of the directors', other: 'Someone else' }[d.secretary || 'none'])) : ''}`)}
+      ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
+      <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
-      ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and the directors agree to this filing.</label>'}
-      ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
-      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
+      ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I’ve checked these details, they’re correct, and everyone named agrees to this filing.</label>'}
+      ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
+      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
 }
@@ -308,7 +331,7 @@ function bindFlow(B, f, step, S) {
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
     if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
-    if (step === 'people' && !(d.directors || []).length) return 'Add at least one person.';
+    if (step === 'people') { const m2 = checkPeople(d.directors || [], f?.filing_slug === 'company'); if (m2) return m2; }
     return '';
   };
   // live name rules
@@ -317,27 +340,48 @@ function bindFlow(B, f, step, S) {
   fm.querySelector('[data-draft]')?.addEventListener('click', () => busy(async () => { if (!f) return; await saveFiling(f, { data: collect() }); C.toast('Draft saved.'); }));
   // people editor
   if (step === 'people') {
-    const box = fm.querySelector('[data-pform]');
+    const box = fm.querySelector('[data-pform]'), addRow = fm.querySelector('[data-addrow]');
     const co = f.filing_slug === 'company';
-    const open = (i) => {
-      const p = i != null ? f.data.directors[i] : { first: '', last: '', role: co ? 'Director and shareholder' : 'Proprietor', email: '', phone: '', shares: '' };
-      box.hidden = false;
-      box.innerHTML = `<div class="cd2" style="box-shadow:inset 0 0 0 1px var(--border-strong)"><div class="ob1-row">${field('First name', 'pf', p.first)}${field('Last name', 'pl', p.last)}</div>${co ? select('Role', 'pr', ['Director and shareholder', 'Director', 'Shareholder'], p.role) : ''}${co ? field('Shares', 'ps', p.shares || '', { attrs: 'inputmode="numeric"' }) : ''}<div class="ob1-row">${field('Email', 'pe', p.email || '', { type: 'email' })}${field('Phone', 'pp', p.phone || '', { type: 'tel' })}</div><div class="acts1">${i != null && !p.me ? '<button class="k-btn ghost md" type="button" data-pdel>Remove</button>' : ''}<span class="sp"></span><button class="k-btn secondary md" type="button" data-pcancel>Cancel</button><button class="k-btn primary md" type="button" data-psave>${i != null ? 'Save' : 'Add'}</button></div></div>`;
-      box.querySelector('[data-pcancel]').onclick = () => { box.hidden = true; box.innerHTML = ''; };
-      box.querySelector('[data-pdel]')?.addEventListener('click', () => busy(async () => { f.data.directors.splice(i, 1); await saveFiling(f); C.render(); }));
-      box.querySelector('[data-psave]').onclick = () => busy(async () => {
-        const g = (n) => String(box.querySelector(`[name=${n}]`)?.value || '').trim();
-        const np = { ...p, id: p.id || crypto.randomUUID(), first: g('pf'), last: g('pl'), email: g('pe'), phone: g('pp') };
-        if (co) { np.role = g('pr'); np.shares = Number(g('ps').replace(/[^\d]/g, '')) || 0; }
-        if (!np.first || !np.last) return err('Add their first and last name.');
-        f.data.directors = f.data.directors || [];
-        if (i != null) f.data.directors[i] = np; else f.data.directors.push(np);
-        if (co) f.data.shareholders = f.data.directors.filter((x) => x.shares).map((x) => ({ name: pname(x), shares: x.shares }));
-        await saveFiling(f); C.render();
-      });
-      box.querySelector('input')?.focus();
+    const perr = (t) => { const e = box.querySelector('[data-perr]'); if (e) e.textContent = t || ''; };
+    const close = () => { box.hidden = true; box.innerHTML = ''; addRow.hidden = false; };
+    const open = (i, kind0) => {
+      const p = i != null ? f.data.directors[i] : { id: (crypto.randomUUID?.() || 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)), role: kind0 === 'director' ? 'Director' : kind0 === 'shareholder' ? 'Shareholder' : 'Proprietor' };
+      const kind = co ? (i != null ? (isDir(p) ? 'director' : 'shareholder') : kind0) : 'proprietor';
+      box.hidden = false; addRow.hidden = true;
+      box.innerHTML = personPanel(p, { kind, co, editing: i != null });
+      bindCommon(box); bindPanel(box, p, kind);
+      box.querySelector('[data-pcancel]').onclick = close;
+      box.querySelector('[data-pdel]')?.addEventListener('click', () => busy(async () => { f.data.directors.splice(i, 1); if (co) syncShares(); await saveFiling(f); C.render(); }));
+      box.querySelector('[data-psave]').onclick = () => {
+        perr('');
+        const r = readPanel(box, p, kind, co);
+        if (r.error) return perr(r.error);
+        const b = box.querySelector('[data-psave]'); const t = b.textContent; b.disabled = true; b.textContent = 'Saving…';
+        (async () => {
+          f.data.directors = f.data.directors || [];
+          if (i != null) f.data.directors[i] = r.person; else f.data.directors.push(r.person);
+          if (co) syncShares();
+          await saveFiling(f);
+          if (r.invite) {
+            const { error } = await C.sb.rpc('enc_invite_person', { p_filing: f.id, p_person: r.person.id, p_email: r.invite });
+            if (error) throw error;
+            const { data } = await C.sb.from('enc_filings').select('data').eq('id', f.id).single();
+            if (data) f.data = data.data;
+            C.toast(`Invite sent to ${r.invite}.`);
+          }
+          C.render();
+        })().catch((e) => { perr(C.friendly(e)); b.disabled = false; b.textContent = t; });
+      };
+      box.querySelector('input:not([type=radio]):not([type=checkbox])')?.focus();
+      box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
-    fm.querySelector('[data-addp]').addEventListener('click', () => open(null));
+    // Share counts for the forms, worked out from each shareholder's percentage of the share capital.
+    const syncShares = () => {
+      const tot = Number(f.data.share_capital) || 1000000;
+      for (const x of f.data.directors) x.shares = isSh(x) ? Math.round((tot * pctOf(x)) / 100) : 0;
+      f.data.shareholders = f.data.directors.filter(isSh).map((x) => ({ name: pname(x), shares: x.shares, pct: pctOf(x) }));
+    };
+    fm.querySelectorAll('[data-addp]').forEach((b) => b.addEventListener('click', () => open(null, b.dataset.addp)));
     fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
   }
   // uploads
@@ -381,7 +425,7 @@ function bindFlow(B, f, step, S) {
       ff.step = S[idx + 1][0];
       ff.title = `Register ${d.names?.[0] || ''}`.trim();
       await saveFiling(ff, { data: ff.data });
-      if (step === 'people' || step === 'ids') { const { data } = await C.sb.from('enc_documents').select('*').eq('filing_id', ff.id); C.docsCache = data || []; }
+      if (step === 'people' || step === 'ids') { const { data } = await C.sb.from('enc_documents').select('*').eq('filing_id', ff.id); C.docsCache = data || []; C.docsFor = ff.id; }
       C.nav(nextHref(ff));
     });
   });
@@ -447,7 +491,7 @@ function record(B, f, tab, cfg) {
       <div class="rc1-tabs"><nav class="k-tabs" aria-label="${esc(cfg.label)}">${tabs.map(([k, t]) => `<a href="${B}${f.id}/${k === 'overview' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav></div>
       <div class="rc1-b">${body}</div></div>
       <aside class="rc1-p"><div class="ag1"><span class="l">Your agent</span><div class="row"><img class="ph" src="/assets/img/queen.png" alt="" width="40" height="40"><span><b>${esc(agent)}</b><small>${esc(cfg.role)}</small></span></div><p>${esc(C.agentLine())}</p><button class="k-btn secondary md block" type="button" data-queen="${esc(name)}">${ic('Chat', 18)}Message Queen</button></div>
-      ${cfg.people && ds.length ? `<h3>Properties</h3><h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(co ? `${/director/i.test(p.role || '') ? 'Director' : 'Shareholder'}${p.shares && tot ? `, ${Math.round((p.shares / tot) * 100)}%` : ''}` : 'Proprietor')}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
+      ${cfg.people && ds.length ? `<h3>Properties</h3><h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(roleLine(p, co))}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
       <h4>Details</h4>${cfg.props(f).map(([k, v]) => dt(k, esc(v))).join('')}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
     bind: () => {
       document.querySelector('[data-msg]')?.addEventListener('submit', async (e) => {

@@ -1,6 +1,7 @@
 // Encirco V1 web app: Kit / Sidebar + Kit / App header shell and the V1 · 02 Home page (Figma 412:265):
 // Home (with plan banners from V1 · 01 10a–10c), Start something new, Notifications, Search (⌘K) and the business switcher.
 // Everything shown comes from the account: profile, businesses, filings and filing events.
+import { invitePage } from './v1-people.js';
 import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } from './sb.js';
 import { ic } from './v1-icons.js';
 import { install as installFlows } from './v1-flows.js';
@@ -179,6 +180,7 @@ function home() {
   const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
   return `<div class="ct1">
     <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
+    ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
     ${perks ? `<div class="pk1">${perks}</div>` : ''}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
@@ -446,16 +448,21 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return location.replace(`/login/?next=${encodeURIComponent(location.pathname)}`);
   D.user = session.user;
-  const [pr, bz, fs, pc, inv, acc] = await Promise.all([
+  // Someone invited to add their director details: show only that, whether or not they've set up Encirco themselves.
+  const invM = location.pathname.match(/^\/dashboard\/director\/([0-9a-f-]{36})\/?$/);
+  if (invM) return invitePage(CTX, invM[1]);
+  const [pr, bz, fs, pc, inv, acc, pinv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     sb.from('enc_businesses').select('id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').order('created_at'),
     sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').order('created_at', { ascending: false }),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
     sb.rpc('enc_my_access'),
+    sb.rpc('enc_my_person_invites'),
   ]);
   D.profile = pr.data || {};
-  if (!D.profile.onboarded_at) return location.replace('/signup/');
+  D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
+  if (!D.profile.onboarded_at) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
   D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || []; D.access = acc.data || {};
   (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
   if (D.filings.length) {
