@@ -85,7 +85,8 @@
         <tr><td><code>upload_document</code></td><td>NIN slip, signature or passport photo (base64).</td><td>No</td></tr>
         <tr><td><code>list_documents</code></td><td>Documents, and a download link for one.</td><td>No</td></tr>
         <tr><td><code>check_readiness</code></td><td>What’s missing before it can be filed.</td><td>No</td></tr>
-        <tr><td><code>submit_incorporation</code></td><td>Send it for filing with the Corporate Affairs Commission. Bills your partner account in live mode.</td><td><b>Yes</b></td></tr>
+        <tr><td><code>submit_incorporation</code></td><td>Send it for filing with the Corporate Affairs Commission. In live mode the price comes out of your prepaid wallet.</td><td><b>Yes</b></td></tr>
+        <tr><td><code>get_wallet</code></td><td>Wallet balance and recent top-ups and charges.</td><td>No</td></tr>
         <tr><td><code>list_queries, answer_query</code></td><td>See and fix anything the registry needs.</td><td>No</td></tr>
         <tr><td><code>get_timeline</code></td><td>The registration’s history.</td><td>No</td></tr>
         <tr><td><code>advance_test_incorporation</code></td><td>Test keys only: move a registration through every status.</td><td>No</td></tr>
@@ -94,7 +95,7 @@
   </div>
 
   <h2 id="safety">Safety &amp; approvals</h2>
-  <p class="w-callout">An agent can check, draft and prepare, but it can’t file on its own. <code>submit_incorporation</code> first returns a summary with the price. The agent has to show it to you and call again with <code>confirm: true</code> only after you say yes.</p>
+  <p class="w-callout">An agent can check, draft and prepare, but it can’t file on its own. <code>submit_incorporation</code> first returns a summary with the price and your wallet balance, and stops if the balance is too low. The agent has to show it to you and call again with <code>confirm: true</code> only after you say yes.</p>
   <ul class="w-checks">
     <li>[[i:check]]<span>Read-only keys can only use the look-up tools.</span></li>
     <li>[[i:check]]<span>Everything an agent does goes through the Encirco API, so the same checks, limits (120 requests a minute per key), logs and webhooks apply.</span></li>

@@ -193,7 +193,7 @@ const KINDS = {
   },
   developer: {
     label: 'Developer', home: 'overview',
-    nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['usage', 'Usage & billing', 'credit-card'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['wallet', 'Wallet', 'wallet'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
 };
 const envName = () => (S.env === 'live' ? 'live' : 'sandbox');
@@ -393,7 +393,7 @@ async function route() {
   const fn = {
     requests: arg ? () => bankDetail(arg) : bankList, opened: bankOpened, kyc: bankKyc, reports: () => soon('Reports', 'Monthly reports on requests and accounts opened aren’t ready yet. Use Export CSV on Requests in the meantime.'),
     dashboard: resellerDash, clients: resellerClients, commissions: resellerCommissions, branding: resellerBranding,
-    overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, usage: () => soon('Usage & billing', 'Request counts and invoices for the API aren’t reported here yet. Email hello@encir.co for a usage statement.'),
+    overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, wallet: devWallet,
     team, settings,
   }[page];
   await fn();
@@ -864,7 +864,7 @@ function bindCopies() {
 async function devOverview() {
   crumb([['Overview']]);
   loading();
-  const [k, w] = await Promise.all([apiKeys(), hooks()]);
+  const [k, w, bal] = await Promise.all([apiKeys(), hooks(), walletBalance()]);
   const d = await deliveries((w.data || []).map((x) => x.id));
   const since = Date.now() - 30 * 86400e3;
   const recent = (d.data || []).filter((x) => new Date(x.at) > since);
@@ -873,7 +873,7 @@ async function devOverview() {
   view().innerHTML = `${pausedBanner()}
     ${head('Build on Encirco', 'Check names and file with Encirco from your own app with the REST API, or let AI agents do it over MCP.', envToggle())}
     <div class="pp-kpis">
-      ${kpi('API requests · 30 days', DASH, 'Not reported yet')}
+      ${kpi('Wallet balance', bal.error ? DASH : ngn(bal.balance), bal.error ? '' : `<a class="pp-acc-t" href="${BASE}wallet/">Top up</a>`, bal.balance < 50000 && !bal.error ? 'pp-warn-t' : '')}
       ${kpi('Error rate', DASH, 'Not reported yet')}
       ${kpi(`Active ${envName()} keys`, k.error ? DASH : active.length, k.error ? '' : active.length ? `Newest ${esc(day(active[0].created_at))}` : 'Create one below')}
       ${kpi('Webhook success · 30 days', recent.length ? `${Math.round((ok / recent.length) * 100)}%` : DASH, recent.length ? `${recent.length} deliveries` : 'No deliveries yet', recent.length && ok < recent.length ? 'pp-warn-t' : 'pp-ok-t')}
@@ -897,6 +897,114 @@ function devMcp() {
   crumb([['MCP server']]);
   view().innerHTML = `${head('MCP server', 'Connect Claude, ChatGPT or your own agent to Encirco.')}<div class="pp-cols"><div class="l">${mcpCard()}</div><div class="r w380">${quickCard()}</div></div>`;
   bindCopies();
+}
+
+// ======================================================================
+// Developer · Wallet: prepaid balance that live API / MCP registrations are paid from
+// ======================================================================
+const WKIND = { topup: ['Top-up', 'ok'], charge: ['Registration', 'info'], refund: ['Refund', 'ok'], adjustment: ['Adjustment', ''] };
+async function walletBalance() {
+  const { data, error } = await sb.rpc('enc_wallet_balance', { p_partner: S.p.id });
+  return { balance: Number(data) || 0, error };
+}
+const ledger = () => load('ledger', () => sb.from('enc_wallet_ledger').select('id, livemode, amount_ngn, kind, filing_id, reference, note, created_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(1000));
+const TOPUPS = [50000, 100000, 250000, 500000];
+let topupAmt = 100000;
+async function devWallet() {
+  crumb([['Wallet']]);
+  loading();
+  // Back from Paystack: confirm the payment before showing the balance.
+  const qs = new URLSearchParams(location.search);
+  const ref = qs.get('reference') || qs.get('trxref');
+  let back = '';
+  if (ref) {
+    history.replaceState(null, '', location.pathname);
+    const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'verify', reference: ref } });
+    back = !error && data?.status === 'paid' ? 'ok' : 'wait';
+    S.cache.ledger = null;
+  }
+  const [{ data: rows, error }, bal] = await Promise.all([ledger(), walletBalance()]);
+  const live = rows.filter((r) => r.livemode);
+  const test = rows.filter((r) => !r.livemode);
+  const month = live.filter((r) => r.kind === 'charge' && sameMonth(r.created_at));
+  const spent = -month.reduce((a, r) => a + Number(r.amount_ngn), 0);
+  const lastTop = live.find((r) => r.kind === 'topup' || (r.kind === 'adjustment' && r.amount_ngn > 0));
+  // Running balance, newest first.
+  let run = bal.balance;
+  const withBal = live.map((r) => { const after = run; run -= Number(r.amount_ngn); return { ...r, after }; });
+  const v = view();
+  v.innerHTML = `${pausedBanner()}
+    ${head('Wallet', 'Live registrations through the API and MCP are paid from this balance, at the same all-in price as the app. Test keys never charge it.', `<button class="pp-sbtn line" type="button" data-export ${live.length ? '' : 'disabled'}>Download statement</button>`)}
+    ${back === 'ok' ? '<div class="pp-note ok" role="status">Payment received. Your balance is updated.</div>' : back === 'wait' ? '<div class="pp-note" role="status">We’re still waiting for Paystack to confirm that payment. It shows here as soon as it does; refresh in a minute.</div>' : ''}
+    <div class="pp-kpis">
+      ${kpi('Balance', bal.error ? DASH : ngn(bal.balance), bal.error ? '' : bal.balance < 50000 ? 'Top up to keep filing' : 'Available to spend', bal.error ? '' : bal.balance < 50000 ? 'pp-warn-t' : 'pp-ok-t')}
+      ${kpi('Spent this month', error ? DASH : ngn(spent), error ? '' : `${month.length} registration${month.length === 1 ? '' : 's'}`)}
+      ${kpi('Last top-up', lastTop ? ngn(lastTop.amount_ngn) : DASH, lastTop ? esc(day(lastTop.created_at)) : 'None yet')}
+      ${kpi('Registrations paid', error ? DASH : String(live.filter((r) => r.kind === 'charge').length), 'All time, through the API and MCP')}
+    </div>
+    <div class="pp-cols">
+      <div class="l">
+        <section class="pp-box"><div class="hd"><h2>History</h2></div>
+          ${error ? failed(error) : !live.length ? empty('wallet', 'No transactions yet', 'Top-ups, registrations and refunds show here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="r">Amount</th><th class="r">Balance</th></tr></thead><tbody>
+            ${withBal.map((r) => { const [t, c] = WKIND[r.kind] || [r.kind, '']; return `<tr><td>${esc(dayTime(r.created_at))}</td><td>${esc(r.note || t)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td class="r ${r.amount_ngn > 0 ? 'pp-ok-t' : ''}">${r.amount_ngn > 0 ? '+' : '−'}${ngn(Math.abs(r.amount_ngn))}</td><td class="r">${ngn(r.after)}</td></tr>`; }).join('')}
+          </tbody></table></div>`}
+        </section>
+        ${test.length ? `<section class="pp-box"><div class="hd"><h2>Test top-ups</h2></div><p class="note">Card payments were in Paystack test mode for these, so they aren’t real money and don’t count towards your balance: ${test.slice(0, 5).map((r) => `${ngn(r.amount_ngn)} on ${esc(day(r.created_at))}`).join(', ')}${test.length > 5 ? '…' : ''}.</p></section>` : ''}
+      </div>
+      <div class="r w380">
+        <section class="pp-box pp-topup"><div class="hd"><h2>Top up</h2></div>
+          <form class="pp-fields" data-topup novalidate>
+            <div class="pp-amts" role="radiogroup" aria-label="Amount">${TOPUPS.map((a) => `<button type="button" role="radio" aria-checked="${topupAmt === a}" data-amt="${a}">${ngn(a)}</button>`).join('')}</div>
+            <label><span>Or enter an amount</span><input class="pp-in" name="amount" inputmode="numeric" placeholder="₦10,000 or more" value="${TOPUPS.includes(topupAmt) ? '' : esc(String(topupAmt))}"></label>
+            <p class="pp-msg"></p>
+            <button class="pp-btn pp-btn-acc" type="submit" style="width:100%">Pay ${ngn(topupAmt)}</button>
+            <p class="note" style="margin:0">Card, bank transfer or USSD, secured by Paystack. A company registration costs from ₦50,000 all in. Prefer to pay by bank transfer? Email <a class="pp-acc-t" href="${mailto(`Wallet top-up for ${S.p.name}`)}">${DESK}</a> and we’ll add it once it arrives.</p>
+          </form>
+        </section>
+        ${S.staff ? `<section class="pp-box"><div class="hd"><h2>Add or remove funds</h2></div>
+          <form class="pp-fields" data-adjust novalidate>
+            <p class="note" style="margin:0">Encirco finance only. Record a bank transfer received, or correct the balance. Use a minus sign to remove funds.</p>
+            <label><span>Amount (₦)</span><input class="pp-in" name="amount" inputmode="numeric" placeholder="e.g. 250000 or -70000"></label>
+            <label><span>Note</span><input class="pp-in" name="note" maxlength="300" placeholder="e.g. GTBank transfer, ref 0123456789"></label>
+            <p class="pp-msg"></p>
+            <button class="pp-sbtn acc" type="submit">Save</button>
+          </form></section>` : ''}
+      </div>
+    </div>`;
+  const form = $('[data-topup]', v);
+  const btn = $('button[type=submit]', form);
+  const amtIn = form.elements.amount;
+  const parseAmt = (x) => Math.round(Number(String(x).replace(/[₦,\s]/g, '')));
+  const sync = () => { btn.textContent = `Pay ${ngn(topupAmt)}`; $$('[data-amt]', form).forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.amt) === topupAmt && !amtIn.value))); };
+  $$('[data-amt]', form).forEach((b) => b.addEventListener('click', () => { amtIn.value = ''; topupAmt = Number(b.dataset.amt); sync(); }));
+  amtIn.addEventListener('input', () => { const n = parseAmt(amtIn.value); if (n > 0) topupAmt = n; sync(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('.pp-msg', form);
+    if (!(topupAmt >= 10000)) return say(msg, 'Top up at least ₦10,000.');
+    if (topupAmt > 50000000) return say(msg, 'Top up at most ₦50,000,000 at a time.');
+    btn.disabled = true; btn.textContent = 'Opening Paystack…';
+    const { data, error: er } = await sb.functions.invoke('paystack', { body: { action: 'wallet_init', partner_id: S.p.id, amount: topupAmt, return_to: location.origin + BASE + 'wallet/' } });
+    const url = safeUrl(data?.url);
+    if (er || !url) { btn.disabled = false; sync(); return say(msg, data?.error || 'We couldn’t open Paystack. Try again, or email hello@encir.co.'); }
+    location.href = url;
+  });
+  const adj = $('[data-adjust]', v);
+  if (adj) adj.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('.pp-msg', adj);
+    const amount = parseAmt(adj.elements.amount.value);
+    const note = adj.elements.note.value.trim();
+    if (!amount) return say(msg, 'Enter an amount.');
+    if (note.length < 3) return say(msg, 'Add a note, e.g. the bank transfer reference.');
+    const b = $('button[type=submit]', adj); b.disabled = true;
+    const { error: er } = await sb.rpc('enc_wallet_adjust', { p_partner: S.p.id, p_amount: amount, p_note: note });
+    b.disabled = false;
+    if (er) return say(msg, friendly(er));
+    S.cache.ledger = null; devWallet();
+  });
+  $('[data-export]', v).addEventListener('click', () => csv(`${S.p.slug || 'encirco'}-wallet-statement.csv`, ['Date', 'Description', 'Type', 'Amount (NGN)', 'Balance (NGN)', 'Reference'],
+    withBal.map((r) => [r.created_at.slice(0, 19).replace('T', ' '), r.note || '', (WKIND[r.kind] || [r.kind])[0], Number(r.amount_ngn), r.after, r.reference || r.filing_id || ''])));
 }
 
 // ======================================================================

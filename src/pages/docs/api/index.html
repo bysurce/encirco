@@ -16,7 +16,7 @@
     <li><b>Create an incorporation</b> with the proposed names, business details and people. It starts as a <code>draft</code>.</li>
     <li><b>Add each person’s details</b> yourself, or <b>invite them</b> by email to add their own (and their NIN slip and signature).</li>
     <li><b>Upload documents</b>: NIN slip, signature and passport photo for each person.</li>
-    <li><b>Check readiness</b>, then <b>submit</b>. Live registrations are billed to your partner account.</li>
+    <li><b>Check readiness</b>, then <b>submit</b>. Live registrations are paid from your prepaid <a href="#wallet">wallet</a>.</li>
     <li><b>Listen to webhooks</b> as it moves through <code>submitted</code> → <code>filed</code> → <code>registered</code>. If the registry needs something, you get <code>incorporation.action_required</code> and a <b>query</b> to answer.</li>
   </ol>
 
@@ -36,7 +36,7 @@
     <thead><tr><th style="width:200px">Key</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>enc_test_…</code></td><td>Test mode. Nothing is filed and nobody is emailed. Move registrations through every status with <a href="#test">the advance endpoint</a>.</td></tr>
-      <tr><td><code>enc_live_…</code></td><td>Live mode. Registrations are filed with the Corporate Affairs Commission and billed to your partner account.</td></tr>
+      <tr><td><code>enc_live_…</code></td><td>Live mode. Registrations are filed with the Corporate Affairs Commission and paid from your prepaid wallet.</td></tr>
       <tr><td>Read-only key</td><td>Can use <code>GET</code> endpoints only. Any change returns <code>403 read_only_key</code>.</td></tr>
     </tbody>
   </table></div>
@@ -71,6 +71,7 @@
     <tbody>
       <tr><td>400</td><td><code>invalid_request_error</code></td><td>A field is missing or not allowed. See <code>code</code> and <code>param</code>.</td></tr>
       <tr><td>401</td><td><code>authentication_error</code></td><td>Missing, invalid or revoked key.</td></tr>
+      <tr><td>402</td><td><code>payment_error</code></td><td><code>insufficient_funds</code> on submit: your wallet is short. Includes <code>balance</code>, <code>amount</code>, <code>shortfall</code> and <code>top_up_url</code>.</td></tr>
       <tr><td>403</td><td><code>permission_error</code></td><td>Read-only key, partner paused or not yet active for live, or a test-only endpoint called with a live key.</td></tr>
       <tr><td>404</td><td><code>invalid_request_error</code></td><td><code>resource_missing</code>: no such incorporation, person, document or query in this mode.</td></tr>
       <tr><td>409</td><td><code>invalid_request_error</code></td><td>The change conflicts with the current state, e.g. editing after submitting (<code>incorporation_not_editable</code>).</td></tr>
@@ -251,7 +252,7 @@
     </tbody>
   </table></div>
   <p>Submitting checks the same rules as the Encirco app: names end with “Limited” for companies, a description, the registered address and state, at least one director and one shareholder, shares adding up to 100%, and every person either complete or invited. If anything’s missing you get <code>422 incorporation_incomplete</code> with the <code>problems</code> list. People who were invited can finish after you submit; we file once everyone is in.</p>
-  <p><b>Payment.</b> Live registrations are billed to your partner account at the price from <a href="#prices">prices</a> (<code>payment.method: "partner_account"</code>). In test mode they’re marked paid straight away.</p>
+  <p><b>Payment.</b> Submitting a live registration takes its all-in price (from <a href="#prices">prices</a>) from your prepaid <a href="#wallet">wallet</a> in the same step, and marks it paid (<code>payment.method: "partner_account"</code>). If the balance is too low, nothing is submitted and you get <code>402 insufficient_funds</code>. In test mode they’re marked paid straight away and your wallet isn’t touched.</p>
 
   <h2 id="queries">Queries</h2>
   <p>When the registry or our team needs something, we raise a query on the exact part that needs fixing: a field (like the description), a person’s detail (like a NIN), or a document. The registration moves to <code>action_required</code> and you get a <code>query.created</code> webhook. Answer with text, or by uploading a document and sending its id.</p>
@@ -292,6 +293,24 @@
 
   <h2 id="prices">Prices</h2>
   <p><span class="w-ep"><b>GET</b>/v1/prices</span> One all-in price per service in naira, with the typical time.</p>
+
+  <h2 id="wallet">Wallet</h2>
+  <p>Live registrations are paid from a prepaid wallet. Top it up in the Partner portal under Wallet, by card, bank transfer or USSD through Paystack, or ask us to add a bank transfer. If we refund a registration, the money goes back into the wallet.</p>
+  <p><span class="w-ep"><b>GET</b>/v1/wallet</span> Your live balance in naira and the latest transactions (<code>limit</code> up to 100, default 20). Test keys can read it too; they never charge it.</p>
+<pre class="w-res">{
+  "object": "wallet",
+  "balance": 180000,
+  "currency": "NGN",
+  "charged_in_this_mode": true,
+  "top_up_url": "https://encir.co/partners/wallet/",
+  "transactions": [
+    { "object": "wallet_transaction", "type": "charge", "amount": -70000,
+      "incorporation_id": "1a8d36be-…", "description": "Registration submitted", "created_at": "…" },
+    { "object": "wallet_transaction", "type": "topup", "amount": 250000, "reference": "ps_encw-…",
+      "description": "Top-up by Paystack", "created_at": "…" }
+  ]
+}</pre>
+  <p>Transaction <code>type</code> is <code>topup</code>, <code>charge</code>, <code>refund</code> or <code>adjustment</code>. Charges are negative. If a submit fails with <code>402</code>, top up and call submit again; it’s safe to retry.</p>
 
   <h2 id="webhooks">Webhooks</h2>
   <p>We POST an event to your URL whenever something happens to a registration you created. Add endpoints in the Partner portal or with the API. Test-mode endpoints only get test events.</p>
@@ -405,6 +424,7 @@ if (ready) await api(`/incorporations/${inc.id}/submit`, "POST");
   <a href="#queries">Queries</a>
   <a href="#names">Name check</a>
   <a href="#prices">Prices</a>
+  <a href="#wallet">Wallet</a>
   <a href="#webhooks">Webhooks</a>
   <a href="#test">Test mode</a>
   <a href="#flow">Full flow</a>

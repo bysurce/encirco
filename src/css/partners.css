@@ -273,7 +273,7 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 
 /* ---------- narrow ---------- */
 @media (max-width:1180px){
-  .pp-cols{flex-direction:column}
+  .pp-cols{flex-direction:column;align-items:stretch}
   .pp-cols>.r,.pp-cols>.r.w320,.pp-cols>.r.w380{flex-basis:auto;width:100%}
 }
 @media (max-width:1000px){
@@ -302,3 +302,11 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .pp-menu .pp-menu-ft button{display:inline;width:auto;padding:0;color:var(--pp-acc,#0061fe);font-size:12px}
 .pp-menu .pp-menu-ft button:hover{background:none;text-decoration:underline}
 .pp-sec{margin-top:4px;font-size:12px;color:var(--pp-t3)}.pp-sec summary{cursor:pointer}.pp-sec code{display:block;margin-top:4px;overflow-wrap:anywhere;user-select:all;color:var(--pp-t1)}
+/* Wallet */
+.pp-note{margin:0 0 16px;padding:10px 12px;border-radius:8px;background:var(--pp-info-bg);color:var(--pp-info);font-size:13px;line-height:18px}
+.pp-note.ok{background:var(--pp-ok-bg);color:var(--pp-ok)}
+.pp-amts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pp-amts button{height:40px;border-radius:8px;border:1px solid var(--pp-border);background:var(--pp-surface);color:var(--pp-t1);font:inherit;font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
+.pp-amts button:hover{background:var(--pp-subtle)}
+.pp-amts button[aria-checked="true"]{border-color:var(--pp-acc);box-shadow:inset 0 0 0 1px var(--pp-acc);color:var(--pp-acc-t)}
+.pp-topup .pp-fields{padding-bottom:16px}

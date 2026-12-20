@@ -49,6 +49,9 @@ const TOOLS = [
   { name: "check_names", title: "Check business names", annotations: RO,
     description: "Check up to 5 proposed names against Encirco records and CAC naming rules before registering. Results: likely_available, needs_consent (regulated words like Bank), unlikely (only generic words) or unavailable. Company names must end with Limited.",
     inputSchema: { type: "object", required: ["names"], properties: { type: { type: "string", enum: ["company", "business_name"], default: "company" }, names: { type: "array", items: { type: "string" }, maxItems: 5 } } } },
+  { name: "get_wallet", title: "Check the wallet balance", annotations: RO,
+    description: "The partner's prepaid Encirco wallet: balance in naira and recent top-ups and charges. Live submissions are paid from it; test keys never charge it.",
+    inputSchema: { type: "object", properties: {} } },
   { name: "get_prices", title: "Get prices", annotations: RO,
     description: "All-in prices in naira (government fees, Encirco fee and VAT) and typical times for each service.",
     inputSchema: { type: "object", properties: {} } },
@@ -121,7 +124,7 @@ async function api(key: string, method: string, path: string, body?: Any) {
   return { ok: r.ok, status: r.status, json };
 }
 
-function summary(inc: Any) {
+function summary(inc: Any, wallet?: Any) {
   const ppl = (inc.people || []).map((p: Any) => `- ${p.full_name || p.email}: ${p.roles?.join(" and ")}${p.ownership_percent ? `, ${p.ownership_percent}%` : ""} (${p.details_status})`).join("\n");
   return [
     `${inc.type === "company" ? "Company" : "Business name"}: ${(inc.names || []).join(" / ")}`,
@@ -130,7 +133,7 @@ function summary(inc: Any) {
     inc.type === "company" ? `Share capital: ₦${Number(inc.share_capital || 0).toLocaleString("en-NG")}` : "",
     `People:\n${ppl || "- none"}`,
     `Witness: ${inc.witness?.provided_by === "you" ? inc.witness.name : "Encirco"}`,
-    `Price, all in: ₦${Number(inc.payment?.amount || 0).toLocaleString("en-NG")}${inc.livemode ? " (billed to your partner account)" : " (test mode, nothing is charged or filed)"}`,
+    `Price, all in: ₦${Number(inc.payment?.amount || 0).toLocaleString("en-NG")}${inc.livemode ? ` (paid from your Encirco wallet${wallet ? `, balance ₦${Number(wallet.balance).toLocaleString("en-NG")}` : ""})` : " (test mode, nothing is charged or filed)"}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -140,6 +143,7 @@ async function callTool(key: string, name: string, a: Any): Promise<{ text: stri
   switch (name) {
     case "check_names": r = await api(key, "POST", "names/check/", { type: a.type || "company", names: a.names }); break;
     case "get_prices": r = await api(key, "GET", "prices/"); break;
+    case "get_wallet": r = await api(key, "GET", "wallet/"); break;
     case "create_incorporation": r = await api(key, "POST", "incorporations/", pick(a, ["type", "names", "business", "share_capital", "people", "witness", "secretary", "external_ref", "metadata"])); break;
     case "update_incorporation": r = await api(key, "PATCH", `incorporations/${id}/`, pick(a, ["names", "business", "share_capital", "witness", "secretary", "external_ref", "metadata"])); break;
     case "get_incorporation": r = await api(key, "GET", `incorporations/${id}/`); break;
@@ -160,7 +164,10 @@ async function callTool(key: string, name: string, a: Any): Promise<{ text: stri
       if (cur.json.status !== "draft") return { text: `Already submitted. Status: ${cur.json.status}.`, data: cur.json };
       const ready = await api(key, "GET", `incorporations/${id}/readiness/`);
       if (ready.ok && !ready.json.ready) return { text: `Not ready to submit yet:\n${ready.json.problems.map((p: Any) => `- ${p.message}`).join("\n")}`, data: ready.json, isError: true };
-      if (a.confirm !== true) return { text: `Ready to file. Show this to the user and ask them to approve before calling submit_incorporation again with confirm:true.\n\n${summary(cur.json)}`, data: { requires_confirmation: true, incorporation: cur.json } };
+      const wal = cur.json.livemode ? await api(key, "GET", "wallet/") : null;
+      const price = Number(cur.json.payment?.amount || 0);
+      if (wal?.ok && Number(wal.json.balance) < price) return { text: `The Encirco wallet has ₦${Number(wal.json.balance).toLocaleString("en-NG")}, and this registration costs ₦${price.toLocaleString("en-NG")}. Ask the user to top up at ${wal.json.top_up_url}, then try again.`, data: { insufficient_funds: true, wallet: wal.json, incorporation: cur.json }, isError: true };
+      if (a.confirm !== true) return { text: `Ready to file. Show this to the user and ask them to approve before calling submit_incorporation again with confirm:true.\n\n${summary(cur.json, wal?.ok ? wal.json : undefined)}`, data: { requires_confirmation: true, incorporation: cur.json, wallet: wal?.ok ? wal.json : null } };
       r = await api(key, "POST", `incorporations/${id}/submit/`); break;
     }
     case "list_queries": r = await api(key, "GET", `incorporations/${id}/queries/${a.status ? "?status=" + enc(a.status) : ""}`); break;
@@ -172,12 +179,13 @@ async function callTool(key: string, name: string, a: Any): Promise<{ text: stri
   if (!r.ok) {
     const e = r.json?.error || {};
     const probs = Array.isArray(e.problems) ? "\n" + e.problems.map((p: Any) => `- ${p.message}`).join("\n") : "";
-    return { text: `${e.message || `Request failed (${r.status})`}${e.param ? ` [${e.param}]` : ""}${probs}`, data: r.json, isError: true };
+    return { text: `${e.message || `Request failed (${r.status})`}${e.param ? ` [${e.param}]` : ""}${probs}${e.top_up_url ? `\nTop up: ${e.top_up_url}` : ""}`, data: r.json, isError: true };
   }
   const j = r.json;
   let text = "";
   if (j?.object === "incorporation") text = `${j.names?.[0]} · ${j.status}${j.registration?.rc_number ? ` · RC ${j.registration.rc_number}` : ""}${j.open_queries ? ` · ${j.open_queries} open quer${j.open_queries === 1 ? "y" : "ies"}` : ""} · id ${j.id}`;
   else if (j?.object === "list") text = `${j.data.length} result${j.data.length === 1 ? "" : "s"}${j.has_more ? " (more available)" : ""}`;
+  else if (j?.object === "wallet") text = `Wallet balance: ₦${Number(j.balance).toLocaleString("en-NG")}${j.charged_in_this_mode ? "" : " (test keys don’t charge it)"}. Top up: ${j.top_up_url}`;
   else if (j?.object === "readiness") text = j.ready ? "Ready to submit." : `Missing:\n${j.problems.map((p: Any) => `- ${p.message}`).join("\n")}`;
   else if (j?.object === "person") text = `${j.full_name || j.email}: ${j.details_status}${j.invite_url ? ` · invite link ${j.invite_url}` : ""}`;
   else text = "Done.";
@@ -197,7 +205,7 @@ async function handle(msg: Any, key: string | null): Promise<Any | null> {
         protocolVersion: SUPPORTED.includes(want) ? want : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "encirco", title: "Encirco", version: "1.0.0" },
-        instructions: "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. Never call submit_incorporation with confirm:true until the user has seen the summary and price and said yes. Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
+        instructions: "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. Live submissions are paid from the partner's prepaid Encirco wallet (get_wallet); if it's short, ask the user to top up. Never call submit_incorporation with confirm:true until the user has seen the summary and price and said yes. Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
       } };
     }
     case "notifications/initialized": case "notifications/cancelled": return null;

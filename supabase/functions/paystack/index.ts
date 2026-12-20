@@ -1,7 +1,8 @@
 // Paystack checkout for filing payments.
 //  POST {action:'init', filing_id, return_to}  (signed-in customer) → { url } to Paystack checkout, or { paid:true } if nothing to pay
 //  POST {action:'verify', reference}            (signed-in customer) → { status } after checking with Paystack
-//  POST from Paystack with x-paystack-signature  → webhook, marks the filing paid on charge.success
+//  POST {action:'wallet_init', partner_id, amount, return_to} (partner member) → { url } to top up the partner's prepaid wallet
+//  POST from Paystack with x-paystack-signature  → webhook, marks the filing paid / credits the wallet on charge.success
 // The amount always comes from the database (enc_request_payment), never from the browser.
 // A filing is only marked paid after Paystack itself confirms a successful NGN charge for exactly that amount.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -41,9 +42,21 @@ async function hmac512(body: string) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Credit a partner wallet from a Paystack transaction. Paystack test-mode money only ever reaches the
+// test ledger, never the live balance. Safe to call more than once (the reference is unique).
+async function settleWallet(tx: Record<string, any>) {
+  const pid = tx?.metadata?.wallet_partner_id;
+  const amount = Math.floor(Number(tx.amount) / 100);
+  if (!pid || !(amount > 0)) return "unknown";
+  const { error } = await admin.rpc("enc_wallet_topup", { p_partner: pid, p_live: tx.domain === "live", p_amount: amount, p_reference: `ps_${tx.reference}`, p_by: tx?.metadata?.user_id || null });
+  if (error) throw error;
+  return "paid";
+}
+
 // Mark a filing paid from a Paystack transaction object. Safe to call more than once.
 async function settle(tx: Record<string, any>) {
   if (tx?.status !== "success" || tx?.currency !== "NGN") return "not_paid";
+  if (tx?.metadata?.kind === "wallet_topup") return settleWallet(tx);
   const fid = tx?.metadata?.filing_id;
   if (!fid) return "unknown";
   const { data: f } = await admin.from("enc_filings").select("id, amount_ngn, payment_status, data").eq("id", fid).maybeSingle();
@@ -109,6 +122,31 @@ Deno.serve(async (req) => {
         }),
       });
       await admin.from("enc_filings").update({ data: { ...(f.data || {}), paystack: { reference, started_at: new Date().toISOString() } } }).eq("id", f.id);
+      return json(req, { url: tx.authorization_url, reference });
+    }
+    if (body.action === "wallet_init") {
+      const pid = String(body.partner_id || "");
+      const amount = Math.round(Number(body.amount));
+      if (!(amount >= 10000 && amount <= 50000000)) return json(req, { error: "Top up between ₦10,000 and ₦50,000,000." }, 400);
+      // Members of the partner (or Encirco staff) only; RLS decides what this user can see.
+      const [{ data: mem }, { data: staff }] = await Promise.all([
+        user.from("enc_partner_members").select("partner_id").eq("partner_id", pid).eq("user_id", me.id).maybeSingle(),
+        user.rpc("enc_is_staff"),
+      ]);
+      if (!mem && staff !== true) return json(req, { error: "You can’t top up this wallet." }, 403);
+      const { data: p } = await admin.from("enc_partners").select("id, name, status").eq("id", pid).maybeSingle();
+      if (!p) return json(req, { error: "Partner not found" }, 404);
+      if (!me.email) return json(req, { error: "Add an email address to your account first." }, 400);
+      const back = String(body.return_to || "");
+      const callback_url = ORIGINS.some((o) => back.startsWith(o + "/partners/")) ? back : "https://encir.co/partners/wallet/";
+      const reference = `encw-${p.id.slice(0, 8)}-${Date.now()}`;
+      const tx = await ps("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email: me.email, amount: amount * 100, currency: "NGN", reference, callback_url,
+          metadata: { kind: "wallet_topup", wallet_partner_id: p.id, user_id: me.id, custom_fields: [{ display_name: "Wallet top-up", variable_name: "partner", value: p.name }] },
+        }),
+      });
       return json(req, { url: tx.authorization_url, reference });
     }
     if (body.action === "verify") {

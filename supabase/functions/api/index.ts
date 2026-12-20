@@ -15,6 +15,8 @@ const db = createClient(SB_URL, SRK, { auth: { persistSession: false } });
 const API_VERSION = "2026-12-20";
 const RATE_PER_MIN = 120;
 const MAX_UPLOAD = 10 * 1024 * 1024;
+const TOP_UP_URL = "https://encir.co/partners/wallet/";
+const naira = (n: unknown) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
 
 // ---------------------------------------------------------------- helpers
 type Ctx = { partner: { id: string; name: string; kind: string; status: string }; key: { id: string; scopes: string[]; env: string }; live: boolean; owner: string | null; rid: string };
@@ -288,6 +290,18 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
   // GET /v1  — who am I
   if (!a && m === "GET") return [{ object: "account", partner: { id: ctx.partner.id, name: ctx.partner.name, type: ctx.partner.kind }, livemode: ctx.live, api_version: API_VERSION, key: { id: ctx.key.id, access: ctx.key.scopes.includes("full") ? "full" : "read" } }, 200];
 
+  // GET /v1/wallet — prepaid balance that live submissions are paid from
+  if (a === "wallet" && !b && m === "GET") {
+    const [{ data: rows }, { data: recent }] = await Promise.all([
+      db.from("enc_wallet_ledger").select("amount_ngn").eq("partner_id", ctx.partner.id).eq("livemode", true),
+      db.from("enc_wallet_ledger").select("id, amount_ngn, kind, filing_id, reference, note, created_at").eq("partner_id", ctx.partner.id).eq("livemode", true).order("created_at", { ascending: false }).limit(Math.min(100, Number(url.searchParams.get("limit")) || 20)),
+    ]);
+    const balance = (rows || []).reduce((s, r) => s + Number(r.amount_ngn), 0);
+    return [{ object: "wallet", balance, currency: "NGN", charged_in_this_mode: ctx.live, top_up_url: TOP_UP_URL,
+      note: ctx.live ? "Live submissions are paid from this balance." : "Test keys never charge the wallet. This is your live balance.",
+      transactions: (recent || []).map((t) => ({ object: "wallet_transaction", id: t.id, type: t.kind, amount: Number(t.amount_ngn), incorporation_id: t.filing_id, reference: t.reference, description: t.note, created_at: t.created_at })) }, 200];
+  }
+
   // GET /v1/prices
   if (a === "prices" && m === "GET") {
     const { data } = await db.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true).order("sort");
@@ -456,13 +470,19 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     const p = readiness(f);
     if (p.length) { const er = new ApiError(422, "invalid_request_error", "incorporation_incomplete", "This incorporation isn’t ready to submit. See `problems`."); er.extra = { problems: p }; throw er; }
     const amount = (await db.rpc("enc_filing_total", { p_slug: f.filing_slug, p_data: f.data })).data ?? f.amount_ngn;
-    const upd: Any = { status: "submitted", submitted_at: new Date().toISOString(), payment_method: "partner", amount_ngn: amount, payment_status: ctx.live ? "awaiting" : "paid" };
-    const { data: rows, error } = await db.from("enc_filings").update(upd).eq("id", f.id).eq("status", "draft").eq("updated_at", f.updated_at).select("*"); if (error) throw error;
-    if (!rows?.length) throw new Busy(); // changed or submitted by another request meanwhile: re-run with fresh data
-    const row = rows[0];
-    const names =(f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
-    await db.from("enc_name_checks").insert({ filing_id: f.id, owner_id: f.owner_id, names, suffix: f.filing_slug === "company" ? "LIMITED" : "", status: ctx.live ? "awaiting_payment" : "queued", timer_started_at: ctx.live ? null : new Date().toISOString(), attempts: 1 });
-    await event(f.id, "submitted", `Submitted through the API by ${ctx.partner.name}`, ctx.live ? "Billed to the partner account" : "Test mode");
+    // Charge the prepaid wallet and submit in one database step (test mode never charges).
+    const { data: w, error: we } = await db.rpc("enc_api_wallet_submit", { p_partner: ctx.partner.id, p_filing: f.id, p_updated_at: f.updated_at, p_amount: amount, p_live: ctx.live });
+    if (we) throw we;
+    if (w?.reason === "busy") throw new Busy(); // changed or submitted by another request meanwhile: re-run with fresh data
+    if (w?.reason === "insufficient_funds") {
+      const er = new ApiError(402, "payment_error", "insufficient_funds", `Your Encirco wallet has ${naira(w.balance)}. This registration costs ${naira(amount)}. Top up in the Partner portal, then submit again.`);
+      er.extra = { balance: Number(w.balance), amount: Number(amount), shortfall: Number(amount) - Number(w.balance), currency: "NGN", top_up_url: TOP_UP_URL };
+      throw er;
+    }
+    const { data: row } = await db.from("enc_filings").select("*").eq("id", f.id).single();
+    const names = (f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
+    await db.from("enc_name_checks").insert({ filing_id: f.id, owner_id: f.owner_id, names, suffix: f.filing_slug === "company" ? "LIMITED" : "", status: "queued", timer_started_at: new Date().toISOString(), attempts: 1 });
+    await event(f.id, "submitted", `Submitted through the API by ${ctx.partner.name}`, ctx.live ? `${naira(amount)} paid from the partner wallet` : "Test mode");
     await db.rpc("enc_api_emit", { p_type: "incorporation.submitted", p_filing: f.id, p_extra: {} });
     return [await full(row), 200];
   }
