@@ -3,7 +3,7 @@
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const naira = (n) => '₦' + Number(n).toLocaleString('en-NG');
-const ico = (name, size) => `<i class="i${size ? ' i-' + size : ''}" style="--i:url(/assets/icons/${name}.svg)" aria-hidden="true"></i>`;
+const ico = (name, size) => `<i class="i${size ? ' i-' + size : ''}" style="--i:url(/assets/icons/${name}.svg?v=3)" aria-hidden="true"></i>`;
 const CHECK = '<img class="icon" src="/assets/icons/check.svg" alt="">';
 const CATS = { guides: 'Guides', compliance: 'Compliance', tax: 'Tax', banking: 'Banking', product: 'Product', changelog: 'Changelog' };
 const CAT_ICON = { guides: 'book', compliance: 'shield', tax: 'invoice', banking: 'wallet', product: 'terminal', changelog: 'list' };
