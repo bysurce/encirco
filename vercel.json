@@ -33,6 +33,22 @@
   ],
   "rewrites": [
     {
+      "source": "/.well-known/oauth-protected-resource/chatgpt/mcp",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource-chatgpt"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/chatgpt/mcp/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource-chatgpt"
+    },
+    {
+      "source": "/chatgpt/mcp",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/mcp/chatgpt"
+    },
+    {
+      "source": "/chatgpt/mcp/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/mcp/chatgpt"
+    },
+    {
       "source": "/.well-known/oauth-authorization-server",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
     },

@@ -83,6 +83,7 @@ Deno.serve(async (req) => {
   try {
     if (req.method === "GET" && route === "metadata") return json(META, 200, PUBLIC);
     if (req.method === "GET" && route === "resource") return json(RESOURCE, 200, PUBLIC);
+    if (req.method === "GET" && route === "resource-chatgpt") return json({ ...RESOURCE, resource: `${ISS}/chatgpt/mcp`, resource_documentation: `${ISS}/docs/mcp/#chatgpt` }, 200, PUBLIC);
 
     if (req.method === "POST" && route === "register") {
       let b: Record<string, unknown> = {};

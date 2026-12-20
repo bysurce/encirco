@@ -9,6 +9,7 @@
 const API = "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1";
 const SB = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const RESOURCE_META = "https://encir.co/.well-known/oauth-protected-resource/mcp";
+const RESOURCE_META_GPT = "https://encir.co/.well-known/oauth-protected-resource/chatgpt/mcp";
 const PARTNER_ONLY = ["get_wallet", "advance_test_incorporation"];
 const sha256 = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // Is this OAuth access token live? (A dead one must get HTTP 401 so the client refreshes or signs in again.)
@@ -125,6 +126,33 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["incorporation_id", "status"], properties: { ...idArg, status: { type: "string", enum: ["submitted", "paid", "filed", "action_required", "registered", "rejected"] }, rc_number: { type: "string" } } } },
 ];
 
+// ChatGPT version (https://encir.co/chatgpt/mcp): OpenAI's app rules don't allow collecting government ID numbers,
+// so here the tools never take or return a NIN or NIN slip. Each person adds their NIN on encir.co (invite link or the app).
+const { nin: _nin, ...GPT_PERSON } = person.properties;
+(GPT_PERSON as Any).invite = { type: "boolean", description: "Email this person a secure Encirco link to add their own details, ID and signature on encir.co (needs email)." };
+const NIN_NOTE = " People add their National Identification Number themselves on encir.co, through their invite link or in the Encirco app; it isn't collected here.";
+const GPT_TOOLS = TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)).map((t) => {
+  const c: Any = structuredClone(t);
+  if (t.name === "create_incorporation") { c.inputSchema.properties.people = { type: "array", items: { type: "object", properties: GPT_PERSON } }; c.description += NIN_NOTE; }
+  if (t.name === "add_person") { c.inputSchema.properties = { ...idArg, ...GPT_PERSON }; c.description = "Add someone to a draft registration. Set invite:true with their email so they can add their own details, ID and signature on encir.co." + NIN_NOTE; }
+  if (t.name === "update_person") { c.inputSchema.properties = { ...idArg, person_id: { type: "string" }, ...GPT_PERSON }; c.description += NIN_NOTE; }
+  if (t.name === "invite_person") c.description = "Email a person a secure Encirco link to add their own details, ID and signature on encir.co.";
+  if (t.name === "upload_document") { c.inputSchema.properties.type.enum = ["signature", "passport_photo", "other"]; c.description = "Upload a signature or passport photo for a person (or another document). Send the file as base64. PDF, PNG, JPEG or WebP, up to 10 MB. ID documents are added by each person on encir.co."; }
+  if (t.name === "list_incorporations") c.description = "Your Encirco registrations, newest first.";
+  if (t.name === "submit_incorporation") c.description = "Send a registration to Encirco to file with the Corporate Affairs Commission. Two steps: without confirm it only returns a summary and the all-in price for the user to approve; with confirm:true (after the user approves) it submits. The user then pays on encir.co by card, bank transfer or USSD.";
+  return c;
+});
+// Remove ID numbers and ID documents from anything returned to ChatGPT.
+function scrub(v: Any): Any {
+  if (Array.isArray(v)) return v.filter((x) => !(x && typeof x === "object" && x.object === "document" && x.type === "nin_slip")).map(scrub);
+  if (v && typeof v === "object") {
+    const o: Any = {};
+    for (const [k, x] of Object.entries(v)) { if (k === "nin_last4" || k === "nin" || k === "nin_slip") continue; o[k] = scrub(x); }
+    return o;
+  }
+  return v;
+}
+
 const enc = encodeURIComponent;
 const pick = (o: Any, keys: string[]) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => keys.includes(k) && v !== undefined));
 const PERSON_KEYS = Object.keys(person.properties);
@@ -150,7 +178,12 @@ function summary(inc: Any, wallet?: Any, customer = false) {
   ].filter(Boolean).join("\n");
 }
 
-async function callTool(key: string, name: string, a: Any): Promise<{ text: string; data?: unknown; isError?: boolean }> {
+async function callTool(key: string, name: string, a: Any, gpt = false): Promise<{ text: string; data?: unknown; isError?: boolean }> {
+  if (gpt) {
+    a = { ...(a || {}) }; delete a.nin;
+    if (Array.isArray(a.people)) a.people = a.people.map((p: Any) => { const { nin: _x, ...rest } = p || {}; return rest; });
+    if (name === "upload_document" && a.type === "nin_slip") return { text: "ID documents aren't collected here. Ask the person to add theirs on encir.co with invite_person.", isError: true };
+  }
   const id = enc(String(a?.incorporation_id || ""));
   let r: Awaited<ReturnType<typeof api>>;
   switch (name) {
@@ -210,7 +243,7 @@ async function callTool(key: string, name: string, a: Any): Promise<{ text: stri
 
 const rpcErr = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
-async function handle(msg: Any, key: string | null): Promise<Any | null> {
+async function handle(msg: Any, key: string | null, gpt = false): Promise<Any | null> {
   if (!msg || msg.jsonrpc !== "2.0" || typeof msg.method !== "string") return rpcErr(msg?.id, -32600, "Invalid request");
   const { id, method, params } = msg;
   const isNote = id === undefined || id === null;
@@ -221,18 +254,19 @@ async function handle(msg: Any, key: string | null): Promise<Any | null> {
         protocolVersion: SUPPORTED.includes(want) ? want : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "encirco", title: "Encirco", version: "1.0.0" },
-        instructions: "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
+        instructions: gpt ? "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation → add people, using invite:true so each person adds their own details, National Identification Number and signature on encir.co → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true; the user then pays on encir.co. Never ask for or accept NIN numbers or ID documents here. Say 'the SCUML office' rather than EFCC." : "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
       } };
     }
     case "notifications/initialized": case "notifications/cancelled": return null;
     case "ping": return { jsonrpc: "2.0", id, result: {} };
-    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: (key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS).map((t) => ({ ...t, annotations: { title: t.title, ...t.annotations } })) } };
+    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: (gpt ? GPT_TOOLS : key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS).map((t) => ({ ...t, annotations: { title: t.title, ...t.annotations } })) } };
     case "tools/call": {
       if (!key) return rpcErr(id, -32001, "Sign in with Encirco, or add a partner API key: Authorization: Bearer enc_… (or ?api_key=).");
-      if (key.startsWith("enc_at_") && PARTNER_ONLY.includes(params?.name)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "This tool needs a partner API key." }], isError: true } };
+      if ((gpt || key.startsWith("enc_at_")) && PARTNER_ONLY.includes(params?.name)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "This tool needs a partner API key." }], isError: true } };
       const name = params?.name, args = params?.arguments || {};
       try {
-        const out = await callTool(key, name, args);
+        const out = await callTool(key, name, args, gpt);
+        if (gpt && out.data) out.data = scrub(out.data);
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: out.text + (out.data ? "\n\n" + JSON.stringify(out.data, null, 2).slice(0, 60000) : "") }], structuredContent: out.data && typeof out.data === "object" ? out.data : undefined, isError: Boolean(out.isError) } };
       } catch (e) {
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `Something went wrong: ${String((e as Error)?.message || e)}` }], isError: true } };
@@ -255,8 +289,10 @@ Deno.serve(async (req) => {
   const oauth = /^enc_at_[A-Za-z0-9_-]{20,80}$/.test(auth) ? auth : null;
   const key = oauth || (/^enc_(live|test)_[A-Za-z0-9]{32}$/.test(auth) ? auth : /^enc_(live|test)_[A-Za-z0-9]{32}$/.test(url.searchParams.get("api_key") || "") ? url.searchParams.get("api_key") : null);
   // No credentials, or a dead sign-in: 401 tells MCP clients where to sign in (OAuth protected resource metadata).
-  const challenge = (extra = "") => new Response(JSON.stringify({ error: "unauthorized", message: "Sign in with Encirco, or send a partner API key." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json", "WWW-Authenticate": `Bearer resource_metadata="${RESOURCE_META}"${extra}` } });
+  const gpt = url.pathname.includes("/chatgpt");
+  const challenge = (extra = "") => new Response(JSON.stringify({ error: "unauthorized", message: "Sign in with Encirco, or send a partner API key." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json", "WWW-Authenticate": `Bearer resource_metadata="${gpt ? RESOURCE_META_GPT : RESOURCE_META}"${extra}` } });
   if (!key) return challenge();
+  if (gpt && !oauth) return challenge(); // the ChatGPT version is Sign in with Encirco only
   if (oauth && !(await tokenOk(oauth))) return challenge(', error="invalid_token", error_description="The sign-in expired or was disconnected"');
   // MCP clients: no server-initiated stream, so GET is 405 once signed in (401 above tells them how to sign in).
   if (req.method === "GET") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, OPTIONS" } });
@@ -265,7 +301,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return new Response(JSON.stringify(rpcErr(null, -32700, "Parse error")), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }); }
   const batch = Array.isArray(body);
   const msgs = batch ? body : [body];
-  const out = (await Promise.all(msgs.map((m) => handle(m, key)))).filter((x) => x !== null);
+  const out = (await Promise.all(msgs.map((m) => handle(m, key, gpt)))).filter((x) => x !== null);
   const headers: Record<string, string> = { ...CORS, "Content-Type": "application/json" };
   if (msgs.some((m) => m?.method === "initialize")) headers["Mcp-Session-Id"] = crypto.randomUUID();
   if (!out.length) return new Response(null, { status: 202, headers: CORS });
