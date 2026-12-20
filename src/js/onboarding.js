@@ -115,8 +115,8 @@ document.querySelectorAll('[data-oauth]').forEach((btn) => btn.addEventListener(
   let provider = btn.dataset.oauth;
   const label = provider === 'google' ? 'Google' : 'X';
   const p = await getProviders();
-  if (provider === 'twitter' || provider === 'x') provider = p.x ? 'x' : 'twitter';
-  if (!p[provider]) return setMsg(m, `${label} sign-in isn’t available yet. Continue with your email instead.`);
+  if (provider === 'twitter' || provider === 'x') provider = p.twitter ? 'twitter' : 'x';
+  if (provider !== 'x' && !p[provider]) return setMsg(m, `${label} sign-in isn’t available yet. Continue with your email instead.`);
   btn.disabled = true;
   const redirectTo = location.origin + (mode === 'signup' ? '/signup/' : `/login/${next ? `?next=${encodeURIComponent(next)}` : ''}`);
   const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } });

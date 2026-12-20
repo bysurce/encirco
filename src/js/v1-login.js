@@ -153,8 +153,9 @@ const BIND = {
       let ext = {};
       try { ext = (await (await fetch(`${cfg.url}/auth/v1/settings`, { headers: { apikey: cfg.key } })).json()).external || {}; } catch { /* offline */ }
       // X can be set up in Supabase as "X / Twitter (OAuth 2.0)" (provider "x") or the older "Twitter" (provider "twitter"): use whichever is on.
-      if (provider === 'twitter' || provider === 'x') provider = ext.x ? 'x' : 'twitter';
-      if (!ext[provider]) return err(e, `${label} sign-in isn’t available yet. Use your email instead.`);
+      // Supabase's settings list only the old "twitter" provider; the newer "X / Twitter (OAuth 2.0)" ("x") isn't reported there, so use it whenever the old one is off.
+      if (provider === 'twitter' || provider === 'x') provider = ext.twitter ? 'twitter' : 'x';
+      if (provider !== 'x' && !ext[provider]) return err(e, `${label} sign-in isn’t available yet. Use your email instead.`);
       keepSignedIn(true);
       const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + '/login/' + (next ? `?next=${encodeURIComponent(next)}` : '') } });
       if (error) err(e, friendly(error));
