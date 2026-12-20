@@ -85,7 +85,7 @@ const TOOLS = [
     description: "Everything about one registration: status (draft, submitted, filed, action_required, registered, rejected), people, payment, RC number and open queries.",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: idArg } },
   { name: "list_incorporations", title: "List registrations", annotations: RO,
-    description: "Registrations created with this key, newest first.",
+    description: "Your registrations (or, with a partner key, the ones that key’s partner created), newest first.",
     inputSchema: { type: "object", properties: { status: { type: "string", enum: ["draft", "submitted", "filed", "action_required", "registered", "rejected"] }, external_ref: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: { type: "string" } } } },
   { name: "add_person", title: "Add a director, shareholder or proprietor", annotations: RW,
     description: "Add someone to a draft registration. Set invite:true with their email to let them fill in their own details.",
@@ -226,7 +226,7 @@ async function handle(msg: Any, key: string | null): Promise<Any | null> {
     }
     case "notifications/initialized": case "notifications/cancelled": return null;
     case "ping": return { jsonrpc: "2.0", id, result: {} };
-    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS } };
+    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: (key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS).map((t) => ({ ...t, annotations: { title: t.title, ...t.annotations } })) } };
     case "tools/call": {
       if (!key) return rpcErr(id, -32001, "Sign in with Encirco, or add a partner API key: Authorization: Bearer enc_… (or ?api_key=).");
       if (key.startsWith("enc_at_") && PARTNER_ONLY.includes(params?.name)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "This tool needs a partner API key." }], isError: true } };
