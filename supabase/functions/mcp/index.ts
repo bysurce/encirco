@@ -247,13 +247,10 @@ async function handle(msg: Any, key: string | null): Promise<Any | null> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
-  if (req.method === "GET") {
-    // No server-initiated stream; describe the server for people who open the URL in a browser.
-    return new Response(JSON.stringify({ name: "Encirco MCP server", transport: "streamable-http", url: "https://encir.co/mcp/", docs: "https://encir.co/docs/mcp/", tools: TOOLS.map((t) => t.name) }, null, 2), { status: req.headers.get("accept")?.includes("text/event-stream") ? 405 : 200, headers: { ...CORS, "Content-Type": "application/json", Allow: "POST, OPTIONS" } });
-  }
   if (req.method === "DELETE") return new Response(null, { status: 204, headers: CORS });
-  if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, GET, OPTIONS" } });
-
+  if (req.method !== "POST" && req.method !== "GET") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, GET, OPTIONS" } });
+  // A person opening the URL in a browser gets the setup guide.
+  if (req.method === "GET" && /text\/html/.test(req.headers.get("accept") || "")) return new Response(null, { status: 302, headers: { ...CORS, Location: "https://encir.co/docs/mcp/" } });
   const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const oauth = /^enc_at_[A-Za-z0-9_-]{20,80}$/.test(auth) ? auth : null;
   const key = oauth || (/^enc_(live|test)_[A-Za-z0-9]{32}$/.test(auth) ? auth : /^enc_(live|test)_[A-Za-z0-9]{32}$/.test(url.searchParams.get("api_key") || "") ? url.searchParams.get("api_key") : null);
@@ -261,6 +258,8 @@ Deno.serve(async (req) => {
   const challenge = (extra = "") => new Response(JSON.stringify({ error: "unauthorized", message: "Sign in with Encirco, or send a partner API key." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json", "WWW-Authenticate": `Bearer resource_metadata="${RESOURCE_META}"${extra}` } });
   if (!key) return challenge();
   if (oauth && !(await tokenOk(oauth))) return challenge(', error="invalid_token", error_description="The sign-in expired or was disconnected"');
+  // MCP clients: no server-initiated stream, so GET is 405 once signed in (401 above tells them how to sign in).
+  if (req.method === "GET") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, OPTIONS" } });
 
   let body: Any;
   try { body = await req.json(); } catch { return new Response(JSON.stringify(rpcErr(null, -32700, "Parse error")), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }); }
