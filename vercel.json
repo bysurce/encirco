@@ -46,6 +46,14 @@
   ],
   "rewrites": [
     {
+      "source": "/call",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/call"
+    },
+    {
+      "source": "/call/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/call"
+    },
+    {
       "source": "/commune",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/commune"
     },

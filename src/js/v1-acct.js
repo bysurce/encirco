@@ -294,7 +294,7 @@ function support(p) {
     <div class="su1-ways">
       <a class="wy" href="#" data-open-chat><span class="i blue">${ic('Chat', 20)}</span><b>Live chat</b><small>Compass answers first, Queen joins if you need a person</small></a>
       <a class="wy" href="mailto:help@encir.co"><span class="i grey">${ic('Mail', 20)}</span><b>Email support</b><small>help@encir.co, reply within 4 hours</small></a>
-      <a class="wy" href="${C.BASE}support/new/?topic=other&s=${encodeURIComponent('Book a call')}" data-link><span class="i orange">${ic('Calendar', 20)}</span><b>Book a call</b><small>15 minutes with a filing expert</small></a>
+      <a class="wy" href="/call" target="_blank" rel="noopener"><span class="i orange">${ic('Calendar', 20)}</span><b>Book a call</b><small>15 minutes with a filing expert</small></a>
       <a class="wy" href="/docs/"><span class="i green">${ic('Book', 20)}</span><b>Help centre</b><small>Guides for every filing</small></a>
     </div>
     <div class="su1-2"><div class="cd2"><div class="st2-bar"><b>Your requests</b>${btn('brand', `${ic('Plus', 18)}New request`, `${C.BASE}support/new/`)}</div>

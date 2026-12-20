@@ -1,7 +1,7 @@
 // Short links on encir.co (e.g. /commune) that point wherever the admin console says.
 // The target lives in site settings as "<slug>_url" (Website & CMS → Site settings), so it can change without a deploy.
 const SB = Deno.env.get("SUPABASE_URL")!, KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SLUGS = ["commune"];
+const SLUGS = ["commune", "call"];
 Deno.serve(async (req) => {
   const slug = new URL(req.url).pathname.replace(/\/+$/, "").split("/").pop() || "";
   let to = "https://encir.co/";
