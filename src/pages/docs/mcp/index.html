@@ -13,6 +13,13 @@
     <a href="#chatgpt"><img src="/assets/logos/ai/chatgpt.png" alt="" width="28" height="28"><span>ChatGPT</span></a>
     <a href="#cursor"><img src="/assets/logos/ai/cursor.png" alt="" width="28" height="28"><span>Cursor</span></a>
   </div>
+  <div class="w-add" aria-label="Add Encirco">
+    <a class="w-add-b" href="https://claude.ai/directory/encirco" target="_blank" rel="noopener"><img src="/assets/logos/ai/claude.png" alt="" width="20" height="20"><span><b>Claude</b><small>Open in the connector directory</small></span></a>
+    <a class="w-add-b" href="cursor://anysphere.cursor-deeplink/mcp/install?name=Encirco&config=eyJ1cmwiOiJodHRwczovL2VuY2lyLmNvL21jcCJ9"><img src="/assets/logos/ai/cursor.png" alt="" width="20" height="20"><span><b>Cursor</b><small>Install in one click</small></span></a>
+    <a class="w-add-b" href="vscode:mcp/install?%7B%22name%22%3A%22encirco%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A//encir.co/mcp%22%7D"><span class="w-add-ic" aria-hidden="true">[[i:terminal]]</span><span><b>VS Code</b><small>Install in one click</small></span></a>
+    <a class="w-add-b" href="#claude-code"><img src="/assets/logos/ai/claude.png" alt="" width="20" height="20"><span><b>Claude Code</b><small>One command</small></span></a>
+    <span class="w-add-b off"><img src="/assets/logos/ai/chatgpt.png" alt="" width="20" height="20"><span><b>ChatGPT</b><small>In review at OpenAI</small></span></span>
+  </div>
   <div class="w-url" id="connect"><span class="lab">Server URL</span><code id="mcp-url">https://encir.co/mcp/</code><button class="copy" type="button" data-copy="#mcp-url">Copy</button></div>
   <p>There are two ways to connect. <b>Sign in with Encirco</b>: add the server URL and sign in with your Encirco account. The app works on your own registrations, and you pay for each one on encir.co. <b>Partner API key</b>: the same keys as the <a href="/docs/api/">Encirco API</a>, from the Partner portal under API keys. Partner registrations are paid from your wallet. Start with a test key (<code>enc_test_…</code>): nothing is filed or charged and nobody is emailed.</p>
 
@@ -42,9 +49,9 @@
   <h2 id="claude-code" class="w-h-logo"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28">Claude Code</h2>
   <div class="w-code">
     <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#c2">[[i:copy:13]]Copy</button></div>
-<pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://encir.co/mcp/ \</span>
-    --header "Authorization: Bearer $ENCIRCO_KEY"</pre>
+<pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://encir.co/mcp</span></pre>
   </div>
+  <p>Claude Code opens Encirco in your browser to sign in. Partners can add <code>--header "Authorization: Bearer $ENCIRCO_KEY"</code> to use an API key instead.</p>
 
   <h2 id="chatgpt" class="w-h-logo"><img src="/assets/logos/ai/chatgpt.png" alt="" width="28" height="28">ChatGPT</h2>
   <p>In ChatGPT, go to Plugins, select +, then Add custom MCP server. Give it a name such as Encirco, paste <code>https://encir.co/chatgpt/mcp</code> as the Server URL and choose OAuth, then sign in with your Encirco account. The ChatGPT version never asks for NIN numbers or ID documents: each person adds theirs on encir.co through their invite link. Partners can paste the URL with an API key on the end and choose No authentication:</p>
@@ -60,12 +67,12 @@
 <pre id="c3">{
   "mcpServers": {
     "encirco": {
-      "url": "https://encir.co/mcp/",
-      "headers": { "Authorization": "Bearer ${env:ENCIRCO_KEY}" }
+      "url": "https://encir.co/mcp"
     }
   }
 }</pre>
   </div>
+  <p>Or use the one-click Cursor or VS Code link at the top of this page. Cursor asks you to sign in with Encirco the first time. Partners can add <code>"headers": { "Authorization": "Bearer ${env:ENCIRCO_KEY}" }</code> to use an API key instead.</p>
   <p>Any other client: Streamable HTTP transport, JSON responses, <code>POST https://encir.co/mcp/</code> with <code>Authorization: Bearer enc_…</code>. Clients that support MCP authorization discover the sign-in from the <code>WWW-Authenticate</code> header and <code>/.well-known/oauth-protected-resource/mcp</code>.</p>
 
   <h2 id="try">Try it</h2>
