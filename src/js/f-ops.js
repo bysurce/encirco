@@ -148,15 +148,26 @@ function nav(cur) {
     <div class="op-me"><span class="op-av l">${ini(O.me?.name)}</span><span><b>${esc(O.me?.name || '')}</b><small class="${O.me?.on_shift ? '' : 'off'}">${esc(O.me?.title || O.me?.role || '')} · ${O.me?.on_shift ? 'on shift' : 'off shift'}</small></span><button class="dk-icb" type="button" data-op="optheme" aria-label="${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}" title="${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light mode' : 'Dark mode'}">${di(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon', 16)}</button><a class="dk-icb" href="${C().BASE}" data-link aria-label="Back to the customer app">${di('arrowl', 16)}</a></div>`;
 }
 function shell(cur, crumbs, html, wide) {
+  const vw = C().view, calm = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // First load: the loading logo fades away while the page settles in.
+  const sk = vw.querySelector('.mo-sk');
+  if (sk && calm) { document.body.appendChild(sk); requestAnimationFrame(() => sk.classList.add('out')); setTimeout(() => sk.remove(), 450); }
+  const soft = W.opSoft; W.opSoft = false;
+  if (soft && calm) queueMicrotask(() => { vw.classList.remove('mo-refresh'); void vw.offsetWidth; vw.classList.add('mo-refresh'); setTimeout(() => vw.classList.remove('mo-refresh'), 320); });
   const c = [['Ops', crumbs.length ? B() : ''], ...crumbs].map(([t, h], i) => (i ? '<i>/</i>' : '') + (h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<b>${esc(t)}</b>`)).join('');
   C().view.innerHTML = `<header class="dk-top"><div class="dk-crumb">${c}</div><span class="sp"></span><span style="font-size:13px;color:var(--f)">WAT ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' })}</span></header>${ph(crumbs.at(-1)?.[0] || 'Ops', crumbs.length > 1 ? crumbs.at(-2)[1] : B())}<div class="op${wide ? ' ' + wide : ''}">${html}</div>`;
   nav(cur);
 }
+// Refreshing the page you're on (after an action) keeps it on screen and blends the update in, instead of
+// flashing back to the loading skeleton and replaying the page entrance.
+let lastOpsPath = '';
 function view(cur, paint) {
   css();
+  const v0 = C().view, same = lastOpsPath === location.pathname && v0?.childElementCount && !v0.querySelector('.mo-sk');
+  lastOpsPath = location.pathname;
   queueMicrotask(async () => {
     // Draw the Ops sidebar and header straight away, so the customer app never shows while data loads.
-    if (!O.loaded) { nav(cur); const t = C().view.querySelector('.dk-top .dk-crumb'); if (t) t.innerHTML = '<b>Ops</b>'; }
+    if (!O.loaded && !same) { nav(cur); const t = C().view.querySelector('.dk-top .dk-crumb'); if (t) t.innerHTML = '<b>Ops</b>'; }
     else nav(cur);
     try { await load(); } catch (err) { return shell(cur, [['Error']], `<p>${esc(friendly(err))}</p>`); }
     if (!O.me) { C().view.innerHTML = `<div class="trk"><h1>Staff only</h1><p>This console is for the Encirco operations team. <a href="${C().BASE}" data-link>Back to your dashboard</a>.</p></div>`; return; }
@@ -164,6 +175,7 @@ function view(cur, paint) {
     if (!canSee(page)) return shell(cur, [['No access']], `${head('No access', `This page isn’t part of your role (${esc(ROLES[O.me.role] || 'Staff')}). Ask an admin if you need it.`)}`);
     try { await paint(); } catch (err) { shell(cur, [['Error']], `<div class="op-ban grey">${esc(friendly(err))}</div>`); }
   });
+  if (same) { W.opSoft = true; return v0.innerHTML; }
   return '<div class="mo-sk" role="status" aria-label="Loading"><i class="l1"></i><i class="l2"></i><div class="row"><i></i><i></i><i></i><i></i></div><i class="blk"></i></div>';
 }
 const head = (t, sub, right = '') => `<div class="op-h"><div class="t"><h1>${t}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;

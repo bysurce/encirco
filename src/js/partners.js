@@ -248,7 +248,7 @@ function notLinked(error, staffNote) {
 function useWorkspace(member, nav = true) {
   S.m = member; S.p = member.enc_partners; S.cache = {};
   store.set(WS_KEY, member.partner_id);
-  bootEl.hidden = true; appEl.hidden = false;
+  hideBoot(); appEl.hidden = false;
   shell();
   if (nav) go(BASE + KINDS[S.p.kind].home + '/'); else route();
 }
@@ -369,7 +369,29 @@ const head = (title, sub, actions = '') => `<div class="pp-head"><div class="t">
 const kpi = (l, v, s = '', cls = '') => `<div class="pp-kpi"><span class="l">${esc(l)}</span><span class="v">${v}</span>${s ? `<span class="s ${cls}">${s}</span>` : ''}</div>`;
 const empty = (icon, title, text) => `<div class="pp-empty">${ic(icon, 20)}<b>${esc(title)}</b><span>${text}</span></div>`;
 const failed = (error) => `<div class="pp-empty">${ic('alert', 20)}<b>We couldn’t load this</b><span>${esc(friendly(error))}</span><button class="pp-sbtn line" type="button" data-reload>Try again</button></div>`;
-const loading = () => { view().innerHTML = '<p class="pp-c2 pp-load" role="status" style="font-size:13px;text-align:center;padding:40px 0">Loading…</p>'; };
+// Loading without the flash: a new page only shows the loader if data takes a moment; a refresh of the page
+// you're on keeps it on screen and blends the new content in, instead of blanking to "Loading…".
+const reducedMo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ppObs = new MutationObserver(() => {
+  const v = view(); if (!v || v.querySelector('.pp-load')) return;
+  clearTimeout(loading.t);
+  if (loading.soft) { loading.soft = false; if (!reducedMo()) { v.classList.remove('mo-refresh'); void v.offsetWidth; v.classList.add('mo-refresh'); setTimeout(() => v.classList.remove('mo-refresh'), 320); } }
+});
+const loading = () => {
+  const v = view(); if (!v) return;
+  ppObs.observe(v, { childList: true });
+  const same = loading.at === location.pathname && v.childElementCount && !v.querySelector('.pp-load');
+  loading.at = location.pathname;
+  clearTimeout(loading.t);
+  if (same) { loading.soft = true; return; }
+  loading.t = setTimeout(() => { v.innerHTML = '<p class="pp-c2 pp-load" role="status" style="font-size:13px;text-align:center;padding:40px 0">Loading…</p>'; }, 160);
+};
+// The first loader fades away instead of vanishing.
+function hideBoot() {
+  if (bootEl.hidden) return;
+  if (reducedMo()) { bootEl.hidden = true; return; }
+  bootEl.classList.add('out'); setTimeout(() => { bootEl.hidden = true; bootEl.classList.remove('out'); }, 300);
+}
 function pausedBanner() {
   if (S.staff) return `<div class="pp-banner">You’re viewing ${esc(S.p.name)}’s workspace as Encirco staff. Changes you make here are recorded as yours.</div>`;
   if (S.p.status === 'paused') return '<div class="pp-banner">This workspace is paused. You can read past records; email hello@encir.co to switch it back on.</div>';
@@ -399,7 +421,8 @@ async function route() {
   await fn();
   // The page settles in once its data is drawn, like the dashboard.
   const v = $('#pp-view');
-  if (v && !matchMedia('(prefers-reduced-motion: reduce)').matches) { v.classList.remove('mo-enter'); void v.offsetWidth; v.classList.add('mo-enter'); clearTimeout(route.t); route.t = setTimeout(() => v.classList.remove('mo-enter'), 900); }
+  const moved = route.at !== location.pathname; route.at = location.pathname;
+  if (v && moved && !matchMedia('(prefers-reduced-motion: reduce)').matches) { v.classList.remove('mo-enter'); void v.offsetWidth; v.classList.add('mo-enter'); clearTimeout(route.t); route.t = setTimeout(() => v.classList.remove('mo-enter'), 900); }
 }
 
 // ---------- data ----------
