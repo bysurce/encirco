@@ -3,6 +3,7 @@
 //  POST {action:'verify', reference}            (signed-in customer) → { status } after checking with Paystack
 //  POST {action:'wallet_init', partner_id, amount, return_to} (partner member) → { url } to top up the partner's prepaid wallet
 //  POST from Paystack with x-paystack-signature  → webhook, marks the filing paid / credits the wallet on charge.success
+//  POST {action:'reconcile'} with x-enc-secret    → (pg_cron, every 5 min) re-checks started payments whose customer never came back
 // The amount always comes from the database (enc_request_payment), never from the browser.
 // A filing is only marked paid after Paystack itself confirms a successful NGN charge for exactly that amount.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -50,6 +51,7 @@ async function settleWallet(tx: Record<string, any>) {
   if (!pid || !(amount > 0)) return "unknown";
   const { error } = await admin.rpc("enc_wallet_topup", { p_partner: pid, p_live: tx.domain === "live", p_amount: amount, p_reference: `ps_${tx.reference}`, p_by: tx?.metadata?.user_id || null });
   if (error) throw error;
+  await done(tx.reference, "paid");
   return "paid";
 }
 
@@ -61,9 +63,10 @@ async function settle(tx: Record<string, any>) {
   if (!fid) return "unknown";
   const { data: f } = await admin.from("enc_filings").select("id, amount_ngn, payment_status, data").eq("id", fid).maybeSingle();
   if (!f) return "unknown";
-  if (f.payment_status === "paid") return "paid";
+  if (f.payment_status === "paid") { await done(tx.reference, "paid"); return "paid"; }
   if (Number(tx.amount) !== Number(f.amount_ngn) * 100) {
     await admin.from("enc_filing_events").insert({ filing_id: f.id, kind: "payment", title: "Payment needs a check", detail: `Paystack ${tx.reference} was for ₦${(Number(tx.amount) / 100).toLocaleString("en-NG")}, the filing is ₦${Number(f.amount_ngn).toLocaleString("en-NG")}` });
+    await done(tx.reference, "mismatch");
     return "mismatch";
   }
   const data = { ...(f.data || {}), paystack: { reference: tx.reference, channel: tx.channel, paid_at: tx.paid_at || tx.paidAt || null } };
@@ -71,7 +74,29 @@ async function settle(tx: Record<string, any>) {
     .update({ payment_status: "paid", payment_method: "card", paid_at: tx.paid_at || tx.paidAt || new Date().toISOString(), updated_at: new Date().toISOString(), data })
     .eq("id", f.id).neq("payment_status", "paid");
   if (error) throw error;
+  await done(tx.reference, "paid");
   return "paid";
+}
+
+// Started payments, so a background check can settle them if the customer never returns to encir.co.
+const track = (reference: string, kind: "filing" | "wallet", extra: Record<string, unknown>) =>
+  admin.from("enc_paystack_pending").insert({ reference, kind, ...extra }).then(() => {}, () => {});
+const done = (reference: string, outcome: string) =>
+  admin.from("enc_paystack_pending").update({ settled_at: new Date().toISOString(), outcome }).eq("reference", reference).is("settled_at", null).then(() => {}, () => {});
+
+async function reconcile() {
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { data: rows } = await admin.from("enc_paystack_pending").select("reference, checks").is("settled_at", null).gte("created_at", since)
+    .lte("created_at", new Date(Date.now() - 120e3).toISOString()).order("checked_at", { ascending: true, nullsFirst: true }).limit(25);
+  let paid = 0;
+  for (const r of rows || []) {
+    const tx = await ps(`/transaction/verify/${encodeURIComponent(r.reference)}`).catch(() => null);
+    const st = tx?.status;
+    if (st === "success") { if ((await settle(tx)) === "paid") paid++; }
+    else if (st === "failed" || st === "reversed" || ((st === "abandoned" || !tx) && r.checks >= 30)) await done(r.reference, st || "not_found");
+    await admin.from("enc_paystack_pending").update({ checked_at: new Date().toISOString(), checks: (r.checks || 0) + 1 }).eq("reference", r.reference);
+  }
+  return { checked: (rows || []).length, paid };
 }
 
 Deno.serve(async (req) => {
@@ -92,6 +117,13 @@ Deno.serve(async (req) => {
       if (tx) await settle(tx);
     }
     return new Response("ok");
+  }
+
+  // Background check from pg_cron
+  if (req.headers.get("x-enc-secret")) {
+    const { data: want } = await admin.rpc("enc_secret", { secret_name: "enc_notify_secret" });
+    if (!want || req.headers.get("x-enc-secret") !== want) return new Response("unauthorized", { status: 401 });
+    return new Response(JSON.stringify(await reconcile()), { headers: { "Content-Type": "application/json" } });
   }
 
   // Signed-in customer
@@ -122,6 +154,7 @@ Deno.serve(async (req) => {
         }),
       });
       await admin.from("enc_filings").update({ data: { ...(f.data || {}), paystack: { reference, started_at: new Date().toISOString() } } }).eq("id", f.id);
+      await track(reference, "filing", { filing_id: f.id, amount_ngn: Number(f.amount_ngn) });
       return json(req, { url: tx.authorization_url, reference });
     }
     if (body.action === "wallet_init") {
@@ -147,6 +180,7 @@ Deno.serve(async (req) => {
           metadata: { kind: "wallet_topup", wallet_partner_id: p.id, user_id: me.id, custom_fields: [{ display_name: "Wallet top-up", variable_name: "partner", value: p.name }] },
         }),
       });
+      await track(reference, "wallet", { partner_id: p.id, amount_ngn: amount });
       return json(req, { url: tx.authorization_url, reference });
     }
     if (body.action === "verify") {
