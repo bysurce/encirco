@@ -41,7 +41,7 @@ const META = {
   service_documentation: `${ISS}/docs/mcp/`,
 };
 const RESOURCE = {
-  resource: `${ISS}/mcp/`,
+  resource: `${ISS}/mcp`,
   authorization_servers: [ISS],
   scopes_supported: ["encirco"],
   bearer_methods_supported: ["header"],
