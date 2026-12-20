@@ -34,6 +34,66 @@
   ],
   "rewrites": [
     {
+      "source": "/.well-known/oauth-authorization-server",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/(.*)",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
+    },
+    {
+      "source": "/.well-known/openid-configuration",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
+    },
+    {
+      "source": "/.well-known/openid-configuration/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/metadata"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/(.*)",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource"
+    },
+    {
+      "source": "/oauth/token/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/token"
+    },
+    {
+      "source": "/oauth/token",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/token"
+    },
+    {
+      "source": "/oauth/register/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/register"
+    },
+    {
+      "source": "/oauth/register",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/register"
+    },
+    {
+      "source": "/oauth/revoke/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/revoke"
+    },
+    {
+      "source": "/oauth/revoke",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/revoke"
+    },
+    {
+      "source": "/mcp",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/mcp"
+    },
+    {
       "source": "/mcp/",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/mcp"
     },

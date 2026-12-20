@@ -264,8 +264,17 @@ function settingsView(sub) {
       <label class="k-field"><span>Email</span><span class="k-box"><input value="${esc(D.user?.email || '')}" disabled></span></label>
       <div><button class="k-btn primary md" type="submit">Save changes</button></div>
     </form>
+    <div class="k-card" style="padding:20px 24px;display:flex;flex-direction:column;gap:12px" data-apps><span><b style="font-weight:500">Connected apps</b><br><small style="color:var(--text-secondary)">Apps like Claude that you've let work on your Encirco account.</small></span><small style="color:var(--text-secondary)">Loading…</small></div>
     <div class="k-card" style="padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span><b style="font-weight:500">Plan</b><br><small style="color:var(--text-secondary)">${pl.name}</small></span>${btn('secondary', 'Plan and billing', `${BASE}settings/billing/`)}</div>
     <div>${btn('ghost', 'Log out', '', 'data-signout')}</div></div>`;
+}
+async function loadApps() {
+  const box = $('[data-apps]'); if (!box) return;
+  const { data, error } = await sb.rpc('enc_oauth_my_apps');
+  const list = box.lastElementChild;
+  if (error) { list.textContent = 'Couldn’t load your connected apps. Refresh to try again.'; return; }
+  const day = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'not yet';
+  list.outerHTML = data?.length ? `<div style="display:flex;flex-direction:column;gap:8px">${data.map((x) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px solid var(--border-subtle)"><span>${esc(x.name || 'App')}<br><small style="color:var(--text-secondary)">Connected ${day(x.connected_at)} · last used ${day(x.last_used_at)}</small></span><button class="k-btn secondary sm" type="button" data-disconnect="${esc(x.client_id)}" data-name="${esc(x.name || 'this app')}">Disconnect</button></div>`).join('')}</div>` : '<small style="color:var(--text-secondary)">No apps connected.</small>';
 }
 const supportView = () => `<div class="ct1" style="max-width:820px"><div><h1 class="h20">Support</h1><p class="sub15">Talk to a filing agent by phone or chat.</p></div>
   <div class="pk1">${perk('Mail', 'Email us', 'hello@encir.co', btn('secondary', 'Email', 'mailto:hello@encir.co'))}${perk('Ask', 'Ask Compass', 'Quick answers about CAC, SCUML and tax', btn('secondary', 'Open', `${BASE}compass/`))}${perk('Book', 'Help centre', 'Guides for every filing', btn('secondary', 'Read', '/docs/'))}</div></div>`;
@@ -356,7 +365,7 @@ function paint() {
   else if (SECTIONS[a]) { const f = D.filings.find((x) => x.id === b); html = section(a, b === 'new' ? (c ? 'new/' + c : 'new') : b || ''); crumbs = [[SECTIONS[a][0], f || b ? `${BASE}${a}/` : ''], ...(f ? [[D.biz.find((x) => x.id === f.business_id)?.name || SERVICE[f.filing_slug]]] : b === 'new' ? [['New']] : [])]; }
   else if (a === 'business-email') { html = soon('Business email', 'Business email setup'); crumbs = [['Business email']]; }
   else if (a === 'compass') { html = compassView(); crumbs = [['Compass']]; }
-  else if (a === 'settings') { html = settingsView(b); crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
+  else if (a === 'settings') { html = settingsView(b); if (!b) after = loadApps; crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
   else if (a === 'support') { html = supportView(); crumbs = [['Support']]; }
   else { html = notFound(); crumbs = [['Page not found']]; }
   drawSide(path); drawHead(crumbs); drawTabs(path);
@@ -403,6 +412,13 @@ document.addEventListener('click', async (e) => {
   if (!t.closest('[data-memenu]')) { const m = $('[data-memenu]'); if (m) m.hidden = true; }
   if (t.closest('[data-signout]')) { await sb.auth.signOut().catch(() => {}); location.replace('/login/'); return; }
   const nn = t.closest('[data-notnow]'); if (nn) { store.set('enc-notnow-' + nn.dataset.notnow, '1'); render(); return; }
+  const dc = t.closest('[data-disconnect]');
+  if (dc) {
+    dc.disabled = true;
+    const { error } = await sb.rpc('enc_oauth_disconnect', { p_client: dc.dataset.disconnect });
+    if (error) { dc.disabled = false; toast('Couldn’t disconnect. Try again.'); return; }
+    toast(`Disconnected ${dc.dataset.name}`); loadApps(); return;
+  }
   if (t.closest('[data-readall]')) {
     const onboarding = { ...(D.profile.onboarding || {}), notif_read_at: new Date().toISOString() };
     const { error } = await sb.from('enc_profiles').update({ onboarding }).eq('id', D.user.id);

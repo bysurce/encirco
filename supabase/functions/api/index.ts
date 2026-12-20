@@ -19,7 +19,15 @@ const TOP_UP_URL = "https://encir.co/partners/wallet/";
 const naira = (n: unknown) => "₦" + Math.round(Number(n) || 0).toLocaleString("en-NG");
 
 // ---------------------------------------------------------------- helpers
-type Ctx = { partner: { id: string; name: string; kind: string; status: string }; key: { id: string; scopes: string[]; env: string }; live: boolean; owner: string | null; rid: string };
+// Two ways in: a partner API key (enc_live_/enc_test_), or "Sign in with Encirco" (enc_at_ OAuth token) from an app like
+// Claude, which acts as that customer: their own registrations, paid by them on encir.co.
+type Ctx = { partner: { id: string; name: string; kind: string; status: string } | null; key: { id: string | null; scopes: string[]; env: string }; live: boolean; owner: string | null; rid: string; user: string | null; app: string | null };
+const isCustomer = (ctx: Ctx) => !ctx.partner;
+const partnerOnly = (ctx: Ctx) => { if (isCustomer(ctx)) throw new ApiError(403, "permission_error", "partner_only", "This needs a partner API key. Signed-in customers can check names, register, add people and track their own registrations."); };
+// Which registrations a caller can see: a partner's (in this mode), or a customer's own (not made through a partner).
+const scoped = (ctx: Ctx, q: Any) => ctx.partner ? q.eq("partner_id", ctx.partner.id).eq("livemode", ctx.live) : q.eq("owner_id", ctx.user).is("partner_id", null);
+const via = (ctx: Ctx) => ctx.partner ? ctx.partner.name : ctx.app || "a connected app";
+const payUrl = (f: Any) => `https://encir.co/dashboard/${({ company: "registrations", "business-name": "registrations" } as Record<string, string>)[f.filing_slug] || "registrations"}/${f.id}/`;
 class ApiError extends Error {
   // deno-lint-ignore no-explicit-any
   extra?: any;
@@ -108,7 +116,8 @@ function incOut(f: Any, extra: { docs?: Any[]; openQueries?: number; nameCheck?:
     people: (d.directors || []).map((p: Any) => personOut(p, extra.docs || [])),
     witness: w.by === "own" ? { provided_by: "you", name: w.name || null, phone: w.phone || null, email: w.email || null, address: w.address || null, occupation: w.occupation || null } : { provided_by: "encirco" },
     secretary: sec ? (sec.kind === "director" ? { type: "director", person_id: sec.person_id } : { type: "individual", name: sec.name || null, phone: sec.phone || null, email: sec.email || null, address: sec.address || null }) : null,
-    payment: { amount: f.amount_ngn ?? null, currency: "NGN", status: f.payment_status === "awaiting" ? "pending" : f.payment_status, method: f.payment_method === "partner" ? "partner_account" : f.payment_method || null, paid_at: f.paid_at || null },
+    payment: { amount: f.amount_ngn ?? null, currency: "NGN", status: f.payment_status === "awaiting" ? "pending" : f.payment_status, method: f.payment_method === "partner" ? "partner_account" : f.payment_method || null, paid_at: f.paid_at || null,
+      ...(!f.partner_id && f.status !== "draft" && f.payment_status !== "paid" ? { pay_url: payUrl(f) } : {}) },
     registration: { rc_number: f.rc_number || null, registry_reference: f.registry_ref || null },
     open_queries: extra.openQueries ?? null,
     external_ref: f.external_ref || null,
@@ -252,7 +261,7 @@ function readiness(f: Any) {
 // ---------------------------------------------------------------- data access
 async function getFiling(ctx: Ctx, id: string) {
   if (!uuidRe.test(id)) throw notFound("incorporation");
-  const { data, error } = await db.from("enc_filings").select("*").eq("id", id).eq("partner_id", ctx.partner.id).eq("livemode", ctx.live).maybeSingle();
+  const { data, error } = await scoped(ctx, db.from("enc_filings").select("*").eq("id", id)).maybeSingle();
   if (error) throw error;
   if (!data) throw notFound("incorporation");
   return data;
@@ -278,6 +287,11 @@ async function saveData(f: Any, data: Any, more: Any = {}) {
   return rows[0];
 }
 const editable = (f: Any) => { if (f.status !== "draft") throw conflict("incorporation_not_editable", "This incorporation has been submitted, so it can’t be changed through the API. Answer its queries instead, or contact Encirco."); };
+async function invitePerson(ctx: Ctx, filing: string, person: string, email: string) {
+  const { error } = ctx.partner ? await db.rpc("enc_api_invite_person", { p_partner: ctx.partner.id, p_filing: filing, p_person: person, p_email: email, p_send: ctx.live })
+    : await db.rpc("enc_api_invite_person_c", { p_owner: ctx.user, p_filing: filing, p_person: person, p_email: email });
+  if (error) throw error;
+}
 async function event(fid: string, kind: string, title: string, detail?: string) { await db.from("enc_filing_events").insert({ filing_id: fid, kind, title: title.slice(0, 200), detail: detail?.slice(0, 2000) || null }); }
 
 // ---------------------------------------------------------------- handlers
@@ -288,10 +302,14 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
   if (write && !ctx.key.scopes.includes("full")) throw new ApiError(403, "permission_error", "read_only_key", "This API key is read-only. Create a full-access key in the Partner portal.");
 
   // GET /v1  — who am I
-  if (!a && m === "GET") return [{ object: "account", partner: { id: ctx.partner.id, name: ctx.partner.name, type: ctx.partner.kind }, livemode: ctx.live, api_version: API_VERSION, key: { id: ctx.key.id, access: ctx.key.scopes.includes("full") ? "full" : "read" } }, 200];
+  if (!a && m === "GET") {
+    if (!ctx.partner) { const { data: pr } = await db.from("enc_profiles").select("full_name, workspace_name").eq("id", ctx.user).maybeSingle(); return [{ object: "account", type: "customer", user: { id: ctx.user, name: pr?.full_name || null, workspace: pr?.workspace_name || null }, livemode: true, api_version: API_VERSION, connected_app: ctx.app }, 200]; }
+    return [{ object: "account", type: "partner", partner: { id: ctx.partner.id, name: ctx.partner.name, type: ctx.partner.kind }, livemode: ctx.live, api_version: API_VERSION, key: { id: ctx.key.id, access: ctx.key.scopes.includes("full") ? "full" : "read" } }, 200];
+  }
 
   // GET /v1/wallet — prepaid balance that live submissions are paid from
   if (a === "wallet" && !b && m === "GET") {
+    partnerOnly(ctx);
     const [{ data: rows }, { data: recent }] = await Promise.all([
       db.from("enc_wallet_ledger").select("amount_ngn").eq("partner_id", ctx.partner.id).eq("livemode", true),
       db.from("enc_wallet_ledger").select("id, amount_ngn, kind, filing_id, reference, note, created_at").eq("partner_id", ctx.partner.id).eq("livemode", true).order("created_at", { ascending: false }).limit(Math.min(100, Number(url.searchParams.get("limit")) || 20)),
@@ -332,6 +350,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
 
   // Webhook endpoints
   if (a === "webhook_endpoints") {
+    partnerOnly(ctx);
     const EVENTS = ["*", "incorporation.submitted", "incorporation.paid", "incorporation.filed", "incorporation.action_required", "incorporation.registered", "incorporation.rejected", "incorporation.updated", "query.created", "query.answered", "query.resolved", "person.submitted"];
     const shape = (w: Any, withKey = false) => ({ id: w.id, object: "webhook_endpoint", url: w.url, events: w.events, enabled: w.active, livemode: w.livemode !== false, created_at: w.created_at, ...(withKey ? { signing_secret: w.secret } : {}) });
     if (!b && m === "GET") { const { data } = await db.from("enc_webhooks").select("*").eq("partner_id", ctx.partner.id).eq("livemode", ctx.live).order("created_at"); return [{ object: "list", data: (data || []).map((w) => shape(w)), has_more: false, next_cursor: null }, 200]; }
@@ -361,6 +380,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
 
   // Test helpers
   if (a === "test" && b === "incorporations" && c && d2 === "advance" && m === "POST") {
+    partnerOnly(ctx);
     if (ctx.live) throw new ApiError(403, "permission_error", "test_mode_only", "This endpoint only works with test keys.");
     const f = await getFiling(ctx, c);
     const to = str(body.status, 30);
@@ -388,7 +408,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
 
   if (!b && m === "GET") {
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 20));
-    let q = db.from("enc_filings").select("*").eq("partner_id", ctx.partner.id).eq("livemode", ctx.live).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+    let q = scoped(ctx, db.from("enc_filings").select("*")).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
     const st = url.searchParams.get("status"); if (st) { const inv = Object.entries(STATUS_OUT).find(([, v]) => v === st)?.[0]; if (!inv) throw bad("parameter_invalid", "Unknown status filter.", "status"); q = q.eq("status", inv); }
     const ref = url.searchParams.get("external_ref"); if (ref) q = q.eq("external_ref", ref);
     const cur = url.searchParams.get("cursor"); if (cur) { let ts = ""; try { ts = atob(cur).split("|")[0]; } catch { throw bad("parameter_invalid", "cursor isn’t valid.", "cursor"); } q = q.lt("created_at", ts); }
@@ -400,7 +420,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
 
   if (!b && m === "POST") {
     if (!ctx.owner) throw new ApiError(403, "permission_error", "partner_not_ready", "Your partner account has no owner yet. Ask Encirco to finish setting it up.");
-    if (ctx.partner.status !== "active" && ctx.live) throw new ApiError(403, "permission_error", "partner_not_active", "Your partner account isn’t active for live registrations yet. Use a test key, or contact Encirco.");
+    if (ctx.partner && ctx.partner.status !== "active" && ctx.live) throw new ApiError(403, "permission_error", "partner_not_active", "Your partner account isn’t active for live registrations yet. Use a test key, or contact Encirco.");
     const type = TYPE_IN[str(body.type)]; if (!type) throw bad("parameter_missing", "type is required: company or business_name.", "type");
     const data = applyIncorporation(body, type, { address: { mode: "own" }, witness: { by: "encirco" }, ...(type === "company" ? { share_capital: 1000000 } : {}) });
     if (!data.names?.length) throw bad("parameter_missing", "names is required.", "names");
@@ -413,22 +433,22 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     const meta = isObj(body.metadata) ? body.metadata : {};
     if (JSON.stringify(meta).length > 4000) throw bad("parameter_invalid", "metadata is too large (max 4 KB).", "metadata");
     const ext = body.external_ref ? str(body.external_ref, 120) : null;
-    if (ext) { const { data: dup } = await db.from("enc_filings").select("id").eq("partner_id", ctx.partner.id).eq("livemode", ctx.live).eq("external_ref", ext).maybeSingle(); if (dup) throw conflict("external_ref_taken", `external_ref “${ext}” is already used by incorporation ${dup.id}.`); }
-    const { data: biz, error: be } = await db.from("enc_businesses").insert({ owner_id: ctx.owner, name: data.names[0], kind: type === "company" ? "company" : "business_name", status: "pending", partner_id: ctx.partner.id, state: data.address?.state || null }).select("id").single();
+    if (ext) { const { data: dup } = await scoped(ctx, db.from("enc_filings").select("id")).eq("external_ref", ext).maybeSingle(); if (dup) throw conflict("external_ref_taken", `external_ref “${ext}” is already used by incorporation ${dup.id}.`); }
+    const { data: biz, error: be } = await db.from("enc_businesses").insert({ owner_id: ctx.owner, name: data.names[0], kind: type === "company" ? "company" : "business_name", status: "pending", partner_id: ctx.partner?.id ?? null, state: data.address?.state || null }).select("id").single();
     if (be) throw be;
     const amount = (await db.rpc("enc_filing_total", { p_slug: type, p_data: data })).data ?? null;
     const { data: f, error } = await db.from("enc_filings").insert({
       owner_id: ctx.owner, business_id: biz.id, filing_slug: type, status: "draft", step: "review", title: `Register ${data.names[0]}`.slice(0, 120),
-      data, partner_id: ctx.partner.id, livemode: ctx.live, external_ref: ext, metadata: meta, amount_ngn: amount,
+      data, partner_id: ctx.partner?.id ?? null, livemode: ctx.live, external_ref: ext, metadata: meta, amount_ngn: amount,
     }).select("*").single();
     if (error) throw error;
-    await event(f.id, "created", `Created through the API by ${ctx.partner.name}`);
+    await event(f.id, "created", ctx.partner ? `Created through the API by ${ctx.partner.name}` : `Started in ${via(ctx)}`);
     // Optional: send invites straight away for people with invite:true
     for (const [i, p] of (Array.isArray(body.people) ? body.people : []).entries()) {
       if (p?.invite === true) {
         const per = data.directors[i];
         if (!per.email) throw bad("parameter_missing", "A person with invite:true needs an email.", `people[${i}].email`);
-        await db.rpc("enc_api_invite_person", { p_partner: ctx.partner.id, p_filing: f.id, p_person: per.id, p_email: per.email, p_send: ctx.live });
+        await invitePerson(ctx, f.id, per.id, per.email);
       }
     }
     const { data: fresh } = await db.from("enc_filings").select("*").eq("id", f.id).single();
@@ -456,7 +476,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     if (m === "DELETE") {
       if (f.status !== "draft") throw conflict("incorporation_not_deletable", "Only drafts can be deleted. Contact Encirco to cancel a submitted registration.");
       await db.from("enc_filings").delete().eq("id", f.id);
-      if (f.business_id) await db.from("enc_businesses").delete().eq("id", f.business_id).eq("status", "pending").eq("partner_id", ctx.partner.id);
+      if (f.business_id) { let q = db.from("enc_businesses").delete().eq("id", f.business_id).eq("status", "pending"); q = ctx.partner ? q.eq("partner_id", ctx.partner.id) : q.eq("owner_id", ctx.user).is("partner_id", null); await q; }
       return [{ id: f.id, object: "incorporation", deleted: true }, 200];
     }
   }
@@ -470,8 +490,20 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     const p = readiness(f);
     if (p.length) { const er = new ApiError(422, "invalid_request_error", "incorporation_incomplete", "This incorporation isn’t ready to submit. See `problems`."); er.extra = { problems: p }; throw er; }
     const amount = (await db.rpc("enc_filing_total", { p_slug: f.filing_slug, p_data: f.data })).data ?? f.amount_ngn;
+    if (!ctx.partner) {
+      // A signed-in customer: submit, then set up their payment like the app does. They pay on encir.co; Queen starts once it's paid.
+      const { data: rows, error: se } = await db.from("enc_filings").update({ status: "submitted", submitted_at: new Date().toISOString(), amount_ngn: amount }).eq("id", f.id).eq("status", "draft").eq("updated_at", f.updated_at).select("id");
+      if (se) throw se;
+      if (!rows?.length) throw new Busy();
+      const { error: pe } = await db.rpc("enc_api_request_payment_c", { p_owner: ctx.user, p_filing: f.id }); if (pe) console.error("payment setup", pe);
+      const names = (f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
+      await db.from("enc_name_checks").insert({ filing_id: f.id, owner_id: f.owner_id, names, suffix: f.filing_slug === "company" ? "LIMITED" : "", status: "awaiting_payment", attempts: 1 });
+      await event(f.id, "submitted", `Submitted from ${via(ctx)}`, "Pay on encir.co to start");
+      const { data: row } = await db.from("enc_filings").select("*").eq("id", f.id).single();
+      return [{ ...(await full(row)), next_step: { type: "pay", url: payUrl(row), message: `Pay ${naira(row.amount_ngn)} on encir.co by card, bank transfer or USSD. Queen starts as soon as it is paid.` } }, 200];
+    }
     // Charge the prepaid wallet and submit in one database step (test mode never charges).
-    const { data: w, error: we } = await db.rpc("enc_api_wallet_submit", { p_partner: ctx.partner.id, p_filing: f.id, p_updated_at: f.updated_at, p_amount: amount, p_live: ctx.live });
+    const { data: w, error: we } = await db.rpc("enc_api_wallet_submit", { p_partner: ctx.partner!.id, p_filing: f.id, p_updated_at: f.updated_at, p_amount: amount, p_live: ctx.live });
     if (we) throw we;
     if (w?.reason === "busy") throw new Busy(); // changed or submitted by another request meanwhile: re-run with fresh data
     if (w?.reason === "insufficient_funds") {
@@ -482,7 +514,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     const { data: row } = await db.from("enc_filings").select("*").eq("id", f.id).single();
     const names = (f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
     await db.from("enc_name_checks").insert({ filing_id: f.id, owner_id: f.owner_id, names, suffix: f.filing_slug === "company" ? "LIMITED" : "", status: "queued", timer_started_at: new Date().toISOString(), attempts: 1 });
-    await event(f.id, "submitted", `Submitted through the API by ${ctx.partner.name}`, ctx.live ? `${naira(amount)} paid from the partner wallet` : "Test mode");
+    await event(f.id, "submitted", `Submitted through the API by ${ctx.partner!.name}`, ctx.live ? `${naira(amount)} paid from the partner wallet` : "Test mode");
     await db.rpc("enc_api_emit", { p_type: "incorporation.submitted", p_filing: f.id, p_extra: {} });
     return [await full(row), 200];
   }
@@ -501,7 +533,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
       let row = await saveData(f, data);
       if (body.invite === true) {
         if (!p.email) throw bad("parameter_missing", "invite:true needs an email.", "email");
-        await db.rpc("enc_api_invite_person", { p_partner: ctx.partner.id, p_filing: f.id, p_person: p.id, p_email: p.email, p_send: ctx.live });
+        await invitePerson(ctx, f.id, p.id, p.email);
         row = (await db.from("enc_filings").select("*").eq("id", f.id).single()).data;
       }
       return [personOut((row.data.directors || []).find((x: Any) => x.id === p.id), docs), 201];
@@ -529,11 +561,10 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
       if (["approved", "rejected"].includes(f.status)) throw conflict("incorporation_closed", "This incorporation is finished.");
       const email = str(body.email || ppl[i].email, 120).toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) throw bad("parameter_missing", "Give an email to send the invite to.", "email");
-      const { error } = await db.rpc("enc_api_invite_person", { p_partner: ctx.partner.id, p_filing: f.id, p_person: d2, p_email: email, p_send: ctx.live });
-      if (error) throw error;
+      await invitePerson(ctx, f.id, d2, email);
       const row = (await db.from("enc_filings").select("*").eq("id", f.id).single()).data;
       const me = row.data.directors.find((x: Any) => x.id === d2);
-      return [{ ...personOut(me, docs), invite_url: `https://encir.co/dashboard/director/${me?.invite?.id}/`, email_sent: ctx.live }, 200];
+      return [{ ...personOut(me, docs), invite_url: `https://encir.co/dashboard/director/${me?.invite?.id}/`, email_sent: ctx.live || !ctx.partner }, 200];
     }
   }
 
@@ -586,7 +617,7 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
       if (!uuidRe.test(d2)) throw notFound("query");
       const text = body.text != null ? str(body.text, 500) : null;
       const doc = body.document_id && uuidRe.test(String(body.document_id)) ? String(body.document_id) : null;
-      const { error } = await db.rpc("enc_api_answer_query", { p_partner: ctx.partner.id, p_query: d2, p_text: text, p_doc: doc });
+      const { error } = ctx.partner ? await db.rpc("enc_api_answer_query", { p_partner: ctx.partner.id, p_query: d2, p_text: text, p_doc: doc }) : await db.rpc("enc_api_answer_query_c", { p_owner: ctx.user, p_query: d2, p_text: text, p_doc: doc });
       if (error) {
         const msg = String(error.message || "");
         if (msg.includes("not_found") && !msg.includes("document_not_found")) throw notFound("query");
@@ -663,19 +694,31 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get("authorization") || "";
     const key = auth.replace(/^Bearer\s+/i, "").trim();
-    if (!/^enc_(live|test)_[A-Za-z0-9]{32}$/.test(key)) throw new ApiError(401, "authentication_error", "invalid_api_key", "Send your API key in the Authorization header as a Bearer token.");
-    const { data: k } = await db.from("enc_api_keys").select("id, partner_id, env, scopes, revoked_at").eq("key_hash", await sha256(key)).maybeSingle();
-    if (!k || k.revoked_at) throw new ApiError(401, "authentication_error", "invalid_api_key", "This API key is invalid or has been revoked.");
-    const { data: p } = await db.from("enc_partners").select("id, name, kind, status").eq("id", k.partner_id).single();
-    const { data: mem } = await db.from("enc_partner_members").select("user_id, role, created_at").eq("partner_id", p.id).order("created_at");
-    const owner = (mem || []).find((x) => x.role === "owner")?.user_id || (mem || [])[0]?.user_id || null;
-    if (p.status === "paused") throw new ApiError(403, "permission_error", "partner_paused", "Your partner account is paused. Contact Encirco.");
-    ctx = { partner: p, key: { id: k.id, scopes: k.scopes?.length ? k.scopes : ["full"], env: k.env }, live: key.startsWith("enc_live_"), owner, rid: id };
+    if (/^enc_at_[A-Za-z0-9_-]{20,80}$/.test(key)) {
+      // Signed in with Encirco (OAuth): act as this customer.
+      const { data: t } = await db.from("enc_oauth_tokens").select("id, user_id, client_id, expires_at, revoked_at, kind").eq("token_hash", await sha256(key)).maybeSingle();
+      if (!t || t.kind !== "access" || t.revoked_at || new Date(t.expires_at).getTime() < Date.now()) throw new ApiError(401, "authentication_error", "invalid_token", "This sign-in has expired or was disconnected. Sign in with Encirco again.");
+      const { data: app } = await db.from("enc_oauth_clients").select("name").eq("client_id", t.client_id).maybeSingle();
+      db.from("enc_oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", t.id).then(() => {});
+      ctx = { partner: null, key: { id: null, scopes: ["full"], env: "live" }, live: true, owner: t.user_id, rid: id, user: t.user_id, app: app?.name || null };
+    } else {
+      if (!/^enc_(live|test)_[A-Za-z0-9]{32}$/.test(key)) throw new ApiError(401, "authentication_error", "invalid_api_key", "Send your API key in the Authorization header as a Bearer token.");
+      const { data: k } = await db.from("enc_api_keys").select("id, partner_id, env, scopes, revoked_at").eq("key_hash", await sha256(key)).maybeSingle();
+      if (!k || k.revoked_at) throw new ApiError(401, "authentication_error", "invalid_api_key", "This API key is invalid or has been revoked.");
+      const { data: p } = await db.from("enc_partners").select("id, name, kind, status").eq("id", k.partner_id).single();
+      const { data: mem } = await db.from("enc_partner_members").select("user_id, role, created_at").eq("partner_id", p.id).order("created_at");
+      const owner = (mem || []).find((x) => x.role === "owner")?.user_id || (mem || [])[0]?.user_id || null;
+      if (p.status === "paused") throw new ApiError(403, "permission_error", "partner_paused", "Your partner account is paused. Contact Encirco.");
+      ctx = { partner: p, key: { id: k.id, scopes: k.scopes?.length ? k.scopes : ["full"], env: k.env }, live: key.startsWith("enc_live_"), owner, rid: id, user: null, app: null };
+    }
+    const p = ctx.partner;
 
-    // Rate limit per key
-    const { count } = await db.from("enc_api_requests").select("id", { count: "exact", head: true }).eq("key_id", k.id).gte("at", new Date(Date.now() - 60000).toISOString());
+    // Rate limit per key, or per signed-in customer
+    const since = new Date(Date.now() - 60000).toISOString();
+    const { count } = ctx.partner ? await db.from("enc_api_requests").select("id", { count: "exact", head: true }).eq("key_id", ctx.key.id).gte("at", since)
+      : await db.from("enc_api_requests").select("id", { count: "exact", head: true }).eq("user_id", ctx.user).gte("at", since);
     if ((count || 0) >= RATE_PER_MIN) throw new ApiError(429, "rate_limit_error", "rate_limited", `Too many requests. The limit is ${RATE_PER_MIN} a minute per key.`);
-    db.from("enc_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", k.id).then(() => {});
+    if (ctx.key.id) db.from("enc_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", ctx.key.id).then(() => {});
 
     let body: Any = {};
     if (["POST", "PATCH"].includes(req.method)) {
@@ -685,9 +728,9 @@ Deno.serve(async (req) => {
     }
 
     // Idempotency for POST
-    const ik = req.method === "POST" ? req.headers.get("idempotency-key") : null;
+    const ik = req.method === "POST" && p ? req.headers.get("idempotency-key") : null;
     if (ik) {
-      const { data: prev } = await db.from("enc_api_idempotency").select("*").eq("partner_id", p.id).eq("livemode", ctx.live).eq("key", ik.slice(0, 255)).maybeSingle();
+      const { data: prev } = await db.from("enc_api_idempotency").select("*").eq("partner_id", p!.id).eq("livemode", ctx.live).eq("key", ik.slice(0, 255)).maybeSingle();
       if (prev) {
         if (prev.path !== path) throw bad("idempotency_key_reused", "This Idempotency-Key was used for a different request.");
         status = prev.status;
@@ -706,7 +749,7 @@ Deno.serve(async (req) => {
     }
     const [out, st] = res;
     status = st;
-    if (ik && st < 500) await db.from("enc_api_idempotency").insert({ partner_id: p.id, livemode: ctx.live, key: ik.slice(0, 255), method: req.method, path, status: st, response: out }).then(() => {}, () => {});
+    if (ik && st < 500 && p) await db.from("enc_api_idempotency").insert({ partner_id: p.id, livemode: ctx.live, key: ik.slice(0, 255), method: req.method, path, status: st, response: out }).then(() => {}, () => {});
     if (Math.random() < 0.01) db.rpc("enc_api_housekeeping").then(() => {});
     return send(out, st, id, { "ratelimit-limit": String(RATE_PER_MIN), "ratelimit-remaining": String(Math.max(0, RATE_PER_MIN - 1 - (count || 0))) });
   } catch (err) {
@@ -723,6 +766,6 @@ Deno.serve(async (req) => {
     if (/check constraint|violates/i.test(msg)) { status = 400; return send({ error: { type: "invalid_request_error", code: "parameter_invalid", message: "One of the values isn’t allowed. Check the docs for that field.", request_id: id } }, 400, id); }
     return send({ error: { type: "api_error", code: "api_error", message: "Something went wrong on our side. Try again; if it keeps happening, send us the request_id.", request_id: id } }, 500, id);
   } finally {
-    if (ctx) db.from("enc_api_requests").insert({ request_id: id, partner_id: ctx.partner.id, key_id: ctx.key.id, livemode: ctx.live, method: req.method, path: path.slice(0, 300), status, duration_ms: Date.now() - started, error_code: code }).then(() => {}, () => {});
+    if (ctx) db.from("enc_api_requests").insert({ request_id: id, partner_id: ctx.partner?.id ?? null, user_id: ctx.user, key_id: ctx.key.id, livemode: ctx.live, method: req.method, path: path.slice(0, 300), status, duration_ms: Date.now() - started, error_code: code }).then(() => {}, () => {});
   }
 });

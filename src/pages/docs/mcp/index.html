@@ -14,16 +14,17 @@
     <a href="#cursor"><img src="/assets/logos/ai/cursor.png" alt="" width="28" height="28"><span>Cursor</span></a>
   </div>
   <div class="w-url" id="connect"><span class="lab">Server URL</span><code id="mcp-url">https://encir.co/mcp/</code><button class="copy" type="button" data-copy="#mcp-url">Copy</button></div>
-  <p>It uses the same API keys as the <a href="/docs/api/">Encirco API</a>. Create one in the Partner portal under API keys. Start with a test key (<code>enc_test_…</code>): nothing is filed or charged and nobody is emailed.</p>
+  <p>There are two ways to connect. <b>Sign in with Encirco</b>: add the server URL and sign in with your Encirco account. The app works on your own registrations, and you pay for each one on encir.co. <b>Partner API key</b>: the same keys as the <a href="/docs/api/">Encirco API</a>, from the Partner portal under API keys. Partner registrations are paid from your wallet. Start with a test key (<code>enc_test_…</code>): nothing is filed or charged and nobody is emailed.</p>
 
   <h2 id="claude" class="w-h-logo"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28">Claude</h2>
-  <p>In Claude, open Settings → Connectors → Add custom connector. Paste the server URL with your key on the end:</p>
+  <p>In Claude, open Settings → Connectors → Add custom connector and paste <code>https://encir.co/mcp/</code>. Select Connect, sign in with your Encirco account and choose Allow. You can disconnect any time in Encirco under Settings → Connected apps.</p>
+<p>Partners can paste the server URL with an API key on the end instead:</p>
   <div class="w-code">
     <div class="w-code-h"><span>Connector URL</span><button class="copy" type="button" data-copy="#c0">[[i:copy:13]]Copy</button></div>
 <pre id="c0">https://encir.co/mcp/?api_key=enc_test_…</pre>
   </div>
   <p class="w-callout">This URL contains your key, so treat it like a password: don’t share it or paste it into a chat. Revoke the key in the Partner portal if it leaks.</p>
-  <p>For Claude Desktop config files, send the key as a header instead:</p>
+<p>For Claude Desktop config files, send the key as a header instead:</p>
   <div class="w-code">
     <div class="w-code-h"><span>claude_desktop_config.json</span><button class="copy" type="button" data-copy="#c1">[[i:copy:13]]Copy</button></div>
 <pre id="c1">{
@@ -45,12 +46,12 @@
   </div>
 
   <h2 id="chatgpt" class="w-h-logo"><img src="/assets/logos/ai/chatgpt.png" alt="" width="28" height="28">ChatGPT</h2>
-  <p>In ChatGPT, go to Plugins, select +, then Add custom MCP server. Give it a name such as Encirco, paste the connector URL with your key on the end as the Server URL, and choose No authentication.</p>
+  <p>In ChatGPT, go to Plugins, select +, then Add custom MCP server. Give it a name such as Encirco, paste <code>https://encir.co/mcp/</code> as the Server URL and choose OAuth, then sign in with your Encirco account. Partners can paste the URL with an API key on the end and choose No authentication:</p>
   <div class="w-code">
     <div class="w-code-h"><span>Server URL</span><button class="copy" type="button" data-copy="#c4">[[i:copy:13]]Copy</button></div>
 <pre id="c4">https://encir.co/mcp/?api_key=enc_test_…</pre>
   </div>
-  <p>Custom MCP servers need a ChatGPT plan that allows them, and a workspace admin may have to allow them first. The same warning applies: this URL contains your key.</p>
+  <p>Custom MCP servers need a ChatGPT plan that allows them, and a workspace admin may have to allow them first. If you use a key in the URL, the same warning applies: treat it like a password.</p>
 
   <h2 id="cursor" class="w-h-logo"><img src="/assets/logos/ai/cursor.png" alt="" width="28" height="28">Cursor</h2>
   <div class="w-code">
@@ -64,7 +65,7 @@
   }
 }</pre>
   </div>
-  <p>Any other client: Streamable HTTP transport, JSON responses, <code>POST https://encir.co/mcp/</code> with <code>Authorization: Bearer enc_…</code>.</p>
+  <p>Any other client: Streamable HTTP transport, JSON responses, <code>POST https://encir.co/mcp/</code> with <code>Authorization: Bearer enc_…</code>. Clients that support MCP authorization discover the sign-in from the <code>WWW-Authenticate</code> header and <code>/.well-known/oauth-protected-resource/mcp</code>.</p>
 
   <h2 id="try">Try it</h2>
   <p>Ask your agent something like: “Check if Kpango Foods Limited is available, then start a company registration with me as director and 100% shareholder, and invite ada@example.com as a second director.”</p>

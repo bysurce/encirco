@@ -1,17 +1,29 @@
 // Encirco MCP server — lets AI agents (Claude, Cursor, any MCP client) register Nigerian companies and business names.
 // Transport: MCP Streamable HTTP (JSON-RPC 2.0 over POST, JSON responses). URL: https://encir.co/mcp/
-// Auth: the partner's Encirco API key — Authorization header (Bearer) or ?api_key= for clients that can't set headers.
+// Auth: "Sign in with Encirco" (OAuth 2.1, enc_at_ tokens: acts as that customer on their own account, they pay on encir.co),
+// or a partner's API key (Authorization: Bearer enc_live_/enc_test_…, or ?api_key= for clients that can't set headers).
+// Requests without either get 401 with a WWW-Authenticate pointer to the OAuth metadata, so clients can start sign-in.
 // Every tool calls the Encirco API (/v1), so validation, test mode, billing, webhooks and logs are identical.
 // Nothing is filed without approval: submit_incorporation needs confirm:true, and its first call only returns a summary.
 
 const API = "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1";
+const SB = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const RESOURCE_META = "https://encir.co/.well-known/oauth-protected-resource/mcp";
+const PARTNER_ONLY = ["get_wallet", "advance_test_incorporation"];
+const sha256 = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+// Is this OAuth access token live? (A dead one must get HTTP 401 so the client refreshes or signs in again.)
+async function tokenOk(tok: string) {
+  const r = await fetch(`${SB}/rest/v1/enc_oauth_tokens?select=kind,expires_at,revoked_at&token_hash=eq.${await sha256(tok)}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+  const [t] = r.ok ? await r.json() : [];
+  return !!t && t.kind === "access" && !t.revoked_at && new Date(t.expires_at).getTime() > Date.now();
+}
 const PROTOCOL = "2025-06-18";
 const SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, mcp-session-id, mcp-protocol-version, accept",
   "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
-  "Access-Control-Expose-Headers": "mcp-session-id",
+  "Access-Control-Expose-Headers": "mcp-session-id, www-authenticate",
 };
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -44,6 +56,7 @@ const business = {
 const idArg = { incorporation_id: { type: "string", description: "The incorporation id" } };
 const RO = { readOnlyHint: true, openWorldHint: false };
 const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
 const TOOLS = [
   { name: "check_names", title: "Check business names", annotations: RO,
@@ -65,7 +78,7 @@ const TOOLS = [
       witness: { type: "object", properties: { provided_by: { type: "string", enum: ["encirco", "you"] }, name: { type: "string" }, phone: { type: "string" }, address: { type: "string" }, occupation: { type: "string" }, email: { type: "string" } }, description: "Default: an Encirco witness, included in the price." },
       secretary: { type: "object", description: "Optional. {type:'director', person_id} or {type:'individual', name, phone, address, email}" },
       external_ref: { type: "string" }, metadata: { type: "object" } } } },
-  { name: "update_incorporation", title: "Update a draft registration", annotations: RW,
+  { name: "update_incorporation", title: "Update a draft registration", annotations: EDIT,
     description: "Change a draft's names, business details, share capital, witness, secretary, external_ref or metadata.",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: { ...idArg, names: { type: "array", items: { type: "string" } }, business, share_capital: { type: "integer" }, witness: { type: "object" }, secretary: { type: ["object", "null"] }, external_ref: { type: "string" }, metadata: { type: "object" } } } },
   { name: "get_incorporation", title: "Get a registration", annotations: RO,
@@ -77,7 +90,7 @@ const TOOLS = [
   { name: "add_person", title: "Add a director, shareholder or proprietor", annotations: RW,
     description: "Add someone to a draft registration. Set invite:true with their email to let them fill in their own details.",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: { ...idArg, ...person.properties } } },
-  { name: "update_person", title: "Update a person", annotations: RW,
+  { name: "update_person", title: "Update a person", annotations: EDIT,
     description: "Change a person's details, roles or ownership on a draft. For someone who was invited, only roles and ownership_percent can change.",
     inputSchema: { type: "object", required: ["incorporation_id", "person_id"], properties: { ...idArg, person_id: { type: "string" }, ...person.properties } } },
   { name: "remove_person", title: "Remove a person", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
@@ -95,13 +108,13 @@ const TOOLS = [
   { name: "check_readiness", title: "Check what's missing", annotations: RO,
     description: "List anything that would stop the registration from being submitted (missing details, shares not adding up to 100%, and so on).",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: idArg } },
-  { name: "submit_incorporation", title: "Submit for filing (needs approval)", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    description: "Send a registration to Encirco to file with the Corporate Affairs Commission. In live mode this bills the partner account. ALWAYS show the user the summary and price and get their explicit approval first: call once without confirm to get the summary, then again with confirm:true only after the user says yes.",
+  { name: "submit_incorporation", title: "Submit for filing (needs approval)", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    description: "Send a registration to Encirco to file with the Corporate Affairs Commission. Two steps: without confirm it only returns a summary and the all-in price for the user to approve; with confirm:true (after the user approves) it submits. Signed-in customers then pay on encir.co by card, bank transfer or USSD; partner live keys are paid from the prepaid wallet.",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: { ...idArg, confirm: { type: "boolean", description: "true only after the user explicitly approved filing and the price" } } } },
   { name: "list_queries", title: "List queries", annotations: RO,
     description: "Things the registry or Encirco needs fixed on a registration (a field, a person's detail or a document).",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: { ...idArg, status: { type: "string", enum: ["open", "answered", "resolved"] } } } },
-  { name: "answer_query", title: "Answer a query", annotations: RW,
+  { name: "answer_query", title: "Answer a query", annotations: EDIT,
     description: "Answer a query with corrected text, or with the id of a document you uploaded. Typed answers update the registration straight away.",
     inputSchema: { type: "object", required: ["incorporation_id", "query_id"], properties: { ...idArg, query_id: { type: "string" }, text: { type: "string" }, document_id: { type: "string" } } } },
   { name: "get_timeline", title: "Get the timeline", annotations: RO,
@@ -124,7 +137,7 @@ async function api(key: string, method: string, path: string, body?: Any) {
   return { ok: r.ok, status: r.status, json };
 }
 
-function summary(inc: Any, wallet?: Any) {
+function summary(inc: Any, wallet?: Any, customer = false) {
   const ppl = (inc.people || []).map((p: Any) => `- ${p.full_name || p.email}: ${p.roles?.join(" and ")}${p.ownership_percent ? `, ${p.ownership_percent}%` : ""} (${p.details_status})`).join("\n");
   return [
     `${inc.type === "company" ? "Company" : "Business name"}: ${(inc.names || []).join(" / ")}`,
@@ -133,7 +146,7 @@ function summary(inc: Any, wallet?: Any) {
     inc.type === "company" ? `Share capital: ₦${Number(inc.share_capital || 0).toLocaleString("en-NG")}` : "",
     `People:\n${ppl || "- none"}`,
     `Witness: ${inc.witness?.provided_by === "you" ? inc.witness.name : "Encirco"}`,
-    `Price, all in: ₦${Number(inc.payment?.amount || 0).toLocaleString("en-NG")}${inc.livemode ? ` (paid from your Encirco wallet${wallet ? `, balance ₦${Number(wallet.balance).toLocaleString("en-NG")}` : ""})` : " (test mode, nothing is charged or filed)"}`,
+    `Price, all in: ₦${Number(inc.payment?.amount || 0).toLocaleString("en-NG")}${customer ? " (any plan discount applies at checkout; you pay on encir.co after submitting, by card, bank transfer or USSD)" : inc.livemode ? ` (paid from your Encirco wallet${wallet ? `, balance ₦${Number(wallet.balance).toLocaleString("en-NG")}` : ""})` : " (test mode, nothing is charged or filed)"}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -164,11 +177,14 @@ async function callTool(key: string, name: string, a: Any): Promise<{ text: stri
       if (cur.json.status !== "draft") return { text: `Already submitted. Status: ${cur.json.status}.`, data: cur.json };
       const ready = await api(key, "GET", `incorporations/${id}/readiness/`);
       if (ready.ok && !ready.json.ready) return { text: `Not ready to submit yet:\n${ready.json.problems.map((p: Any) => `- ${p.message}`).join("\n")}`, data: ready.json, isError: true };
-      const wal = cur.json.livemode ? await api(key, "GET", "wallet/") : null;
+      const customer = key.startsWith("enc_at_");
+      const wal = cur.json.livemode && !customer ? await api(key, "GET", "wallet/") : null;
       const price = Number(cur.json.payment?.amount || 0);
       if (wal?.ok && Number(wal.json.balance) < price) return { text: `The Encirco wallet has ₦${Number(wal.json.balance).toLocaleString("en-NG")}, and this registration costs ₦${price.toLocaleString("en-NG")}. Ask the user to top up at ${wal.json.top_up_url}, then try again.`, data: { insufficient_funds: true, wallet: wal.json, incorporation: cur.json }, isError: true };
-      if (a.confirm !== true) return { text: `Ready to file. Show this to the user and ask them to approve before calling submit_incorporation again with confirm:true.\n\n${summary(cur.json, wal?.ok ? wal.json : undefined)}`, data: { requires_confirmation: true, incorporation: cur.json, wallet: wal?.ok ? wal.json : null } };
-      r = await api(key, "POST", `incorporations/${id}/submit/`); break;
+      if (a.confirm !== true) return { text: `Ready to file. Show this to the user and ask them to approve before calling submit_incorporation again with confirm:true.\n\n${summary(cur.json, wal?.ok ? wal.json : undefined, customer)}`, data: { requires_confirmation: true, incorporation: cur.json, wallet: wal?.ok ? wal.json : null } };
+      r = await api(key, "POST", `incorporations/${id}/submit/`);
+      if (r.ok && r.json?.next_step?.type === "pay") return { text: `Submitted. ${r.json.next_step.message}\nPay here: ${r.json.next_step.url}`, data: r.json };
+      break;
     }
     case "list_queries": r = await api(key, "GET", `incorporations/${id}/queries/${a.status ? "?status=" + enc(a.status) : ""}`); break;
     case "answer_query": r = await api(key, "POST", `incorporations/${id}/queries/${enc(a.query_id)}/answer/`, pick(a, ["text", "document_id"])); break;
@@ -205,14 +221,15 @@ async function handle(msg: Any, key: string | null): Promise<Any | null> {
         protocolVersion: SUPPORTED.includes(want) ? want : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "encirco", title: "Encirco", version: "1.0.0" },
-        instructions: "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. Live submissions are paid from the partner's prepaid Encirco wallet (get_wallet); if it's short, ask the user to top up. Never call submit_incorporation with confirm:true until the user has seen the summary and price and said yes. Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
+        instructions: "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC.",
       } };
     }
     case "notifications/initialized": case "notifications/cancelled": return null;
     case "ping": return { jsonrpc: "2.0", id, result: {} };
-    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS } };
     case "tools/call": {
-      if (!key) return rpcErr(id, -32001, "Add your Encirco API key: Authorization: Bearer enc_… (or ?api_key=).");
+      if (!key) return rpcErr(id, -32001, "Sign in with Encirco, or add a partner API key: Authorization: Bearer enc_… (or ?api_key=).");
+      if (key.startsWith("enc_at_") && PARTNER_ONLY.includes(params?.name)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "This tool needs a partner API key." }], isError: true } };
       const name = params?.name, args = params?.arguments || {};
       try {
         const out = await callTool(key, name, args);
@@ -238,7 +255,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { ...CORS, Allow: "POST, GET, OPTIONS" } });
 
   const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  const key = /^enc_(live|test)_[A-Za-z0-9]{32}$/.test(auth) ? auth : /^enc_(live|test)_[A-Za-z0-9]{32}$/.test(url.searchParams.get("api_key") || "") ? url.searchParams.get("api_key") : null;
+  const oauth = /^enc_at_[A-Za-z0-9_-]{20,80}$/.test(auth) ? auth : null;
+  const key = oauth || (/^enc_(live|test)_[A-Za-z0-9]{32}$/.test(auth) ? auth : /^enc_(live|test)_[A-Za-z0-9]{32}$/.test(url.searchParams.get("api_key") || "") ? url.searchParams.get("api_key") : null);
+  // No credentials, or a dead sign-in: 401 tells MCP clients where to sign in (OAuth protected resource metadata).
+  const challenge = (extra = "") => new Response(JSON.stringify({ error: "unauthorized", message: "Sign in with Encirco, or send a partner API key." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json", "WWW-Authenticate": `Bearer resource_metadata="${RESOURCE_META}"${extra}` } });
+  if (!key) return challenge();
+  if (oauth && !(await tokenOk(oauth))) return challenge(', error="invalid_token", error_description="The sign-in expired or was disconnected"');
 
   let body: Any;
   try { body = await req.json(); } catch { return new Response(JSON.stringify(rpcErr(null, -32700, "Parse error")), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }); }
