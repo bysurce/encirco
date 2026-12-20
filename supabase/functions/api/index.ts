@@ -264,10 +264,16 @@ async function extras(f: Any) {
   return { docs: docs.data || [], openQueries: q.count || 0, nameCheck: nc.data?.[0] || null };
 }
 const full = async (f: Any) => incOut(f, await extras(f));
+// Saves only if nobody changed the incorporation since we read it (updated_at is bumped by a trigger on every write).
+// If two calls race (AI agents often call tools in parallel), the loser is re-run from fresh data by the handler.
+class Busy extends Error {}
 async function saveData(f: Any, data: Any, more: Any = {}) {
-  const { data: row, error } = await db.from("enc_filings").update({ data, ...more }).eq("id", f.id).select("*").single();
+  let q = db.from("enc_filings").update({ data, ...more }).eq("id", f.id);
+  if (f.updated_at) q = q.eq("updated_at", f.updated_at);
+  const { data: rows, error } = await q.select("*");
   if (error) throw error;
-  return row;
+  if (!rows?.length) throw new Busy();
+  return rows[0];
 }
 const editable = (f: Any) => { if (f.status !== "draft") throw conflict("incorporation_not_editable", "This incorporation has been submitted, so it can’t be changed through the API. Answer its queries instead, or contact Encirco."); };
 async function event(fid: string, kind: string, title: string, detail?: string) { await db.from("enc_filing_events").insert({ filing_id: fid, kind, title: title.slice(0, 200), detail: detail?.slice(0, 2000) || null }); }
@@ -451,8 +457,10 @@ async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: U
     if (p.length) { const er = new ApiError(422, "invalid_request_error", "incorporation_incomplete", "This incorporation isn’t ready to submit. See `problems`."); er.extra = { problems: p }; throw er; }
     const amount = (await db.rpc("enc_filing_total", { p_slug: f.filing_slug, p_data: f.data })).data ?? f.amount_ngn;
     const upd: Any = { status: "submitted", submitted_at: new Date().toISOString(), payment_method: "partner", amount_ngn: amount, payment_status: ctx.live ? "awaiting" : "paid" };
-    const { data: row, error } = await db.from("enc_filings").update(upd).eq("id", f.id).select("*").single(); if (error) throw error;
-    const names = (f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
+    const { data: rows, error } = await db.from("enc_filings").update(upd).eq("id", f.id).eq("status", "draft").eq("updated_at", f.updated_at).select("*"); if (error) throw error;
+    if (!rows?.length) throw new Busy(); // changed or submitted by another request meanwhile: re-run with fresh data
+    const row = rows[0];
+    const names =(f.data?.names || []).map((n: string) => n.toUpperCase()).slice(0, 2);
     await db.from("enc_name_checks").insert({ filing_id: f.id, owner_id: f.owner_id, names, suffix: f.filing_slug === "company" ? "LIMITED" : "", status: ctx.live ? "awaiting_payment" : "queued", timer_started_at: ctx.live ? null : new Date().toISOString(), attempts: 1 });
     await event(f.id, "submitted", `Submitted through the API by ${ctx.partner.name}`, ctx.live ? "Billed to the partner account" : "Test mode");
     await db.rpc("enc_api_emit", { p_type: "incorporation.submitted", p_filing: f.id, p_extra: {} });
@@ -667,7 +675,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    const [out, st] = await routes(req, ctx, parts.slice(1), body, url);
+    let res: [unknown, number] | null = null;
+    for (let t = 0; !res; t++) {
+      try { res = await routes(req, ctx, parts.slice(1), body, url); }
+      catch (x) {
+        if (!(x instanceof Busy)) throw x;
+        if (t >= 4) throw new ApiError(409, "conflict_error", "concurrent_update", "This incorporation was changed by another request at the same time. Try again.");
+        await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+      }
+    }
+    const [out, st] = res;
     status = st;
     if (ik && st < 500) await db.from("enc_api_idempotency").insert({ partner_id: p.id, livemode: ctx.live, key: ik.slice(0, 255), method: req.method, path, status: st, response: out }).then(() => {}, () => {});
     if (Math.random() < 0.01) db.rpc("enc_api_housekeeping").then(() => {});

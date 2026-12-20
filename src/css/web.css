@@ -828,3 +828,10 @@ body.w{background:#fff}
 .w1-logos .row .w-mq-set span{white-space:nowrap}
 @media (max-width:560px){.w1-logos .row .w-mq-set{gap:40px;padding-right:40px}.w1-logos .row .w-mq-set img{height:20px!important}.w1-logos .row .w-mq-track{animation-duration:28s}}
 @media (prefers-reduced-motion:reduce){.w1-logos .row .w-mq-track{animation-duration:120s}}
+/* MCP docs: clients it works with */
+.w-works{display:flex;flex-wrap:wrap;gap:8px}
+.w-works a{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 6px;border:1px solid var(--color-border-default);border-radius:10px;background:var(--color-bg-surface);color:var(--color-text-primary);font-size:14px;line-height:20px;font-weight:500;text-decoration:none}
+.w-works a:hover{background:var(--color-bg-muted)}
+.w-works img{width:28px;height:28px;border-radius:7px;object-fit:cover;flex:none}
+.w-dmain h2.w-h-logo{display:flex;align-items:center;gap:10px}
+.w-h-logo img{width:28px;height:28px;border-radius:7px;object-fit:cover;flex:none}

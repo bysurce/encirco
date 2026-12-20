@@ -1,4 +1,4 @@
-<!--@head title="Connect an AI agent, Encirco MCP server" desc="Connect Claude, Claude Code, Cursor or any MCP client to Encirco to check names, start and track company registrations, invite directors and file with your approval." body="w"-->
+<!--@head title="Connect an AI agent, Encirco MCP server" desc="Connect Claude, ChatGPT, Cursor or any MCP client to Encirco to check names, start and track company registrations, invite directors and file with your approval." body="w"-->
 <!--@nav-->
 <div class="w-c">
 <!--@docsnav-->
@@ -7,11 +7,16 @@
 <main class="w-dmain" id="main">
   <p class="crumb">MCP server</p>
   <h1 id="overview">Connect an <span class="w-acc">AI agent</span></h1>
-  <p class="w-lead">The Encirco MCP server lets Claude, Cursor or any Model Context Protocol client register Nigerian companies and business names for you: check names, start a registration, add or invite directors, upload documents, answer queries and, with your approval, submit for filing.</p>
+  <p class="w-lead">The Encirco MCP server lets Claude, ChatGPT, Cursor or any Model Context Protocol client register Nigerian companies and business names for you: check names, start a registration, add or invite directors, upload documents, answer queries and, with your approval, submit for filing.</p>
+  <div class="w-works" aria-label="Works with">
+    <a href="#claude"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28"><span>Claude</span></a>
+    <a href="#chatgpt"><img src="/assets/logos/ai/chatgpt.png" alt="" width="28" height="28"><span>ChatGPT</span></a>
+    <a href="#cursor"><img src="/assets/logos/ai/cursor.png" alt="" width="28" height="28"><span>Cursor</span></a>
+  </div>
   <div class="w-url" id="connect"><span class="lab">Server URL</span><code id="mcp-url">https://encir.co/mcp/</code><button class="copy" type="button" data-copy="#mcp-url">Copy</button></div>
   <p>It uses the same API keys as the <a href="/docs/api/">Encirco API</a>. Create one in the Partner portal under API keys. Start with a test key (<code>enc_test_…</code>): nothing is filed or charged and nobody is emailed.</p>
 
-  <h2 id="claude">Claude</h2>
+  <h2 id="claude" class="w-h-logo"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28">Claude</h2>
   <p>In Claude, open Settings → Connectors → Add custom connector. Paste the server URL with your key on the end:</p>
   <div class="w-code">
     <div class="w-code-h"><span>Connector URL</span><button class="copy" type="button" data-copy="#c0">[[i:copy:13]]Copy</button></div>
@@ -32,14 +37,22 @@
 }</pre>
   </div>
 
-  <h2 id="claude-code">Claude Code</h2>
+  <h2 id="claude-code" class="w-h-logo"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28">Claude Code</h2>
   <div class="w-code">
     <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#c2">[[i:copy:13]]Copy</button></div>
 <pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://encir.co/mcp/ \</span>
     --header "Authorization: Bearer $ENCIRCO_KEY"</pre>
   </div>
 
-  <h2 id="cursor">Cursor</h2>
+  <h2 id="chatgpt" class="w-h-logo"><img src="/assets/logos/ai/chatgpt.png" alt="" width="28" height="28">ChatGPT</h2>
+  <p>In ChatGPT, go to Plugins, select +, then Add custom MCP server. Give it a name such as Encirco, paste the connector URL with your key on the end as the Server URL, and choose No authentication.</p>
+  <div class="w-code">
+    <div class="w-code-h"><span>Server URL</span><button class="copy" type="button" data-copy="#c4">[[i:copy:13]]Copy</button></div>
+<pre id="c4">https://encir.co/mcp/?api_key=enc_test_…</pre>
+  </div>
+  <p>Custom MCP servers need a ChatGPT plan that allows them, and a workspace admin may have to allow them first. The same warning applies: this URL contains your key.</p>
+
+  <h2 id="cursor" class="w-h-logo"><img src="/assets/logos/ai/cursor.png" alt="" width="28" height="28">Cursor</h2>
   <div class="w-code">
     <div class="w-code-h"><span>.cursor/mcp.json</span><button class="copy" type="button" data-copy="#c3">[[i:copy:13]]Copy</button></div>
 <pre id="c3">{
@@ -93,6 +106,7 @@
   <a href="#overview">Overview</a>
   <a href="#claude">Claude</a>
   <a href="#claude-code">Claude Code</a>
+  <a href="#chatgpt">ChatGPT</a>
   <a href="#cursor">Cursor</a>
   <a href="#try">Try it</a>
   <a href="#tools">Tools</a>
