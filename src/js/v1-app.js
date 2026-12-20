@@ -475,7 +475,16 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
     const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40);
     D.events = ev || [];
   }
-  render();
+  reveal();
   confirmPayment();
   installChat(CTX);
 }());
+// First paint after loading: the logo fades away while the whole app eases in, instead of a hard cut.
+function reveal() {
+  const sk = view.querySelector('.mo-sk');
+  if (sk) document.body.appendChild(sk);
+  app.classList.add('ap1-in');
+  render();
+  if (sk) requestAnimationFrame(() => { sk.classList.add('out'); setTimeout(() => sk.remove(), 450); });
+  setTimeout(() => { view.classList.remove('v-in'); app.classList.remove('ap1-in'); }, 900);
+}

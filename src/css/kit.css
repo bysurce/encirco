@@ -1031,3 +1031,10 @@ body.inv1-only .ah1-bc{display:flex!important}
 @keyframes v-pop{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
 @keyframes v-drop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes v-toast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+/* First reveal after the loading logo: crossfade, everything arrives together */
+.mo-sk.out{animation:none;opacity:0;transform:scale(.94);transition:opacity .3s ease,transform .4s var(--ease-soft)}
+@media (prefers-reduced-motion:no-preference){
+  .ap1-in :is(.sb1,.ah1){animation:v-fade .5s ease .08s both}
+  .ap1-in [data-view].v-in{animation:v-rise .6s var(--ease-soft) .1s both}
+}
+@keyframes v-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
