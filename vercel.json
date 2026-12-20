@@ -2,7 +2,6 @@
   "buildCommand": "node gen-icons.mjs && node fetch-assets.mjs && node gen-raster.mjs && node build.mjs",
   "outputDirectory": "dist",
   "cleanUrls": true,
-  "trailingSlash": true,
   "headers": [
     {
       "source": "/fonts/(.*)",
