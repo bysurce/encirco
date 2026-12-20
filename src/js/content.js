@@ -70,7 +70,15 @@ export const render = {
   reviews: () => '',
   services: () => '',
 
-  logosRow: (d) => (d.logos || []).filter((l) => l.published !== false).map((l) => (l.image_url ? `<img src="${esc(l.image_url)}" alt="${esc(l.name)}" height="28" loading="lazy">` : `<span>${esc(l.name)}</span>`)).join(''),
+  // Homepage logo strip: an endless marquee. The set repeats until it's wider than the screen, then is copied once so the loop is seamless.
+  logosRow: (d) => {
+    const logos = (d.logos || []).filter((l) => l.published !== false);
+    if (!logos.length) return '';
+    const item = (l, hide) => (l.image_url ? `<img src="${esc(l.image_url)}" alt="${hide ? '' : esc(l.name)}" height="28"${hide ? ' class="rep"' : ''}>` : `<span${hide ? ' class="rep" aria-hidden="true"' : ''}>${esc(l.name)}</span>`);
+    const reps = Math.max(1, Math.ceil(10 / logos.length));
+    const set = (hide) => `<div class="w-mq-set"${hide ? ' aria-hidden="true"' : ''}>${Array.from({ length: reps }, (_, r) => logos.map((l) => item(l, hide || r > 0)).join('')).join('')}</div>`;
+    return `<div class="w-mq-track">${set(false)}${set(true)}</div>`;
+  },
 
   logos: (d) => {
     const logos = d.logos || [];

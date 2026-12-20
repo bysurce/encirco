@@ -819,3 +819,12 @@ body.w{background:#fff}
 .w-api .w-steps b{font-weight:500}
 .w-api .w-dtable td .w-ep{white-space:nowrap;font-size:12px;padding:4px 8px}
 .w-api .w-code pre{white-space:pre}
+/* Homepage logo marquee */
+.w1-logos .row{display:block!important;max-width:none!important;overflow:hidden!important;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)!important;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.w1-logos .row .w-mq-track{display:flex;width:max-content;animation:w-mq 40s linear infinite}
+.w1-logos .row:hover .w-mq-track{animation-play-state:paused}
+.w1-logos .row .w-mq-set{flex:none;display:flex;align-items:center;gap:72px;padding-right:72px}
+.w1-logos .row .w-mq-set img{height:28px!important;width:auto;max-width:none!important;flex:none!important;display:block}
+.w1-logos .row .w-mq-set span{white-space:nowrap}
+@media (max-width:560px){.w1-logos .row .w-mq-set{gap:40px;padding-right:40px}.w1-logos .row .w-mq-set img{height:20px!important}.w1-logos .row .w-mq-track{animation-duration:28s}}
+@media (prefers-reduced-motion:reduce){.w1-logos .row .w-mq-track{animation-duration:120s}}
