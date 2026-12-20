@@ -19,7 +19,7 @@ const naira = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
 const first = (s) => String(s || '').trim().split(/\s+/)[0] || '';
 const initials = (s) => String(s || '?').trim().split(/\s+/).filter((w) => /[a-z0-9]/i.test(w) && !/^(ltd|limited|plc|and|&)$/i.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
-const toast = (t) => { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true; }, 4200); };
+const toast = (t) => { toastEl.textContent = t; toastEl.classList.remove('out'); toastEl.hidden = false; clearTimeout(toast.t); clearTimeout(toast.h); toast.t = setTimeout(() => { toastEl.classList.add('out'); toast.h = setTimeout(() => { toastEl.hidden = true; toastEl.classList.remove('out'); }, 220); }, 4200); };
 
 const D = { user: null, profile: null, biz: [], filings: [], events: [], prices: {}, invites: [] };
 const SERVICE = { company: 'Company registration', 'business-name': 'Business name', scuml: 'SCUML certificate', trademark: 'Trademark', 'annual-returns': 'Annual returns', 'change-of-directors': 'Change of directors', 'change-of-address': 'Change of registered address', 'share-capital': 'Increase share capital', 'bank-account': 'Business bank account' };
@@ -325,11 +325,26 @@ function switcher(btnEl) {
   if (!sw.length) sw.push(`<a role="menuitem" href="${BASE}partner/" data-link><span class="lg sw-ic">${ic('Plus', 16)}</span><span class="c"><b>Become a partner</b><small>${A.application?.status === 'pending' ? 'Application in review' : 'For banks, accountants and developers'}</small></span>${ic('Chevron right', 16)}</a>`);
   btnEl.parentElement.insertAdjacentHTML('beforeend', `<div class="sw1" role="menu"><p class="h">Your businesses</p>${D.biz.map((b) => `<button type="button" role="menuitem" data-pickbiz="${b.id}" aria-current="${b.id === cur?.id}"><span class="lg">${esc(initials(b.name))}</span><span class="c"><b>${esc(b.name)}</b><small>${p.name}</small></span>${b.id === cur?.id ? ic('Check', 16) : ''}</button>`).join('') || '<p class="h">No businesses yet</p>'}<a role="menuitem" href="${BASE}new/" data-link><span class="lg">${ic('Plus', 16)}</span><span class="c"><b>Add a business</b></span></a><hr><p class="h">Switch to</p>${sw.join('')}<hr><div class="sw-ft"><span>Signed in as ${esc(D.user?.email || '')}</span><button type="button" data-signout>Sign out</button></div></div>`);
 }
-const close = () => { layer.innerHTML = ''; };
+const close = () => {
+  const ov = layer.querySelector('.k-ov, .pl1-ov');
+  if (!ov || matchMedia('(prefers-reduced-motion: reduce)').matches) { layer.innerHTML = ''; return; }
+  ov.classList.add('out'); setTimeout(() => { if (ov.isConnected) layer.innerHTML = ''; }, 170);
+};
 
 // ---------- Router ----------
 let path = '';
+// Changes on the same screen (picking an option, a tab, a saved field) blend from the old state to the new one
+// with the browser's view transition, instead of swapping in a single frame. New screens use the settle-in instead.
 function render() {
+  const at = location.pathname + location.search;
+  const sameScreen = render.at && render.at.split('?')[0] === location.pathname;
+  render.at = at;
+  if (sameScreen && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState === 'visible') {
+    try { document.startViewTransition(paint); return; } catch (_) { /* fall through */ }
+  }
+  paint();
+}
+function paint() {
   path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : '';
   const [a = '', b = '', c = ''] = path.split('/');
   let html, crumbs;

@@ -1038,3 +1038,19 @@ body.inv1-only .ah1-bc{display:flex!important}
   .ap1-in [data-view].v-in{animation:v-rise .6s var(--ease-soft) .1s both}
 }
 @keyframes v-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* Same-screen changes: a short, soft blend between the old and new state (browser view transitions) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s;animation-timing-function:var(--ease-soft)}
+/* Leaving: pop-ups and toasts fade out instead of vanishing */
+.k-ov.out,.pl1-ov.out{animation:v-out .17s ease both !important;pointer-events:none}
+.k-ov.out .k-modal,.pl1-ov.out .pl1{animation:v-pop-out .17s ease both !important}
+.k-toast.out{animation:v-toast-out .2s ease both !important}
+@keyframes v-out{from{opacity:1}to{opacity:0}}
+@keyframes v-pop-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(4px) scale(.99)}}
+@keyframes v-toast-out{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,6px)}}
+/* Touch feedback on things you pick or open */
+.k-tile,.k-ocard,.nl1 .it,.cd1,.tb1 a{transition:background-color .18s ease,box-shadow .2s var(--ease-soft),color .18s ease,transform .14s var(--ease-soft)}
+@media (prefers-reduced-motion:no-preference){
+  .k-tile:active,.k-ocard:active{transform:scale(.985)}
+  .nv1:active,.tb1 a:active{transform:scale(.98)}
+  .k-toggle::after{transition:transform .22s var(--ease-soft)}
+}
