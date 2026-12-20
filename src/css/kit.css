@@ -1012,3 +1012,22 @@ body.inv1-only .ah1-bc{display:flex!important}
 .fq1-up{align-self:flex-start;gap:8px}
 .inv1 .pg1{margin-top:4px}
 .pp1 .ob1-row,.pp1 .hs1{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+
+/* ---------- Motion: calm and smooth. One easing; screens settle in, controls respond softly ---------- */
+:root{--ease-soft:cubic-bezier(.22,.8,.24,1)}
+.k-btn{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .14s var(--ease-soft)}
+.nv1,.k-tile,.k-ocard,.k-box,.sb1-search,.tb1 a,.nl1 .it,.k-seg button,.k-check,.k-pill,.pl1-res a,.pl1-res button{transition:background-color .18s ease,box-shadow .18s ease,color .18s ease}
+.sb1{transition:transform .28s var(--ease-soft)}
+@media (prefers-reduced-motion:no-preference){
+  .v-in{animation:v-in .3s var(--ease-soft) both}
+  .k-btn:active:not(:disabled){transform:scale(.98)}
+  .k-ov,.pl1-ov{animation:v-fade .2s ease both}
+  .k-modal,.pl1{animation:v-pop .26s var(--ease-soft) both}
+  .k-menu:not([hidden]){animation:v-drop .16s var(--ease-soft) both}
+  .k-toast:not([hidden]){animation:v-toast .28s var(--ease-soft) both}
+}
+@keyframes v-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes v-fade{from{opacity:0}to{opacity:1}}
+@keyframes v-pop{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes v-drop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes v-toast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}

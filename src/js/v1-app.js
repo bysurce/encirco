@@ -346,6 +346,8 @@ function render() {
   else { html = notFound(); crumbs = [['Page not found']]; }
   drawSide(path); drawHead(crumbs); drawTabs(path);
   view.innerHTML = html;
+  // A new screen settles in softly; re-draws of the same screen (data refreshes) stay still.
+  if (render.last !== path) { render.last = path; view.classList.remove('v-in'); void view.offsetWidth; view.classList.add('v-in'); }
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
   app.classList.remove('open');
   after?.();

@@ -1,7 +1,7 @@
 /* Motion for the signed-in product (dashboard, onboarding, partner portal). Dec 2026.
    One easing and three durations so everything moves the same way. Every animation sits inside
    prefers-reduced-motion:no-preference, and styles.css already switches motion off for people who ask. */
-:root{--mo-ease:cubic-bezier(.2,.7,.2,1);--mo-ease-in:cubic-bezier(.4,0,1,1);--mo-fast:.12s;--mo-mid:.18s;--mo-slow:.22s}
+:root{--mo-ease:cubic-bezier(.22,.8,.24,1);--mo-ease-in:cubic-bezier(.4,0,1,1);--mo-fast:.12s;--mo-mid:.18s;--mo-slow:.3s}
 
 /* ---------- Hover, press and focus: the same feel on every control ---------- */
 .b,.ap-btn,.dk-icb,.ap-icbtn,.th-seg button,.th-mini-b,.dk-modes a,.ap-mode a,.dk-nav a,.dk-recent a,.ap-tab,.nx,.ap-row,.dk-ws-btn,.ap-ws,.dk-side-foot .up,.ap-chips button,.ap-sugg button,.th-tabs a{transition:background-color var(--mo-fast) ease,border-color var(--mo-fast) ease,color var(--mo-fast) ease,box-shadow var(--mo-mid) ease,transform var(--mo-fast) ease,opacity var(--mo-fast) ease}
@@ -27,7 +27,7 @@ tr[data-invrow]:hover,tr[data-href]:hover,.dh-apps tbody tr:hover{background:col
   .mo-enter{animation:mo-view var(--mo-slow) var(--mo-ease) both}
   .mo-enter>:is(.dk-top,.ap-head,.dk-ph){animation:none}
 }
-@keyframes mo-view{from{opacity:0}to{opacity:1}}
+@keyframes mo-view{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes mo-rise{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @keyframes mo-fade{from{opacity:0}to{opacity:1}}
 @keyframes mo-pop{from{opacity:0;transform:scale(.99)}to{opacity:1;transform:none}}
