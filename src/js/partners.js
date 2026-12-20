@@ -771,7 +771,7 @@ async function createKey({ name, env, scopes }) {
   delete S.cache.keys;
   return { key, id: data.id };
 }
-const MCP_URL = 'https://mcp.encir.co/mcp';
+const MCP_URL = 'https://encir.co/mcp/';
 const QUICK = `curl https://encir.co/v1/names/check/ \\
   -H "Authorization: Bearer $ENCIRCO_KEY" \\
   -H "Content-Type: application/json" \\

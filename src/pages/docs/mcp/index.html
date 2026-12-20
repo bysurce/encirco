@@ -1,4 +1,4 @@
-<!--@head title="Connect an AI agent, Encirco MCP server" desc="Connect Claude, Claude Code, Cursor or any MCP client to Encirco to search names, start filings, check status, draft invoices and read your Vault." body="w"-->
+<!--@head title="Connect an AI agent, Encirco MCP server" desc="Connect Claude, Claude Code, Cursor or any MCP client to Encirco to check names, start and track company registrations, invite directors and file with your approval." body="w"-->
 <!--@nav-->
 <div class="w-c">
 <!--@docsnav-->
@@ -7,19 +7,26 @@
 <main class="w-dmain" id="main">
   <p class="crumb">MCP server</p>
   <h1 id="overview">Connect an <span class="w-acc">AI agent</span></h1>
-  <p class="w-lead">The Encirco MCP server lets any Model Context Protocol client search names, start filings, check status, draft invoices and read your Vault. It runs at one URL and signs in with your Encirco account.</p>
-  <div class="w-url" id="connect"><span class="lab">Server URL</span><code id="mcp-url">https://mcp.encir.co/mcp</code><button class="copy" type="button" data-copy="#mcp-url">Copy</button></div>
-  <div class="w-dimg"><img src="/assets/img/docs-mcp.png" alt="Claude using the Encirco MCP server to start a filing" width="1216" height="600" loading="lazy"></div>
+  <p class="w-lead">The Encirco MCP server lets Claude, Cursor or any Model Context Protocol client register Nigerian companies and business names for you: check names, start a registration, add or invite directors, upload documents, answer queries and, with your approval, submit for filing.</p>
+  <div class="w-url" id="connect"><span class="lab">Server URL</span><code id="mcp-url">https://encir.co/mcp/</code><button class="copy" type="button" data-copy="#mcp-url">Copy</button></div>
+  <p>It uses the same API keys as the <a href="/docs/api/">Encirco API</a>. Create one in the Partner portal under API keys. Start with a test key (<code>enc_test_…</code>): nothing is filed or charged and nobody is emailed.</p>
 
   <h2 id="claude">Claude</h2>
-  <p>In Claude, open Settings → Connectors → Add custom connector, paste the server URL and sign in to Encirco when prompted. For Claude Desktop config files, use:</p>
+  <p>In Claude, open Settings → Connectors → Add custom connector. Paste the server URL with your key on the end:</p>
+  <div class="w-code">
+    <div class="w-code-h"><span>Connector URL</span><button class="copy" type="button" data-copy="#c0">[[i:copy:13]]Copy</button></div>
+<pre id="c0">https://encir.co/mcp/?api_key=enc_test_…</pre>
+  </div>
+  <p class="w-callout">This URL contains your key, so treat it like a password: don’t share it or paste it into a chat. Revoke the key in the Partner portal if it leaks.</p>
+  <p>For Claude Desktop config files, send the key as a header instead:</p>
   <div class="w-code">
     <div class="w-code-h"><span>claude_desktop_config.json</span><button class="copy" type="button" data-copy="#c1">[[i:copy:13]]Copy</button></div>
 <pre id="c1">{
   "mcpServers": {
     "encirco": {
       "type": "http",
-      "url": "https://mcp.encir.co/mcp"
+      "url": "https://encir.co/mcp/",
+      "headers": { "Authorization": "Bearer enc_test_…" }
     }
   }
 }</pre>
@@ -28,8 +35,8 @@
   <h2 id="claude-code">Claude Code</h2>
   <div class="w-code">
     <div class="w-code-h"><span>Terminal</span><button class="copy" type="button" data-copy="#c2">[[i:copy:13]]Copy</button></div>
-<pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://mcp.encir.co/mcp</span>
-<span class="c"># then run /mcp and choose “Authenticate”</span></pre>
+<pre id="c2"><span class="p">$ claude mcp add --transport http encirco https://encir.co/mcp/ \</span>
+    --header "Authorization: Bearer $ENCIRCO_KEY"</pre>
   </div>
 
   <h2 id="cursor">Cursor</h2>
@@ -37,23 +44,49 @@
     <div class="w-code-h"><span>.cursor/mcp.json</span><button class="copy" type="button" data-copy="#c3">[[i:copy:13]]Copy</button></div>
 <pre id="c3">{
   "mcpServers": {
-    "encirco": { "url": "https://mcp.encir.co/mcp" }
+    "encirco": {
+      "url": "https://encir.co/mcp/",
+      "headers": { "Authorization": "Bearer ${env:ENCIRCO_KEY}" }
+    }
   }
 }</pre>
   </div>
-  <p class="w-callout">Sign-in uses OAuth, so you never paste a secret into a chat app. For servers and CI, send an API key instead: <code>Authorization: Bearer enc_live_…</code></p>
+  <p>Any other client: Streamable HTTP transport, JSON responses, <code>POST https://encir.co/mcp/</code> with <code>Authorization: Bearer enc_…</code>.</p>
+
+  <h2 id="try">Try it</h2>
+  <p>Ask your agent something like: “Check if Kpango Foods Limited is available, then start a company registration with me as director and 100% shareholder, and invite ada@example.com as a second director.”</p>
 
   <h2 id="tools">Tools</h2>
   <div class="w-dtable-wrap">
     <table class="w-dtable">
-      <thead><tr><th style="width:220px">Tool</th><th>What it does</th><th style="width:130px">Needs approval</th></tr></thead>
-      <tbody data-live="tools"><!--@live:tools--></tbody>
+      <thead><tr><th style="width:260px">Tool</th><th>What it does</th><th style="width:130px">Needs approval</th></tr></thead>
+      <tbody>
+        <tr><td><code>check_names</code></td><td>Check up to 5 names against Encirco records and CAC naming rules.</td><td>No</td></tr>
+        <tr><td><code>get_prices</code></td><td>All-in prices and typical times.</td><td>No</td></tr>
+        <tr><td><code>create_incorporation</code></td><td>Start a company or business-name registration as a draft, with people.</td><td>No</td></tr>
+        <tr><td><code>update_incorporation</code></td><td>Change a draft’s names, business details, share capital, witness or secretary.</td><td>No</td></tr>
+        <tr><td><code>get_incorporation</code></td><td>Status, people, payment, RC number and open queries.</td><td>No</td></tr>
+        <tr><td><code>list_incorporations</code></td><td>Your registrations, filterable by status.</td><td>No</td></tr>
+        <tr><td><code>add_person, update_person, remove_person</code></td><td>Directors, shareholders and proprietors on a draft.</td><td>No</td></tr>
+        <tr><td><code>invite_person</code></td><td>Email someone a link to add their own details, NIN slip and signature.</td><td>No</td></tr>
+        <tr><td><code>upload_document</code></td><td>NIN slip, signature or passport photo (base64).</td><td>No</td></tr>
+        <tr><td><code>list_documents</code></td><td>Documents, and a download link for one.</td><td>No</td></tr>
+        <tr><td><code>check_readiness</code></td><td>What’s missing before it can be filed.</td><td>No</td></tr>
+        <tr><td><code>submit_incorporation</code></td><td>Send it for filing with the Corporate Affairs Commission. Bills your partner account in live mode.</td><td><b>Yes</b></td></tr>
+        <tr><td><code>list_queries, answer_query</code></td><td>See and fix anything the registry needs.</td><td>No</td></tr>
+        <tr><td><code>get_timeline</code></td><td>The registration’s history.</td><td>No</td></tr>
+        <tr><td><code>advance_test_incorporation</code></td><td>Test keys only: move a registration through every status.</td><td>No</td></tr>
+      </tbody>
     </table>
   </div>
 
   <h2 id="safety">Safety &amp; approvals</h2>
-  <p class="w-callout">Agents can draft and check, but can’t spend money or submit to a government agency on their own. Every payment and submission creates an approval request in the Encirco app for a member with the right role.</p>
-  <p>Scopes limit what a connection can do. The default scope is read + draft. Rate limit: 60 tool calls per minute per workspace.</p>
+  <p class="w-callout">An agent can check, draft and prepare, but it can’t file on its own. <code>submit_incorporation</code> first returns a summary with the price. The agent has to show it to you and call again with <code>confirm: true</code> only after you say yes.</p>
+  <ul class="w-checks">
+    <li>[[i:check]]<span>Read-only keys can only use the look-up tools.</span></li>
+    <li>[[i:check]]<span>Everything an agent does goes through the Encirco API, so the same checks, limits (120 requests a minute per key), logs and webhooks apply.</span></li>
+    <li>[[i:check]]<span>Test keys never file, charge or email anyone.</span></li>
+  </ul>
 </main>
 <nav class="w-toc" aria-label="On this page"><div class="w-toc-in">
   <p>On this page</p>
@@ -61,6 +94,7 @@
   <a href="#claude">Claude</a>
   <a href="#claude-code">Claude Code</a>
   <a href="#cursor">Cursor</a>
+  <a href="#try">Try it</a>
   <a href="#tools">Tools</a>
   <a href="#safety">Safety &amp; approvals</a>
 </div></nav>

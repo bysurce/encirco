@@ -34,6 +34,10 @@
   ],
   "rewrites": [
     {
+      "source": "/mcp/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/mcp"
+    },
+    {
       "source": "/v1/",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/api/v1"
     },
