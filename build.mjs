@@ -124,6 +124,8 @@ const head = ({ title: rawTitle, desc, body, path, live, image, noindex, jsonld 
 <meta name="description" content="${attr(desc)}">
 <link rel="canonical" href="${SITE}${path}">
 ${noindex ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<meta property="og:site_name" content="Encirco">
+<meta name="application-name" content="Encirco">
+<meta name="apple-mobile-web-app-title" content="Encirco">
 <meta property="og:locale" content="en_NG">
 <meta property="og:title" content="${attr(title)}">
 <meta property="og:description" content="${attr(desc)}">
