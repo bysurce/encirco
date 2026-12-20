@@ -91,3 +91,20 @@ $$;
 revoke all on function public.enc_api_invite_person(uuid, uuid, text, text, boolean), public.enc_api_answer_query(uuid, uuid, text, uuid), public.enc_api_name_taken(text) from public, anon, authenticated;
 
 grant execute on function public.enc_api_invite_person(uuid, uuid, text, text, boolean), public.enc_api_answer_query(uuid, uuid, text, uuid), public.enc_api_name_taken(text), public.enc_api_housekeeping(), public.enc_filing_total(text, jsonb), public.enc_query_apply(jsonb, public.enc_filing_queries, text), public.enc_api_emit(text, uuid, jsonb) to service_role;
+
+-- draft -> submitted is emitted once by the API's submit endpoint, so the trigger skips it (no duplicate webhook).
+create or replace function public.enc_api_filing_events()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if new.partner_id is null then return new; end if;
+  if new.status is distinct from old.status and not (old.status = 'draft' and new.status = 'submitted') then
+    perform public.enc_api_emit('incorporation.' || case new.status when 'in_review' then 'filed' when 'query' then 'query_raised' else new.status end, new.id, jsonb_build_object('previous_status', old.status));
+  end if;
+  if new.payment_status is distinct from old.payment_status and new.payment_status = 'paid' then
+    perform public.enc_api_emit('incorporation.paid', new.id, '{}'::jsonb);
+  end if;
+  if new.registry_ref is distinct from old.registry_ref and new.registry_ref is not null and new.status = old.status then
+    perform public.enc_api_emit('incorporation.updated', new.id, '{}'::jsonb);
+  end if;
+  return new;
+end $$;
