@@ -290,9 +290,10 @@ const BIND = {
     const f = $('[data-form]'), e = $('[data-err]');
     $$('[data-oauth]').forEach((btn) => btn.addEventListener('click', async () => {
       if (!configured) return err(e, 'Accounts aren’t switched on yet. Contact us and we’ll set you up.');
-      const provider = btn.dataset.oauth, label = provider === 'google' ? 'Google' : 'X';
+      let provider = btn.dataset.oauth; const label = provider === 'google' ? 'Google' : 'X';
       let ext = {};
       try { ext = (await (await fetch(`${cfg.url}/auth/v1/settings`, { headers: { apikey: cfg.key } })).json()).external || {}; } catch { /* offline */ }
+      if (provider === 'twitter' || provider === 'x') provider = ext.x ? 'x' : 'twitter';
       if (!ext[provider]) return err(e, `${label} sign-in isn’t available yet. Use your email instead.`);
       const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + '/signup/' } });
       if (error) err(e, friendly(error));
