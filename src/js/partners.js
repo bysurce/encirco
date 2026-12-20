@@ -923,7 +923,8 @@ async function devWallet() {
     back = !error && data?.status === 'paid' ? 'ok' : 'wait';
     S.cache.ledger = null;
   }
-  const [{ data: rows, error }, bal] = await Promise.all([ledger(), walletBalance()]);
+  const [{ data: rows, error }, bal, pm] = await Promise.all([ledger(), walletBalance(), sb.from('enc_payment_config').select('mode').maybeSingle()]);
+  const testPay = pm?.data?.mode === 'test';
   const live = rows.filter((r) => r.livemode);
   const test = rows.filter((r) => !r.livemode);
   const month = live.filter((r) => r.kind === 'charge' && sameMonth(r.created_at));
@@ -958,6 +959,7 @@ async function devWallet() {
             <label><span>Or enter an amount</span><input class="pp-in" name="amount" inputmode="numeric" placeholder="₦10,000 or more" value="${TOPUPS.includes(topupAmt) ? '' : esc(String(topupAmt))}"></label>
             <p class="pp-msg"></p>
             <button class="pp-btn pp-btn-acc" type="submit" style="width:100%">Pay ${ngn(topupAmt)}</button>
+            ${testPay ? '<div class="pp-note" style="margin:0">Payments are in test mode right now. Use a Paystack test card; test top-ups don’t add to your real balance.</div>' : ''}
             <p class="note" style="margin:0">Card, bank transfer or USSD, secured by Paystack. A company registration costs from ₦50,000 all in. Prefer to pay by bank transfer? Email <a class="pp-acc-t" href="${mailto(`Wallet top-up for ${S.p.name}`)}">${DESK}</a> and we’ll add it once it arrives.</p>
           </form>
         </section>

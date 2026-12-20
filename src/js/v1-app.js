@@ -410,6 +410,7 @@ document.addEventListener('keydown', (e) => {
 async function reload() {
   const { data } = await sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').is('partner_id', null).order('created_at', { ascending: false });
   D.filings = data || [];
+  sb.from('enc_payment_config').select('mode').maybeSingle().then(({ data: pm }) => { D.payMode = pm?.mode || 'live'; }, () => {});
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
 // ---------- Paystack: pay a filing by card, bank transfer or USSD ----------
@@ -424,7 +425,7 @@ async function pay(id, returnTo) {
   location.href = data.url; return 'redirect';
 }
 const payBox = (f) => (f && f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0
-  ? `<div class="bnr info">${ic('Credit card', 20)}<span class="c"><b>Pay ${naira(f.amount_ngn)} to start</b><small>Card, bank transfer or USSD, secured by Paystack. Queen starts as soon as it is paid.</small></span><button class="k-btn brand md" type="button" data-pay="${f.id}">Pay ${naira(f.amount_ngn)}</button></div>` : '');
+  ? `<div class="bnr info">${ic('Credit card', 20)}<span class="c"><b>Pay ${naira(f.amount_ngn)} to start</b><small>${D.payMode === 'test' ? 'Test mode: use a Paystack test card. No real money is taken.' : 'Card, bank transfer or USSD, secured by Paystack. Queen starts as soon as it is paid.'}</small></span><button class="k-btn brand md" type="button" data-pay="${f.id}">Pay ${naira(f.amount_ngn)}</button></div>` : '');
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pay]'); if (!b) return;
   e.preventDefault(); if (b.disabled) return;
