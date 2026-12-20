@@ -46,6 +46,14 @@
   ],
   "rewrites": [
     {
+      "source": "/commune",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/commune"
+    },
+    {
+      "source": "/commune/",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/commune"
+    },
+    {
       "source": "/.well-known/oauth-protected-resource/chatgpt/mcp",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/oauth/resource-chatgpt"
     },
