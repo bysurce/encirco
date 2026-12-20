@@ -55,7 +55,9 @@ const business = {
   },
 };
 const idArg = { incorporation_id: { type: "string", description: "The incorporation id" } };
-const RO = { readOnlyHint: true, openWorldHint: false };
+const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+// Tools that can email someone an invite (create_incorporation/add_person/update_person with invite:true) reach outside Encirco.
+const RW_INVITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
 const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
@@ -69,7 +71,7 @@ const TOOLS = [
   { name: "get_prices", title: "Get prices", annotations: RO,
     description: "All-in prices in naira (government fees, Encirco fee and VAT) and typical times for each service.",
     inputSchema: { type: "object", properties: {} } },
-  { name: "create_incorporation", title: "Start a registration", annotations: RW,
+  { name: "create_incorporation", title: "Start a registration", annotations: RW_INVITE,
     description: "Start a company or business-name registration as a draft. Nothing is filed or charged until submit_incorporation is approved. Include as much as you know; you can add people and details later.",
     inputSchema: { type: "object", required: ["type", "names"], properties: {
       type: { type: "string", enum: ["company", "business_name"] },
@@ -88,10 +90,10 @@ const TOOLS = [
   { name: "list_incorporations", title: "List registrations", annotations: RO,
     description: "Your registrations (or, with a partner key, the ones that key’s partner created), newest first.",
     inputSchema: { type: "object", properties: { status: { type: "string", enum: ["draft", "submitted", "filed", "action_required", "registered", "rejected"] }, external_ref: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: { type: "string" } } } },
-  { name: "add_person", title: "Add a director, shareholder or proprietor", annotations: RW,
+  { name: "add_person", title: "Add a director, shareholder or proprietor", annotations: RW_INVITE,
     description: "Add someone to a draft registration. Set invite:true with their email to let them fill in their own details.",
     inputSchema: { type: "object", required: ["incorporation_id"], properties: { ...idArg, ...person.properties } } },
-  { name: "update_person", title: "Update a person", annotations: EDIT,
+  { name: "update_person", title: "Update a person", annotations: { ...EDIT, openWorldHint: true },
     description: "Change a person's details, roles or ownership on a draft. For someone who was invited, only roles and ownership_percent can change.",
     inputSchema: { type: "object", required: ["incorporation_id", "person_id"], properties: { ...idArg, person_id: { type: "string" }, ...person.properties } } },
   { name: "remove_person", title: "Remove a person", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
