@@ -502,6 +502,15 @@ export const T = {
       button("Open in the admin", o.url),
     ] }) };
   },
+  // For the Encirco team: every new submission and every payment, with a link to the case in the admin console.
+  adminFiling: (o: { kind: "submitted" | "paid"; service?: string; business?: string; owner?: string; email?: string; customer?: string; marketer?: string; amount?: number; paid?: boolean; test?: boolean; url: string }): Mail => {
+    const what = o.service || "Filing";
+    const subject = `${o.test ? "[Test] " : ""}${o.kind === "paid" ? "Paid" : "New submission"}: ${what}${o.business ? ` for ${o.business}` : ""}`;
+    return { subject, html: layout({ subject, preheader: o.kind === "paid" ? "Payment is in. Ready to work on." : "A filing was just submitted.", header: { label: o.kind === "paid" ? "Payment received" : "New submission", title: `${what}${o.business ? ` · ${o.business}` : ""}` }, blocks: [
+      summary([["Service", what], ["Business", o.business || ""], ["Submitted by", [o.owner, o.email].filter(Boolean).join(", ")], ...(o.marketer ? [["Marketer", o.marketer] as [string, string]] : []), ...(o.customer ? [["For customer", o.customer] as [string, string]] : []), ["Amount", o.amount ? naira(o.amount) : ""], ["Payment", o.paid ? "Paid" : "Waiting for payment"], ...(o.test ? [["Mode", "Test, no real money"] as [string, string]] : [])]),
+      button("Open the case", o.url),
+    ] }) };
+  },
   filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string; url?: string; cta?: string }): Mail => {
     const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
     const what = o.service || "Your filing";
@@ -586,6 +595,21 @@ async function authEmail(p: HookPayload) {
   }
 }
 
+// The Encirco team's inboxes: every admin, plus the team address in settings.
+async function teamInboxes(): Promise<string[]> {
+  const s = await settings();
+  const out = new Set<string>();
+  if (s.team_notify_email) out.add(s.team_notify_email.toLowerCase());
+  const { data } = await db.from("enc_staff").select("user_id").eq("role", "admin");
+  for (const r of data ?? []) { const { data: u } = await db.auth.admin.getUserById(r.user_id); if (u?.user?.email) out.add(u.user.email.toLowerCase()); }
+  return [...out];
+}
+// deno-lint-ignore no-explicit-any
+async function alertTeam(kind: "submitted" | "paid", r: any, c: any) {
+  const to = await teamInboxes(); if (!to.length) return;
+  const m = T.adminFiling({ kind, service: c.service || r.filing_slug, business: c.business, owner: c.full_name, email: c.email, customer: c.customer_name, marketer: c.marketer, amount: r.amount_ngn || c.total_ngn, paid: r.payment_status === "paid", test: r.livemode === false, url: `${SITE}/dashboard/ops/case/${r.id}/` });
+  return Promise.all(to.map((x) => send({ to: [x], tag: `team-${kind}`, idempotencyKey: `team-${kind}-${r.id}-${x}`, ...m })));
+}
 // ---------- 2. database events ----------
 // deno-lint-ignore no-explicit-any
 async function dbEvent(e: { type: string; record: any; context?: any; kind?: string; extra?: any }) {
@@ -666,7 +690,9 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time,
         ...(viaMarketer ? { url: `${SITE}/partners/clients/`, cta: "Open in the Partner portal" } : {}) });
       if (test) m.subject = `[Test] ${m.subject}`;
-      const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}-${stamp}`, ...m })];
+      const jobs: Promise<unknown>[] = [];
+      if (submitted) jobs.push(alertTeam("submitted", r, c).catch((err) => console.error("team alert failed", err)));
+      jobs.push(send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}-${stamp}`, ...m }));
       if (viaMarketer && c.customer_email.toLowerCase() !== String(c.email).toLowerCase()) {
         // The customer only ever hears from us by email: started, each status, and the certificate.
         let certUrl: string | undefined;
@@ -699,7 +725,8 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       const path = section ? `/dashboard/${section}/${r.id}/` : "/dashboard/";
       const url = viaMarketer ? `${SITE}/partners/new/?open=${encodeURIComponent(path)}` : `${SITE}${path}`;
       const key = `ev-${kind}-${x.id || r.id}-${String(x.at || "").replace(/\D/g, "").slice(0, 14)}`;
-      const jobs = [];
+      const jobs: Promise<unknown>[] = [];
+      if (kind === "paid") jobs.push(alertTeam("paid", r, c).catch((err) => console.error("team alert failed", err)));
       const m = T.filingEvent({ kind, name: c.full_name, service: c.service, business: c.business, label: x.label, message: x.message, amount: r.amount_ngn, url, forCustomer: viaMarketer ? c.customer_name : undefined, test });
       jobs.push(send({ to: [c.email], from: QUEEN, tag: `filing-${kind.replace(/_/g, "-")}`, idempotencyKey: key, ...m }));
       if (viaMarketer && ["paid", "query", "query_resolved"].includes(kind) && c.customer_email.toLowerCase() !== String(c.email).toLowerCase()) {
