@@ -471,7 +471,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       return Promise.all(jobs);
     }
     case "newsletter_welcome":
-      return send({ to: [r.email], tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter() });
+      return send({ to: [r.email], from: QUEEN, tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter() });
     case "filing_submitted":
     case "filing_status": {
       const c = e.context || {};
