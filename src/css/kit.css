@@ -1098,3 +1098,6 @@ html[data-embed] .mo-sk{display:none!important}
 .dc1-r{display:flex;gap:8px;margin-top:8px}.dc1-r .k-in{flex:1;min-width:0;height:40px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--border-default);background:var(--bg-surface);font:inherit;text-transform:uppercase}
 .dc1 .k-err:empty{display:none}
 .dc1{display:flex;flex-direction:column;gap:6px;padding:6px 0}.dc1-l{font-size:14px;color:var(--text-secondary)}
+/* Vault list rows are buttons (they open the file) */
+.vt1 button.tr{width:100%;border:0;border-bottom:1px solid var(--border-subtle);background:none;font:inherit;text-align:left;cursor:pointer}
+.vt1 button.tr:last-child{border-bottom:0}.vt1 button.tr:hover{background:var(--bg-subtle)}.vt1 button.tr:focus-visible{outline:2px solid var(--border-focus,#0061fe);outline-offset:-2px}
