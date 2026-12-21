@@ -118,8 +118,8 @@ const isAdmin = () => O.me?.role === 'admin';
 // Admin tiers: admin sees everything; the others see only their own pages.
 const ROLES = { admin: 'Admin', support: 'Support admin', content: 'Content admin', agent: 'Filing agent', finance: 'Finance admin' };
 const ROLE_PAGES = {
-  support: ['', 'command', 'customers', 'customer', 'insights', 'inbox', 'emails'],
-  content: ['', 'cms'],
+  support: ['', 'command', 'customers', 'customer', 'insights', 'inbox', 'emails', 'newsletter'],
+  content: ['', 'cms', 'newsletter'],
   agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'customers', 'customer', 'handoffs', 'partners'],
   finance: ['', 'command', 'payments', 'pricing', 'plans', 'customers', 'customer'],
 };
@@ -134,7 +134,7 @@ const NAV = [
   [null, [['command', 'Command centre', 'spark'], ['', 'Overview', 'home']]],
   ['Operations', [['queue', 'Filings queue', 'list', (o) => o.f.filter((f) => f.status === 'submitted' || f.status === 'in_review').length], ['workbench', 'Filing workbench', 'edit'], ['names', 'Name desk', 'clock', () => W.opNames], ['queries', 'Queries', 'alert', (o) => o.f.filter((f) => f.status === 'query').length], ['kyc', 'KYC reviews', 'shield', () => W.opKyc]]],
   ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', () => W.opInbox]]],
-  ['Communications', [['emails', 'Emails', 'message'], ['automations', 'Automations', 'refresh']]],
+  ['Communications', [['emails', 'Emails', 'message'], ['newsletter', 'Newsletter', 'spark'], ['automations', 'Automations', 'refresh']]],
   ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],
   ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['audit', 'Audit log', 'clock']]],
 ];

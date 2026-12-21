@@ -140,10 +140,10 @@ function header(h: { compact: string } | Hero) {
   <div style="height:1px;line-height:1px;font-size:0;background:${C.hairline}">&nbsp;</div></td></tr>`;
 }
 
-export function layout(opts: { preheader: string; subject: string; header: { compact: string } | Hero; blocks: Block[]; marketing?: boolean }) {
+export function layout(opts: { preheader: string; subject: string; header: { compact: string } | Hero; blocks: Block[]; marketing?: boolean; unsub?: string }) {
   const link = (href: string, t: string) => `<a href="${href}" style="color:${C.text2};text-decoration:underline">${t}</a>`;
   const links = opts.marketing
-    ? `${link("mailto:hello@encir.co?subject=Unsubscribe", "Unsubscribe")} <span style="color:${C.text3}">&middot;</span> ${link(`${SITE}/cookies/`, "Update preferences")}`
+    ? `${link(opts.unsub || "mailto:hello@encir.co?subject=Unsubscribe", "Unsubscribe")} <span style="color:${C.text3}">&middot;</span> ${link(`${SITE}/cookies/`, "Update preferences")}`
     : `${link(`${SITE}/`, "encir.co")} <span style="color:${C.text3}">&middot;</span> ${link(`${SITE}/privacy/`, "Privacy")}`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><style>${FONT_FACE}</style><title>${esc(opts.subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.panel};font-family:${FONT};color:${C.text};-webkit-font-smoothing:antialiased">
@@ -206,6 +206,34 @@ type Mail = { subject: string; html: string };
 const IGNORE = "If you didn’t ask for this, you can ignore this email.";
 const QUEEN = "Queen from Encirco <queen@encir.co>";
 const CODE_NOTE = "Expires in an hour. Encirco will never ask you for this code by phone or message.";
+
+// ---------- newsletter issues (written in the admin) ----------
+// Body rules: a blank line starts a new paragraph; "## " is a subheading; lines starting "- " are a tick list;
+// a line that is only [Label](https://link) is a button; **bold** and [text](https://link) work inside paragraphs.
+const unsubUrl = (token?: string) => (token ? `${SITE}/unsubscribe/?t=${encodeURIComponent(token)}` : undefined);
+const inline = (t: string) =>
+  esc(t)
+    .replace(/\*\*(.+?)\*\*/g, '<span style="font-weight:500">$1</span>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, `<a href="$2" style="color:${C.accent};text-decoration:underline">$1</a>`);
+export function issueBlocks(body: string): Block[] {
+  const out: Block[] = [];
+  for (const chunk of body.replace(/\r/g, "").split(/\n\s*\n/)) {
+    const lines = chunk.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const btn = lines.length === 1 && lines[0].match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (btn) { out.push(button(btn[1], btn[2])); continue; }
+    if (lines.length === 1 && lines[0].startsWith("## ")) { out.push(subhead(lines[0].slice(3))); continue; }
+    if (lines.every((l) => /^[-*] /.test(l))) { out.push(checks(lines.map((l) => inline(l.slice(2))))); continue; }
+    out.push(p(lines.map(inline).join("<br>")));
+  }
+  return out;
+}
+const issue = (n: { subject: string; preheader?: string; title?: string; body: string }, unsub?: string): Mail => ({
+  subject: n.subject,
+  html: layout({ subject: n.subject, marketing: true, unsub, preheader: n.preheader || n.title || n.subject,
+    header: { label: "Newsletter", title: n.title || n.subject, subtitle: n.preheader || undefined },
+    blocks: [...issueBlocks(n.body), queenSign()] }),
+});
 
 export const T = {
   signupCode: (o: { name?: string; code: string }): Mail => {
@@ -324,12 +352,12 @@ export const T = {
       signoff(),
     ] }) };
   },
-  newsletter: (): Mail => {
+  newsletter: (o: { unsub?: string } = {}): Mail => {
     const subject = "You’re subscribed to Encirco updates";
-    return { subject, html: layout({ subject, marketing: true, preheader: "Guides and compliance updates for Nigerian businesses.", header: { label: "Welcome", title: "You’re subscribed", subtitle: "Plain-English guides, once a month." }, blocks: [
+    return { subject, html: layout({ subject, marketing: true, unsub: o.unsub, preheader: "Guides and compliance updates for Nigerian businesses.", header: { label: "Welcome", title: "You’re subscribed", subtitle: "Plain-English guides, once a month." }, blocks: [
       p("Thanks for subscribing. Once a month you’ll get plain-English guides on running a compliant business in Nigeria, compliance updates and Encirco product news."),
       button("Read the latest guides", `${SITE}/blog/`),
-      footnote("Not what you wanted? Reply to this email and we’ll take you off the list."),
+      footnote("Not what you wanted? Use the unsubscribe link below and you won’t hear from us again."),
       signoff(),
     ] }) };
   },
@@ -471,7 +499,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       return Promise.all(jobs);
     }
     case "newsletter_welcome":
-      return send({ to: [r.email], from: QUEEN, tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter() });
+      return send({ to: [r.email], from: QUEEN, tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter({ unsub: unsubUrl(r.unsub_token) }) });
     case "filing_submitted":
     case "filing_status": {
       const c = e.context || {};
@@ -489,6 +517,41 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
         }
       }
       return Promise.all(jobs);
+    }
+    case "newsletter_send": {
+      const { data: n, error } = await db.from("enc_newsletters").select("*").eq("id", r.id).single();
+      if (error || !n) throw new Error("newsletter not found");
+      const c = (e.context || {}) as { test?: boolean; to?: string };
+      if (c.test) {
+        if (!c.to) throw new Error("no test address");
+        const m = issue(n);
+        await send({ to: [c.to], from: QUEEN, tag: "newsletter-test", subject: `[Test] ${m.subject}`, html: m.html });
+        await db.from("enc_newsletters").update({ test_sent_at: new Date().toISOString(), test_sent_to: c.to }).eq("id", n.id);
+        return;
+      }
+      if (n.status !== "sending") return;
+      // Send in the background so the database call returns at once; each subscriber gets their own unsubscribe link.
+      const job = (async () => {
+        const subs: { id: number; email: string; unsub_token: string }[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data } = await db.from("enc_newsletter_subscribers").select("id,email,unsub_token").is("unsubscribed_at", null).order("id").range(from, from + 999);
+          subs.push(...(data ?? []));
+          if (!data || data.length < 1000) break;
+        }
+        let ok = 0, bad = 0;
+        for (const s of subs) {
+          try {
+            const m = issue(n, unsubUrl(s.unsub_token));
+            await send({ to: [s.email], from: QUEEN, tag: "newsletter", idempotencyKey: `nl-${n.id}-${s.id}`, ...m });
+            ok++;
+          } catch (err) { bad++; console.error("newsletter send failed", s.id, (err as Error).message); }
+          await new Promise((res) => setTimeout(res, 120));
+        }
+        await db.from("enc_newsletters").update({ status: ok ? "sent" : "failed", recipients: ok, failed: bad, sent_at: new Date().toISOString() }).eq("id", n.id);
+      })();
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
+      return;
     }
     default:
       throw new Error(`Unknown event ${e.type}`);

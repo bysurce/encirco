@@ -82,3 +82,21 @@ if (signedIn) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ---------- Unsubscribe (link in every newsletter: /unsubscribe/?t=token) ----------
+const unsub = document.querySelector('.js-unsub');
+if (unsub) {
+  const h = unsub.querySelector('[data-unsub-h]'), p = unsub.querySelector('[data-unsub-p]');
+  const t = new URLSearchParams(location.search).get('t') || '';
+  const fail = (title, text) => { h.textContent = title; p.textContent = text; };
+  if (!/^[0-9a-f-]{36}$/i.test(t)) fail('This link isn’t complete', 'Open the unsubscribe link from the email again, or reply to any newsletter and we’ll take you off the list.');
+  else if (!ready) fail('We couldn’t unsubscribe you', 'Email hello@encir.co and we’ll take you off the list.');
+  else {
+    fetch(`${cfg.url}/rest/v1/rpc/enc_newsletter_unsubscribe`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: t }) })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((em) => (em
+        ? fail('You’re unsubscribed', `${em} won’t get the Encirco newsletter any more. Emails about your account and filings still arrive as normal.`)
+        : fail('We couldn’t find that subscription', 'It may already be removed. If you still get the newsletter, reply to it and we’ll take you off the list.')))
+      .catch(() => fail('We couldn’t unsubscribe you', 'Check your connection and reload this page, or email hello@encir.co.'));
+  }
+}
