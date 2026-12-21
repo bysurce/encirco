@@ -21,6 +21,19 @@ export async function payNow(B, id) {
 
 export function install(ctx) {
   C = ctx;
+  document.addEventListener('click', async (e) => {
+    const ap = e.target.closest('[data-dcapply],[data-dcremove]'); if (!ap) return;
+    e.preventDefault();
+    const id = ap.dataset.dcapply || ap.dataset.dcremove, f = C.D.filings.find((x) => x.id === id); if (!f) return;
+    const box = ap.closest('details'), code = ap.dataset.dcapply ? (box?.querySelector('[data-dccode]')?.value || '').trim() : '';
+    if (ap.dataset.dcapply && !code) { box.querySelector('[data-dcerr]').textContent = 'Enter a code.'; return; }
+    ap.disabled = true;
+    const { data, error } = await C.sb.rpc('enc_apply_discount', { p_filing: id, p_code: code || null });
+    ap.disabled = false;
+    if (error) { if (box) box.querySelector('[data-dcerr]').textContent = C.friendly(error); else C.toast(C.friendly(error)); return; }
+    f.data = { ...(f.data || {}) }; if (data) f.data.discount = data; else delete f.data.discount;
+    C.toast(data ? `Code ${data.code} applied.` : 'Code removed.'); C.render();
+  });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-deldraft]'); if (!b) return; e.preventDefault(); e.stopPropagation(); askDelete(b); }, true);
   C.ROUTES.registrations = registrations;
 }
@@ -153,6 +166,17 @@ function askLtd(inputs, onDone) {
   document.body.append(bd);
   bd.querySelector('[data-lt=add]').focus();
 }
+// ---------- Discount codes (Review and pay) ----------
+// The server sets the real price when payment is requested; this mirrors it so the total shown is the total paid.
+export const codeOff = (f, total) => { const c = f?.data?.discount; if (!c || !total) return 0; return c.kind === 'percent' ? Math.round(total * c.value / 100) : Math.min(c.value, total); };
+export function codeRows(f, total, locked) {
+  if (!f) return '';
+  const c = f.data?.discount, off = codeOff(f, total);
+  if (c) return `<div class="av2"><span style="color:var(--text-secondary)">Code ${esc(c.code)}${locked ? '' : ` <button type="button" class="k-btn ghost sm" data-dcremove="${f.id}">Remove</button>`}</span><span style="color:var(--text-success)">−${N(off)}</span></div>`;
+  if (locked) return '';
+  return `<details class="dc1"><summary>Have a discount code?</summary><div class="dc1-r"><input class="k-in" data-dccode aria-label="Discount code" placeholder="CODE" maxlength="24" autocomplete="off"><button type="button" class="k-btn secondary md" data-dcapply="${f.id}">Apply</button></div><p class="k-err" role="alert" data-dcerr></p></details>`;
+}
+
 // ---------- Delete a draft ----------
 // Only drafts that haven't been paid; the database allows the owner to delete a draft and nothing else.
 const canDelete = (f) => f && f.status === 'draft' && f.payment_status !== 'paid';
@@ -368,11 +392,11 @@ function newFlow(B, f, step) {
       ${regSections(d, co, C.docsCache || [], sec)}
       ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
       <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
-      ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
+      ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}${codeRows(f, pr.total_ngn, pay)}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn - codeOff(f, pr.total_ngn))}</span></div>` : ''}
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I’ve checked these details, they’re correct, and everyone named agrees to this filing.</label>'}
       ${C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}
       ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
-      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form>${side}</div>`,
+      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn - codeOff(f, pr.total_ngn)) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form>${side}</div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
 }

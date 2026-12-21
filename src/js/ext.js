@@ -12,3 +12,4 @@ import './f-set.js';
 import './f-ops.js';
 import './f-ops-p.js';
 import './f-ops-n.js';
+import './f-ops-d.js';

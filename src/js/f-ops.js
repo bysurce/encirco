@@ -121,7 +121,7 @@ const ROLE_PAGES = {
   support: ['', 'command', 'customers', 'customer', 'insights', 'inbox', 'emails', 'newsletter'],
   content: ['', 'cms', 'newsletter'],
   agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'customers', 'customer', 'handoffs', 'partners'],
-  finance: ['', 'command', 'payments', 'pricing', 'plans', 'customers', 'customer'],
+  finance: ['', 'command', 'payments', 'pricing', 'plans', 'discounts', 'customers', 'customer'],
 };
 const hasRole = (...r) => isAdmin() || r.includes(O.me?.role);
 const canSee = (k) => isAdmin() || (ROLE_PAGES[O.me?.role] || []).includes(k);
@@ -136,7 +136,7 @@ const NAV = [
   ['Customers', [['customers', 'Customers', 'users'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', () => W.opInbox]]],
   ['Communications', [['emails', 'Emails', 'message'], ['newsletter', 'Newsletter', 'spark'], ['automations', 'Automations', 'refresh']]],
   ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],
-  ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['audit', 'Audit log', 'clock']]],
+  ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['discounts', 'Discount codes', 'card'], ['audit', 'Audit log', 'clock']]],
 ];
 function nav(cur) {
   const el = $('[data-dside]'); if (!el) return;
