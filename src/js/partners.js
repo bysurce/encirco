@@ -719,7 +719,7 @@ function soon(title, text) {
 // ======================================================================
 const CSTATUS = { pending: ['Pending', 'warn'], approved: ['Available', 'info'], requested: ['Payout requested', 'warn'], paid: ['Paid', 'ok'] };
 const PSTATUS = { requested: ['Waiting for Encirco', 'warn'], paid: ['Paid', 'ok'], declined: ['Declined', 'bad'] };
-const payouts = () => load('payouts', () => sb.from('enc_payout_requests').select('id, amount_ngn, status, bank, account_number, account_name, note, created_at, decided_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(200));
+const payoutReqs = () => load('payouts', () => sb.from('enc_payout_requests').select('id, amount_ngn, status, bank, account_number, account_name, note, created_at, decided_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(200));
 const cpill = (s) => { const [t, c] = CSTATUS[s] || [s, '']; return `<span class="pp-pill ${c}">${esc(t)}</span>`; };
 async function resellerDash() {
   crumb([['Dashboard']]);
@@ -976,7 +976,7 @@ async function resellerCommissions() {
   const max = Math.max(...months);
   const paidYear = rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at));
   const payouts = new Set(paidYear.map((x) => x.paid_at.slice(0, 10))).size;
-  const pr = await payouts();
+  const pr = await payoutReqs();
   const reqs = pr.data || [], open = reqs.find((x) => x.status === 'requested');
   const avail = sum(rows.filter((x) => x.status === 'approved'));
   const canAsk = !S.staff && avail > 0 && !open;
