@@ -79,8 +79,8 @@ async function saveFiling(f, patch = {}) {
   const i = C.D.filings.findIndex((x) => x.id === f.id); if (i >= 0) C.D.filings[i] = f; else C.D.filings.unshift(f);
   return f;
 }
-async function createFiling(slug, data, title) {
-  const b = C.curBiz();
+async function createFiling(slug, data, title, forCustomer = false) {
+  const b = forCustomer ? null : C.curBiz();
   const { data: f, error } = await C.sb.from('enc_filings').insert({ owner_id: C.D.user.id, business_id: b?.id || null, filing_slug: slug, status: 'draft', payment_status: 'unpaid', title, step: 'name', data }).select('*').single();
   if (error) throw error;
   C.D.filings.unshift(f);
@@ -195,7 +195,7 @@ function list(B) {
     return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business</h1><p>A business name or a limited company. We check the name, prepare every form and file with the Corporate Affairs Commission for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, all in.</small>` : ''}</div></div>` };
   }
   const rows = all.filter((f) => (tab === 'all' || (tab === 'co' ? f.filing_slug === 'company' : f.filing_slug === 'business-name')) && (!q || `${fullName(f)} ${f.rc_number || ''}`.toLowerCase().includes(q)));
-  const sub = (f) => (f.rc_number ? (f.filing_slug === 'company' ? `RC ${f.rc_number}` : `BN ${f.rc_number}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
+  const sub = (f) => (f.data?.customer?.name ? `For ${esc(f.data.customer.name)} · ` : '') + (f.rc_number ? (f.filing_slug === 'company' ? `RC ${f.rc_number}` : `BN ${f.rc_number}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
   const typ = (f) => ({ company: 'Limited company', 'business-name': 'Business name' }[f.filing_slug] || C.SERVICE[f.filing_slug]);
   const upd = (f) => { const d = new Date(f.updated_at || f.created_at); return d.toDateString() === new Date().toDateString() ? 'Today' : dm(d); };
   const tabs = [['all', 'All'], ['co', 'Companies'], ['bn', 'Business names']];
@@ -221,6 +221,9 @@ function nameRules(n) {
   return ['', 'Info', 'We check this name with the Corporate Affairs Commission after you pay, before anything is filed.'];
 }
 
+// Referral partners (bank marketers) register businesses for their customers with these same screens.
+const marketer = () => (C.D.access?.partners || []).find((p) => p.kind === 'reseller') || null;
+const forCustomer = (f) => Boolean(f?.data?.customer?.email) || (!f && marketer() && new URLSearchParams(location.search).get('for') === 'customer');
 function newFlow(B, f, step) {
   const d = f?.data || {};
   const slug = f?.filing_slug || d.type || (new URLSearchParams(location.search).get('type') === 'business-name' ? 'business-name' : 'company');
@@ -236,10 +239,21 @@ function newFlow(B, f, step) {
   const opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="type" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
   if (step === 'type') {
     const P = (s) => price(s);
-    return wrap('New registration', `<div class="cd2"><p class="q">What would you like to register?</p>
+    const mk = marketer(), cu = d.customer || {}, forC = forCustomer(f);
+    const who = mk ? `<div class="cd2"><p class="q">Who is this registration for?</p>
+      <label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
+      <label class="k-ocard"><input type="radio" name="for" value="me"${forC ? '' : ' checked'}>${ic('User', 22)}<span class="t"><b>My own business</b><small>For you, not a customer.</small></span></label>
+      <div data-cust${forC ? '' : ' hidden'} style="display:flex;flex-direction:column;gap:16px">
+        ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'maxlength="120" autocomplete="off"' })}
+        ${field('Customer’s email', 'c_email', cu.email || '', { type: 'email', attrs: 'maxlength="120" autocomplete="off"', hint: 'Updates and their certificate go here. They don’t need to sign in.' })}
+        ${field('Customer’s phone (optional)', 'c_phone', cu.phone || '', { type: 'tel', attrs: 'maxlength="20" autocomplete="off"' })}
+        <label class="ck1"><input type="checkbox" name="c_ok"${cu.consent_at ? ' checked' : ''}>The customer asked me to register this business for them and gave me their details and documents.</label>
+      </div></div>` : '';
+    const own = !forC;
+    return wrap('New registration', `${who}<div class="cd2"><p class="q">What would you like to register?</p>
       ${opt('business-name', 'Business name', P('business-name') ? `${N(P('business-name').total_ngn)} · usually ${P('business-name').typical_time}` : 'For sole traders and partnerships', slug === 'business-name')}
       ${opt('company', 'Limited company', P('company') ? `${N(P('company').total_ngn)} · usually ${P('company').typical_time}` : 'Shares, directors and MEMART', slug === 'company')}
-      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || (co ? (C.curBiz()?.name ? addLtd(C.curBiz().name) : '') : C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '')) || '', { ph: co ? 'Chidera Ventures Limited' : 'Chidera Ventures', attrs: 'required maxlength="120"', hint: `<span data-ltdhint${co ? '' : ' hidden'}>End the name with “Limited”.</span>` })}
+      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || (!own ? '' : co ? (C.curBiz()?.name ? addLtd(C.curBiz().name) : '') : C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '')) || '', { ph: co ? 'Chidera Ventures Limited' : 'Chidera Ventures', attrs: 'required maxlength="120"', hint: `<span data-ltdhint${co ? '' : ' hidden'}>End the name with “Limited”.</span>` })}
       ${field('Second choice (optional)', 'n2', d.names?.[1] || '', { ph: co ? 'Chidera Fashion House Limited' : 'Chidera Fashion House', attrs: 'maxlength="120"' })}</div>`, { draft: Boolean(f) });
   }
   if (step === 'name') {
@@ -334,6 +348,7 @@ function bindFlow(B, f, step, S) {
     const os = document.querySelector('.sd1 .os1'), p = withSC(price('company'), e.target.value);
     if (os && p) os.outerHTML = summary({ ...p, gov_label: 'CAC fee' });
   });
+  if (step === 'type') fm.querySelectorAll('input[name=for]').forEach((r) => r.addEventListener('change', () => { const c = fm.querySelector('[data-cust]'); if (c) c.hidden = fm.for.value !== 'customer'; }));
   if (step === 'type') fm.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', () => {
     const co = r.value === 'company';
     const lab = fm.querySelector('input[name=n1]')?.closest('.k-field')?.firstElementChild;
@@ -351,7 +366,11 @@ function bindFlow(B, f, step, S) {
   const collect = () => {
     const d = { ...(f?.data || {}) };
     const fd = new FormData(fm);
-    if (step === 'type') { d.type = fd.get('type') || 'company'; d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean); }
+    if (step === 'type') {
+      d.type = fd.get('type') || 'company'; d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
+      if (fd.get('for') === 'customer') d.customer = { name: String(fd.get('c_name') || '').trim(), email: String(fd.get('c_email') || '').trim().toLowerCase(), phone: String(fd.get('c_phone') || '').trim() || null, consent_at: fd.get('c_ok') ? (d.customer?.consent_at || new Date().toISOString()) : null };
+      else if (fd.has('for')) delete d.customer;
+    }
     if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
     if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
     if (step === 'people' && fm.querySelector('[name=sec_on]')) {
@@ -365,6 +384,11 @@ function bindFlow(B, f, step, S) {
     return d;
   };
   const check = (d) => {
+    if (step === 'type' && d.customer) {
+      if (d.customer.name.length < 2) return 'Enter the customer’s full name.';
+      if (!/^\S+@\S+\.\S+$/.test(d.customer.email)) return 'Enter the customer’s email. Their updates and certificate go there.';
+      if (!d.customer.consent_at) return 'Tick the box to confirm the customer asked you to register this for them.';
+    }
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
     if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
@@ -463,7 +487,7 @@ function bindFlow(B, f, step, S) {
     }
     busy(async () => {
       let ff = f;
-      if (!ff) ff = await createFiling(d.type, d, `Register ${d.names[0]}`);
+      if (!ff) ff = await createFiling(d.type, d, `Register ${d.names[0]}`, Boolean(d.customer));
       else if (step === 'type' && d.type !== ff.filing_slug) await saveFiling(ff, { data: d, filing_slug: d.type });
       else ff.data = d;
       ff.step = S[idx + 1][0];

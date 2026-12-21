@@ -710,7 +710,7 @@ async function resellerDash() {
   const sum = (list) => list.reduce((a, x) => a + (Number(x.amount_ngn) || 0), 0);
   const v = view();
   v.innerHTML = `${pausedBanner()}
-    ${head(`Good ${greet()}, ${(S.m.name || '').trim().split(/\s+/)[0] || 'there'}`, `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}File for a client</a>`)}
+    ${head(`Good ${greet()}, ${(S.m.name || '').trim().split(/\s+/)[0] || 'there'}`, `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}File for a client</a>`)}
     <div class="pp-kpis">
       ${kpi('Filings from your customers', !r.error && r.data.length ? r.data.length : DASH, !r.error && r.data.length ? `${r.data.filter((h) => sameMonth(h.created_at)).length} this month · ${r.data.filter((h) => h.payment_status === 'paid').length} paid` : 'None yet')}
       ${kpi('Earned this month', has ? ngn(sum(rows.filter((x) => sameMonth(x.created_at)))) : DASH, has ? `${rows.filter((x) => sameMonth(x.created_at)).length} filings` : '')}
@@ -728,7 +728,7 @@ async function resellerDash() {
           <div class="pp-linkbox"><span class="pp-mono">${esc(refLink().replace(/^https?:\/\//, ''))}</span><button class="pp-copy" type="button" data-copy="${esc(refLink())}" aria-label="Copy link" title="Copy link">${ic('copy', 16)}</button></div>
           <p class="note" style="margin-top:10px">Straight to one registration:</p>
           ${Object.entries(FILING).map(([f, t]) => `<div class="pp-linkbox" style="margin-top:6px"><span>${t}</span><button class="pp-copy" type="button" data-copy="${esc(refLink(f))}" aria-label="Copy ${t} link" title="Copy ${t} link">${ic('copy', 16)}</button></div>`).join('')}
-          <a class="pp-sbtn line" href="${BASE}new/" style="margin-top:12px">${ic('plus', 14)}Register a business for a customer</a></section>
+          <a class="pp-sbtn line" href="${APP_NEW}" style="margin-top:12px">${ic('plus', 14)}Register a business for a customer</a></section>
         <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet, ask your Encirco contact.</p></section>
       </div>
     </div>`;
@@ -737,18 +737,12 @@ async function resellerDash() {
 async function resellerClients() {
   crumb([['Clients']]);
   loading();
-  const [r, filed] = await Promise.all([referrals(), api('/incorporations?limit=100').then((x) => ({ data: x.data || [] }), (error) => ({ data: [], error }))]);
-  const mine = new Set(filed.data.map((x) => x.id));
-  const others = (r.data || []).filter((x) => !mine.has(x.filing_id));
-  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}Register a business</a>`)}
-    <section class="pp-box"><div class="hd"><h2>Registrations you filed</h2></div>
-    ${filed.error ? failed(filed.error) : !filed.data.length ? empty('briefcase', 'Nothing filed yet', 'Register a business for a customer: you fill it in and pay, they get the updates and the certificate by email.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Customer</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${filed.data.map((x) => { const [t, c] = x.status === 'submitted' && x.payment?.status !== 'paid' ? ['Waiting for your payment', 'warn'] : PST[x.status] || [x.status, '']; return `<tr data-href="${BASE}new/${x.id}/" style="cursor:pointer"><td><a href="${BASE}new/${x.id}/">${esc(x.names?.[0] || 'Draft')}</a></td><td>${esc(x.customer?.name || DASH)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.payment?.amount ? ngn(x.payment.amount) : DASH}</td></tr>`; }).join('')}
-    </tbody></table></div>`}</section>
-    <section class="pp-box" style="margin-top:16px"><div class="hd"><h2>Signed up through your link</h2></div>
-    ${r.error ? failed(r.error) : !others.length ? `<p class="note">Customers who sign up with your referral link and register themselves show up here.</p>` : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${others.map((x) => { const [t, c] = FSTAT(x); return `<tr><td>${esc(x.customer)}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
-    </tbody></table></div>`}</section>`;
+  const r = await referrals();
+  const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
+  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}Register a business</a>`)}
+    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
+      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="/dashboard/registrations/${x.filing_id}/">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</div>`;
 }
 // ======================================================================
 // Reseller · File for a customer. The marketer fills in everything (through the API, with their portal session),
@@ -766,37 +760,10 @@ async function api(path, opts = {}) {
 }
 const fileB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
 
+const APP_NEW = '/dashboard/registrations/new/?for=customer';
 function resellerNew() {
-  crumb([['Clients', `${BASE}clients/`], ['Register a business']]);
-  const v = view();
-  v.innerHTML = `${head('Register a business for a customer', 'You fill in everything and pay. Your customer gets an email at each step and their certificate when it’s done. They don’t need to sign in.')}
-    <section class="pp-box" style="max-width:640px"><form class="pp-fields" data-start novalidate>
-      <label><span>What are you registering?</span><select class="pp-in" name="type"><option value="business_name">Business name (₦40,000)</option><option value="company">Limited company (from ₦50,000)</option></select></label>
-      <label><span>Proposed name</span><input class="pp-in" name="n1" required maxlength="120" placeholder="e.g. Adebayo Foods"><span class="hint" data-ltd hidden>Company names must end with “Limited”.</span></label>
-      <label><span>Second choice <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="n2" maxlength="120"></label>
-      <label><span>Customer’s full name</span><input class="pp-in" name="cname" required minlength="2" maxlength="120" autocomplete="off"></label>
-      <label><span>Customer’s email</span><input class="pp-in" name="cemail" type="email" required maxlength="120" autocomplete="off"><span class="hint">They get updates and their certificate here.</span></label>
-      <label><span>Customer’s phone <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="cphone" type="tel" maxlength="20" autocomplete="off"></label>
-      <label style="flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" name="consent" required style="margin-top:2px"><span style="font-weight:400">The customer asked me to register this business for them, and gave me their details and documents to do it.</span></label>
-      <p class="pp-msg"></p>
-      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Start</button><a class="pp-sbtn ghost" href="${BASE}clients/">Cancel</a></div>
-      <p class="note" style="margin:6px 0 0">Need SCUML? Email ${DESK} for now; it’s coming to the portal soon.</p>
-    </form></section>`;
-  const f = $('[data-start]', v), msg = $('.pp-msg', f);
-  const ltd = () => { $('[data-ltd]', f).hidden = f.type.value !== 'company'; };
-  f.type.addEventListener('change', ltd);
-  f.addEventListener('submit', async (e) => {
-    e.preventDefault(); msg.className = 'pp-msg'; msg.textContent = '';
-    if (!f.reportValidity()) return;
-    let names = [f.n1.value.trim(), f.n2.value.trim()].filter(Boolean);
-    if (f.type.value === 'company') names = names.map((n) => (/\b(limited|ltd\.?)\s*$/i.test(n) ? n : `${n} Limited`));
-    const b = $('button[type=submit]', f); b.disabled = true;
-    try {
-      const inc = await api('/incorporations', { method: 'POST', body: { type: f.type.value, names, consent: true, customer: { name: f.cname.value.trim(), email: f.cemail.value.trim(), phone: f.cphone.value.trim() } } });
-      delete S.cache.filed;
-      go(`${BASE}new/${inc.id}/`);
-    } catch (er) { b.disabled = false; msg.className = 'pp-msg err'; msg.textContent = er.message; }
-  });
+  // Marketers register businesses for customers with the same screens customers use, in the Encirco app.
+  location.href = APP_NEW;
 }
 
 async function fileFor(id) {
