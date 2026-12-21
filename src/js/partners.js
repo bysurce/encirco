@@ -58,7 +58,7 @@ const authEl = $('[data-auth]');
 const appEl = $('[data-app]');
 const bootEl = $('[data-boot]');
 let email = '';
-const PLACEHOLDER = { bank: 'you@yourbank.com', reseller: 'you@yourfirm.com', developer: 'you@company.com' };
+const PLACEHOLDER = { bank: 'you@example.com', reseller: 'you@example.com', developer: 'you@example.com' };
 let pickedKind = ['bank', 'reseller', 'developer'].includes(store.get(KIND_KEY)) ? store.get(KIND_KEY) : 'bank';
 
 function pickKind(k) {
@@ -119,7 +119,7 @@ $('[data-send-code]').addEventListener('click', async (e) => {
   const m = $('.pp-msg', pwForm);
   if (offline(m)) return;
   const em = pwForm.elements.email;
-  if (!em.value.trim() || !em.checkValidity()) { em.focus(); return say(m, 'Enter your work email first, then we’ll send a code.'); }
+  if (!em.value.trim() || !em.checkValidity()) { em.focus(); return say(m, 'Enter your email first, then we’ll send a code.'); }
   email = em.value.trim().toLowerCase();
   const btn = e.currentTarget;
   busy(btn, true, 'Sending code…');
