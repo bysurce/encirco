@@ -758,9 +758,23 @@ async function resellerClients() {
   const r = await referrals();
   const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
   view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
-    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th><th aria-label="Actions"></th></tr></thead><tbody>
+      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td><td class="r">${x.mine && x.status === 'draft' && x.payment_status !== 'paid' ? `<button type="button" class="pp-sbtn ghost danger" data-pdel="${esc(x.filing_id)}" aria-label="Delete draft for ${esc(x.customer)}">Delete</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`}</div>`;
+  // Delete a draft: first click asks, second click deletes it and any files uploaded for it.
+  $$('[data-pdel]', view()).forEach((b) => b.addEventListener('click', async () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete draft?'; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 4000); return; }
+    b.disabled = true; b.textContent = 'Deleting…';
+    try {
+      const id = b.dataset.pdel;
+      const { data: docs } = await sb.from('enc_documents').select('id, path').eq('filing_id', id).eq('owner_id', S.user.id);
+      if (docs?.length) { await sb.storage.from('enc-vault').remove(docs.map((x) => x.path)); await sb.from('enc_documents').delete().in('id', docs.map((x) => x.id)); }
+      const { data, error } = await sb.from('enc_filings').delete().eq('id', id).eq('status', 'draft').select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Only the teammate who started this draft can delete it.');
+      delete S.cache.referrals; alertMsg({ message: 'Draft deleted.' }); resellerClients();
+    } catch (e) { b.disabled = false; delete b.dataset.sure; b.textContent = 'Delete'; alertMsg({ message: friendly(e) }); }
+  }));
 }
 // ======================================================================
 // Reseller · File for a customer. The marketer fills in everything (through the API, with their portal session),

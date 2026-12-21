@@ -21,6 +21,7 @@ export async function payNow(B, id) {
 
 export function install(ctx) {
   C = ctx;
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-deldraft]'); if (!b) return; e.preventDefault(); e.stopPropagation(); askDelete(b); }, true);
   C.ROUTES.registrations = registrations;
 }
 
@@ -152,6 +153,45 @@ function askLtd(inputs, onDone) {
   document.body.append(bd);
   bd.querySelector('[data-lt=add]').focus();
 }
+// ---------- Delete a draft ----------
+// Only drafts that haven't been paid; the database allows the owner to delete a draft and nothing else.
+const canDelete = (f) => f && f.status === 'draft' && f.payment_status !== 'paid';
+export const delBtn = (f, B, big = false) => (canDelete(f) ? `<button type="button" class="k-btn ${big ? 'ghost md' : 'ghost sm dl1'}" data-deldraft="${f.id}" data-back="${esc(B)}" aria-label="Delete draft ${esc(f.title || '')}">${ic('Trash', 16)}${big ? 'Delete draft' : ''}</button>` : '');
+async function deleteDraft(id, back) {
+  const f = C.D.filings.find((x) => x.id === id); if (!canDelete(f)) return;
+  const { data: docs } = await C.sb.from('enc_documents').select('id, path').eq('filing_id', id).eq('owner_id', C.D.user.id);
+  if (docs?.length) {
+    const r = await C.sb.storage.from('enc-vault').remove(docs.map((x) => x.path)); if (r.error) throw r.error;
+    const r2 = await C.sb.from('enc_documents').delete().in('id', docs.map((x) => x.id)); if (r2.error) throw r2.error;
+  }
+  const { error } = await C.sb.from('enc_filings').delete().eq('id', id).eq('status', 'draft');
+  if (error) throw error;
+  C.D.filings = C.D.filings.filter((x) => x.id !== id);
+  if (C.docsFor === id) { C.docsCache = []; C.docsFor = null; }
+  C.toast('Draft deleted.');
+  if (location.pathname + location.search !== back) C.nav(back); else C.render();
+}
+function askDelete(btn) {
+  const f = C.D.filings.find((x) => x.id === btn.dataset.deldraft); if (!f) return;
+  document.querySelector('.dd1-bd')?.remove();
+  const bd = document.createElement('div'); bd.className = 'qn1-bd dd1-bd';
+  bd.innerHTML = `<div class="qn1" role="dialog" aria-modal="true" aria-labelledby="dd1-h"><span class="lt1-ic">${ic('Trash', 22)}</span><h2 id="dd1-h">Delete this draft?</h2>
+    <p><b>${esc(fullName(f))}</b> and any files uploaded for it will be removed. This can’t be undone.</p><p class="k-err" role="alert" data-ddx></p>
+    <div class="lt1-b"><button type="button" class="k-btn secondary md" data-dd="keep">Keep it</button><button type="button" class="k-btn brand md dd1-go" data-dd="go">Delete draft</button></div></div>`;
+  const close = () => { bd.remove(); document.removeEventListener('keydown', key); btn.focus?.(); };
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  bd.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-dd]')?.dataset.dd;
+    if (e.target === bd || a === 'keep') return close();
+    if (a !== 'go') return;
+    const go = bd.querySelector('.dd1-go'); go.disabled = true; go.textContent = 'Deleting…';
+    try { await deleteDraft(f.id, btn.dataset.back || `${C.BASE}`); bd.remove(); document.removeEventListener('keydown', key); }
+    catch (err) { bd.querySelector('[data-ddx]').textContent = C.friendly(err); go.disabled = false; go.textContent = 'Delete draft'; }
+  });
+  document.addEventListener('keydown', key);
+  document.body.append(bd);
+  bd.querySelector('[data-dd=keep]').focus();
+}
 const fullName = (f) => { const n = shortName(f.data || {}); if (!n) return f.title || C.SERVICE[f.filing_slug]; return f.filing_slug === 'company' && !/\b(ltd|limited)\b/i.test(n) ? `${n} Ltd` : n; };
 const pname = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
 
@@ -205,7 +245,7 @@ function list(B) {
     <nav class="k-tabs" aria-label="Filter">${tabs.map(([k, t]) => `<a href="${B}${k === 'all' ? '' : `?t=${k}`}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
     <form class="k-tool" data-search role="search"><label class="k-search">${ic('Search', 16)}<input name="q" value="${esc(q)}" placeholder="Search registrations..." aria-label="Search registrations"></label><span class="sp"></span><a class="k-btn brand md" href="${B}new/" data-link>${ic('Plus', 18)}<span class="wd">New registration</span><span class="nr">New</span></a></form>
     <div class="tb2" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>
-    ${rows.map((f) => `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(f.filing_slug === 'business-name' ? 'Briefcase' : 'Building', 18)}</span><span style="min-width:0"><b>${esc(fullName(f))}</b><small>${esc(sub(f))}</small></span></span><span class="hm">${typ(f)}</span><span class="hm">${upd(f)}</span><span>${C.pill(f)}</span>${ic('Chevron right', 16)}</a>`).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">No registrations match.</span></div>'}</div></div>`,
+    ${rows.map((f) => `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(f.filing_slug === 'business-name' ? 'Briefcase' : 'Building', 18)}</span><span style="min-width:0"><b>${esc(fullName(f))}</b><small>${esc(sub(f))}</small></span></span><span class="hm">${typ(f)}</span><span class="hm">${upd(f)}</span><span class="st2">${C.pill(f)}${delBtn(f, B)}</span>${ic('Chevron right', 16)}</a>`).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">No registrations match.</span></div>'}</div></div>`,
   bind: () => { const f = document.querySelector('[data-search]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); }); } };
 }
 
@@ -246,7 +286,7 @@ function newFlow(B, f, step) {
   const pr = slug === 'company' ? withSC(price(slug), d.share_capital) : price(slug);
   const side = `<aside class="sd1">${summary(pr ? { ...pr, gov_label: 'CAC fee' } : null)}${hand()}</aside>`;
   const back = idx > 0 ? href(S[idx - 1][0]) : null;
-  const wrap = (title, body, opts = {}) => ({ crumbs: [['Registrations', B], ['New registration']], html: `<div class="fl1">${steps('New registration', S, step, (k, i) => i < Math.max(doneUpto, idx) || (f && i <= doneUpto && k !== step), f ? href : null)}<form class="fm1" novalidate data-flow><h1>${title}</h1>${body}${actions({ back, ...opts })}</form>${side}</div>`, bind: () => bindFlow(B, f, step, S) });
+  const wrap = (title, body, opts = {}) => ({ crumbs: [['Registrations', B], ['New registration']], html: `<div class="fl1">${steps('New registration', S, step, (k, i) => i < Math.max(doneUpto, idx) || (f && i <= doneUpto && k !== step), f ? href : null)}<form class="fm1" novalidate data-flow><h1>${title}</h1>${body}${actions({ back, extra: delBtn(f, B, true), ...opts })}</form>${side}</div>`, bind: () => bindFlow(B, f, step, S) });
   const opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="type" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
   if (step === 'type') {
     const P = (s) => price(s);
@@ -332,7 +372,7 @@ function newFlow(B, f, step) {
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I’ve checked these details, they’re correct, and everyone named agrees to this filing.</label>'}
       ${C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}
       ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
-      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form>${side}</div>`,
+      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form>${side}</div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
 }

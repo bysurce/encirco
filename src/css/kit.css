@@ -1084,3 +1084,7 @@ html[data-embed] .mo-sk{display:none!important}
 .va-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.va-bar b{font-weight:500}
 .va-bar button{flex:none;border:0;border-radius:999px;background:#fff;color:#111827;font:inherit;padding:5px 12px;cursor:pointer}
 .va-bar button:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
+/* Draft rows: a quiet delete button next to the status. */
+.tb2 .st2{display:flex;align-items:center;gap:6px;min-width:0}
+.tb2 .dl1{padding:4px;min-width:0;height:28px;width:28px;justify-content:center;color:var(--text-secondary)}
+.tb2 .dl1:hover{color:var(--text-error,#c62828)}

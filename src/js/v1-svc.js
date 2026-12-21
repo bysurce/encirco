@@ -3,7 +3,7 @@
 // submitted, record page (shared with Registrations), reply to a query, certificate.
 // The trademark "search" step explains the registry search our agent runs; it never shows invented results.
 import { CLASSES as TM_CLASSES } from './f-tm-data.js';
-import { marketer, forCustomer, inPortal, customerBlock, readCustomer, checkCustomer, record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon, payNow } from './v1-flows.js';
+import { delBtn, marketer, forCustomer, inPortal, customerBlock, readCustomer, checkCustomer, record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon, payNow } from './v1-flows.js';
 
 let C;
 export function install(ctx) {
@@ -290,7 +290,7 @@ function list(cfg, B) {
   return { crumbs: [[cfg.label]], html: `<div class="ls1"><nav class="k-tabs" aria-label="Filter">${cfg.tabs.map(([k, t]) => `<a href="${B}${k === 'all' ? '' : `?t=${k}`}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
     <form class="k-tool" data-search role="search"><label class="k-search">${ic('Search', 16)}<input name="q" value="${esc(q)}" placeholder="Search ${esc(cfg.label === 'SCUML' ? 'SCUML filings' : cfg.label.toLowerCase())}…" aria-label="Search"></label><span class="sp"></span><a class="k-btn brand md" href="${B}new/" data-link>${ic('Plus', 18)}<span class="wd">${cfg.cta}</span><span class="nr">New</span></a></form>
     <div class="tb2" role="table"><div class="tr th" role="row">${cfg.cols.map((c, i) => `<span${i && i < 3 ? ' class="hm"' : ''}>${c}</span>`).join('')}<span></span></div>
-    ${rows.map((f) => { const [n, s, c, d] = cfg.row(f); return `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(cfg.icon, 18)}</span><span style="min-width:0"><b>${esc(n)}</b><small>${esc(s)}</small></span></span><span class="hm">${esc(c)}</span><span class="hm">${esc(d)}</span><span>${C.pill(f)}</span>${ic('Chevron right', 16)}</a>`; }).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">Nothing here yet.</span></div>'}</div></div>`,
+    ${rows.map((f) => { const [n, s, c, d] = cfg.row(f); return `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(cfg.icon, 18)}</span><span style="min-width:0"><b>${esc(n)}</b><small>${esc(s)}</small></span></span><span class="hm">${esc(c)}</span><span class="hm">${esc(d)}</span><span class="st2">${C.pill(f)}${delBtn(f, B)}</span>${ic('Chevron right', 16)}</a>`; }).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">Nothing here yet.</span></div>'}</div></div>`,
   bind: () => { const f = document.querySelector('[data-search]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); }); } };
 }
 
@@ -326,10 +326,10 @@ function flow(cfg, B, f, step) {
       ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(p.list_ngn ?? p.total_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
       ${cfg.consent && !pay ? `<label class="ck1"><input type="checkbox" name="consent"${d.consent_at ? ' checked' : ''}>${esc(cfg.consent(d, f))}</label>` : ''}
       ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${!cfg.free && C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
-      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
+      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
-  return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>${esc(v.title)}</h1>${v.body}${actions({ back: idx > 0 ? href(S[idx - 1][0]) : null, draft: Boolean(f), next: v.next || 'Continue' })}</form>${side()}</div>`, bind: () => bind(cfg, B, f, step) };
+  return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>${esc(v.title)}</h1>${v.body}${actions({ back: idx > 0 ? href(S[idx - 1][0]) : null, draft: Boolean(f), next: v.next || 'Continue', extra: delBtn(f, B, true) })}</form>${side()}</div>`, bind: () => bind(cfg, B, f, step) };
 }
 
 function bind(cfg, B, f, step) {
