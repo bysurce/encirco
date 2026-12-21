@@ -516,7 +516,7 @@ function bindFlow(B, f, step, S) {
     fm.querySelectorAll('[data-addp]').forEach((b) => b.addEventListener('click', () => open(null, b.dataset.addp)));
     fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
   }
-  fm.querySelectorAll('[name=ba]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-bawrap]'); if (w) w.hidden = fm.querySelector('[name=ba]:checked')?.value === 'no'; }));
+  fm.querySelectorAll('[name=ba]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-bawrap]'); const no = fm.querySelector('[name=ba]:checked')?.value === 'no'; if (w) w.hidden = no; const bv = fm.querySelector('[name=ba_bvn]'); if (bv) bv.required = !no; }));
   fm.querySelector('[name=ba_bvn]')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11); });
   // uploads
   if (step === 'ids') {
@@ -575,7 +575,7 @@ function bankBlock(ba = {}) {
   return `<div class="cd2" data-bablock><p class="q">Business bank account</p><p class="lead">Open a business account as soon as you’re registered. We send your certificate and details to the bank, so there’s no branch visit for most banks. Free.</p>
     <div class="k-tiles"><label class="k-tile"><input type="radio" name="ba" value="yes"${want ? ' checked' : ''}>${ic('Bank', 18)}Yes, open one</label><label class="k-tile"><input type="radio" name="ba" value="no"${want ? '' : ' checked'}>${ic('Close', 18)}Not now</label></div>
     <div class="k-stack" data-bawrap${want ? '' : ' hidden'}>${REG_BANKS.map(([k, t, sub, img]) => `<label class="k-ocard"><input type="radio" name="ba_bank" value="${k}"${(ba.bank || '') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
-      ${field('Your BVN', 'ba_bvn', ba.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"', hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. The bank checks it with NIBSS. Only Queen and the bank see it.' })}</div></div>`;
+      ${field('Your BVN', 'ba_bvn', ba.bvn || '', { attrs: `inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"${want ? ' required' : ''}`, hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. The bank checks it with NIBSS. Only Queen and the bank see it.' })}</div></div>`;
 }
 function regSections(d, co, docs, sec, files = false) {
   const ds = d.directors || [];
