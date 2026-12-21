@@ -1,3 +1,4 @@
+import { viewDoc } from './v1-vault.js';
 // V1 · 03 Registrations (Figma 412:269): list, empty state, new registration in six steps
 // (type, name, business details, directors and shareholders, IDs and signatures, review and pay),
 // submitted, record page (overview, documents, payments, activity), CAC query, reply, registered.
@@ -680,7 +681,7 @@ function record(B, f, tab, cfg) {
         if (error) return C.toast(C.friendly(error));
         C.extra[f.id].msgs.push(data); C.toast('Sent to Queen.'); C.render();
       });
-      document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); }));
+      document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || b.closest('.dr1,.rv1-p,[data-docrow]')?.querySelector('b')?.textContent || 'Document', b)));
     },
   };
 }
@@ -720,6 +721,6 @@ function registered(B, f) {
       <p class="q" style="font-size:14px">What most businesses do next</p>
       <div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a></div></div>
       <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See all documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
-    bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); })),
+    bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || b.closest('.dr1,.rv1-p,[data-docrow]')?.querySelector('b')?.textContent || 'Document', b))),
   };
 }

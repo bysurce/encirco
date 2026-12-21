@@ -40,7 +40,7 @@ function route() {
   const upBtn = `<label class="k-btn brand md" style="cursor:pointer">${C.ic('Upload', 18)}<span class="wd">Upload</span><span class="nr">Upload</span><input type="file" data-vup accept="application/pdf,image/*" hidden></label>`;
   const body = V.docs === null
     ? '<div class="tr"><span style="grid-column:1/-1;color:var(--text-tertiary)">Loading your documents…</span></div>'
-    : rows.map((d) => `<button type="button" class="tr" role="row" data-vopen="${C.esc(d.path)}"><span class="nm"><span class="k-ibox">${C.ic(ICON[tabOf(d)], 18)}</span><span style="min-width:0"><b>${C.esc(clean(d.name))}</b><small>${fileType(d)}${d.size_bytes ? `, ${size(d.size_bytes)}` : ''}</small></span></span><span class="hm">${C.esc(bizName(d))}</span><span class="hm">${added(d.created_at)}</span><span class="st2">${tag(d)}</span>${C.ic('Chevron right', 16)}</button>`).join('')
+    : rows.map((d) => `<button type="button" class="tr" role="row" data-vopen="${C.esc(d.path)}" data-vname="${C.esc(clean(d.name))}"><span class="nm"><span class="k-ibox">${C.ic(ICON[tabOf(d)], 18)}</span><span style="min-width:0"><b>${C.esc(clean(d.name))}</b><small>${fileType(d)}${d.size_bytes ? `, ${size(d.size_bytes)}` : ''}</small></span></span><span class="hm">${C.esc(bizName(d))}</span><span class="hm">${added(d.created_at)}</span><span class="st2">${tag(d)}</span>${C.ic('Chevron right', 16)}</button>`).join('')
       || `<div class="tr"><span style="grid-column:1/-1;color:var(--text-tertiary)">${q || tab !== 'all' ? 'No documents match.' : 'Nothing here yet. Your certificates appear here once a filing is approved, and you can upload your own.'}</span></div>`;
   return {
     crumbs: [['Vault']],
@@ -57,12 +57,7 @@ function bind() {
   const sp = new URLSearchParams(location.search), tab = sp.get('t') || 'all';
   const f = document.querySelector('[data-vsearch]');
   f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B()}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); });
-  document.querySelectorAll('[data-vopen]').forEach((b) => b.addEventListener('click', async () => {
-    const w = window.open('', '_blank');
-    const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.vopen, 300);
-    if (error || !data?.signedUrl) { w?.close(); return C.toast(C.friendly(error || new Error('Could not open that file.'))); }
-    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
-  }));
+  document.querySelectorAll('[data-vopen]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.vopen, b.dataset.vname, b)));
   document.querySelector('[data-vup]')?.addEventListener('change', async (e) => {
     const file = e.target.files?.[0]; if (!file) return;
     if (file.size > 10 * 1024 * 1024) return C.toast('Files up to 10 MB.');
@@ -90,4 +85,26 @@ function guess(n) {
   if (/\bnin\b|passport|id.?card|licen[cs]e|voter/.test(s)) return { kind: 'id', folder: 'Directors & shareholders' };
   if (/signature/.test(s)) return { kind: 'signature', folder: 'Directors & shareholders' };
   return { kind: null, folder: 'Other' };
+}
+
+// View a file inside Encirco: images and PDFs open in a viewer over the page, with Download and Close.
+export async function viewDoc(path, name = 'Document', from = null) {
+  const ic = C.ic, esc = C.esc;
+  document.querySelector('.dv1-bd')?.remove();
+  const bd = document.createElement('div'); bd.className = 'qn1-bd dv1-bd';
+  bd.innerHTML = `<div class="dv1" role="dialog" aria-modal="true" aria-label="${esc(name)}"><div class="dv1-h"><b>${esc(name)}</b><span class="sp"></span><a class="k-btn secondary md" data-dvdl aria-disabled="true">${ic('Download', 18)}<span class="wd">Download</span></a><button type="button" class="ib1" data-dvx aria-label="Close">${ic('Close', 18)}</button></div><div class="dv1-b"><p class="em1">Opening…</p></div></div>`;
+  document.body.append(bd);
+  const close = () => { bd.remove(); document.removeEventListener('keydown', key); from?.focus?.(); };
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  bd.addEventListener('click', (e) => { if (e.target === bd || e.target.closest('[data-dvx]')) close(); });
+  bd.querySelector('[data-dvx]').focus();
+  const ext = (String(path).split('.').pop() || '').toLowerCase();
+  const file = `${String(name).replace(/[^\w .-]+/g, '').trim() || 'document'}.${ext || 'pdf'}`;
+  const [v, d] = await Promise.all([C.sb.storage.from('enc-vault').createSignedUrl(path, 600), C.sb.storage.from('enc-vault').createSignedUrl(path, 600, { download: file })]);
+  const body = bd.querySelector('.dv1-b');
+  if (v.error || !v.data?.signedUrl) { body.innerHTML = `<p class="em1">${esc(C.friendly(v.error || new Error('We couldn’t open this file.')))}</p>`; return; }
+  const url = v.data.signedUrl;
+  body.innerHTML = ext === 'pdf' ? `<iframe src="${esc(url)}" title="${esc(name)}"></iframe>` : /^(png|jpe?g|webp|gif)$/.test(ext) ? `<img src="${esc(url)}" alt="${esc(name)}">` : `<p class="em1">This file type can’t be shown here. Download it to open it.</p>`;
+  const dl = bd.querySelector('[data-dvdl]'); dl.href = d.data?.signedUrl || url; dl.removeAttribute('aria-disabled');
 }

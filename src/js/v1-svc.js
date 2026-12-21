@@ -1,3 +1,4 @@
+import { viewDoc } from './v1-vault.js';
 // V1 · 04 SCUML (Figma 412:276) and V1 · 05 Trademarks (Figma 412:282).
 // One engine: list with tabs, empty state, numbered steps with an order summary, review and pay,
 // submitted, record page (shared with Registrations), reply to a query, certificate.
@@ -372,7 +373,7 @@ function bind(cfg, B, f, step) {
   const err = (t) => { const e = fm.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
   const busy = async (fn) => { const b = fm.querySelector('[type=submit]'); const t = b.textContent; b.disabled = true; try { await fn(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };
   if (f && !C.docsCache?.some((x) => x.filing_id === f.id)) C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { if (data?.length) { C.docsCache = data; C.render(); } });
-  fm.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); }));
+  fm.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || b.closest('.dr1,.rv1-p,.rv1-r,[data-docrow]')?.querySelector('b,span')?.textContent || 'Document', b)));
   fm.querySelector('[data-draft]')?.addEventListener('click', () => busy(async () => { await saveFiling(f, { data: cfg.collect(step, new FormData(fm), { ...f.data }) }); C.toast('Draft saved.'); }));
   fm.querySelectorAll('[data-up]').forEach((inp) => inp.addEventListener('change', () => busy(async () => {
     const file = inp.files?.[0]; if (!file) return;
@@ -419,7 +420,7 @@ function done(cfg, B, f) {
     ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || `<p class="lead">Your ${esc(cfg.done.doc.toLowerCase())} appears here once Queen uploads it.</p>`}
     <div>${cfg.done.rows(f).map(([k, v]) => dt(k, esc(v))).join('')}</div>${cfg.done.noteTxt ? note('Info', esc(cfg.done.noteTxt(f))) : ''}</div>
     <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
-  bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); })) };
+  bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || b.closest('.dr1,.rv1-p,.rv1-r,[data-docrow]')?.querySelector('b,span')?.textContent || 'Document', b))) };
 }
 
 function limit(cfg, B) {
