@@ -847,3 +847,8 @@ body.w{background:#fff}
 .w-add-b img,.w-add-ic{flex:none;width:20px;height:20px;border-radius:5px}
 .w-add-b span{display:flex;flex-direction:column;line-height:1.3}.w-add-b b{font-weight:500;font-size:14px}.w-add-b small{font-size:12px;color:#6b6f76}
 .w-add-b.off{opacity:.6;cursor:default}.w-add-b.off:hover{border-color:var(--w-line,#e6e6e6);background:#fff}
+.rf-join{display:flex;flex-direction:column;gap:20px}
+.rf-join-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;counter-reset:rj}
+.rf-join-l li{counter-increment:rj;display:grid;grid-template-columns:28px 1fr;column-gap:12px;font-size:15px;line-height:22px}
+.rf-join-l li:before{content:counter(rj);grid-row:span 2;width:28px;height:28px;border-radius:50%;background:var(--color-bg-panel);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500}
+.rf-join-l b{font-weight:500}.rf-join-l span{color:var(--color-text-secondary);font-size:14px}

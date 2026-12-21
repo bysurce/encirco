@@ -310,3 +310,14 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .pp-amts button:hover{background:var(--pp-subtle)}
 .pp-amts button[aria-checked="true"]{border-color:var(--pp-acc);box-shadow:inset 0 0 0 1px var(--pp-acc);color:var(--pp-acc-t)}
 .pp-topup .pp-fields{padding-bottom:16px}
+/* Marketer sign-up (encir.co/refer/join) */
+.rj .pp-auth-c{padding:24px 0}
+.rj-step{margin:0;font-size:13px;line-height:18px;color:var(--pp-t3)}
+.rj-opt{font-weight:400;color:var(--pp-t3)}
+.rj-link{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border:1px solid var(--pp-border);border-radius:10px;background:var(--pp-surface)}
+.rj-link span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:500}
+.rj-copy{height:32px;flex:none}
+.rj-sub{margin:4px 0 0;font-size:13px;color:var(--pp-t2)}
+.rj-links{display:flex;flex-direction:column;gap:6px}
+.rj-links button{display:flex;justify-content:space-between;align-items:center;width:100%;height:40px;padding:0 12px;border:1px solid var(--pp-border);border-radius:8px;background:var(--pp-surface);font:inherit;font-size:14px;color:var(--pp-t1);cursor:pointer}
+.rj-links button:hover{background:var(--pp-subtle)}.rj-links button small{color:var(--pp-t3);font-size:12px}

@@ -810,8 +810,35 @@ async function resellerCommissions() {
         ${rows.map((x) => `<tr><td>${esc(day(x.created_at))}</td><td>${esc(x.description || 'Commission')}</td><td class="r">${ngn(x.amount_ngn)}</td><td>${cpill(x.status)}</td><td>${esc(x.paid_at ? day(x.paid_at) : DASH)}</td></tr>`).join('')}
       </tbody></table></div>`}
     </section>`;
+  payoutBox(v);
   $('[data-export]', v).addEventListener('click', () => csv(`${S.p.slug || 'encirco'}-commission-statement.csv`, ['Date', 'Description', 'Amount (NGN)', 'Status', 'Paid on'],
     rows.map((x) => [x.created_at.slice(0, 10), x.description || 'Commission', Number(x.amount_ngn) || 0, (CSTATUS[x.status] || [x.status])[0], x.paid_at ? x.paid_at.slice(0, 10) : ''])));
+}
+
+// Where commission is paid: the marketer's own bank account (enc_partner_payouts, saved through enc_marketer_payout).
+async function payoutBox(v) {
+  const box = document.createElement('section'); box.className = 'pp-box'; box.style.maxWidth = '620px';
+  v.append(box);
+  const { data: po } = await sb.from('enc_partner_payouts').select('bank, account_number, account_name, updated_at').eq('partner_id', S.p.id).maybeSingle();
+  const can = !S.staff;
+  box.innerHTML = `<div class="hd"><h2>Payout account</h2></div>
+    <p class="note">${po ? `Commission is paid to ${esc(po.account_name)}, ${esc(po.bank)} ••••${esc(po.account_number.slice(-4))}.` : 'Add the bank account we should pay your commission into.'}</p>
+    ${can ? `<form class="pp-fields" data-payout novalidate style="margin-top:8px">
+      <label><span>Bank</span><input class="pp-in" name="bank" required minlength="2" maxlength="80" value="${esc(po?.bank || '')}" placeholder="e.g. Access Bank"></label>
+      <label><span>Account number</span><input class="pp-in" name="number" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" autocomplete="off" value="${esc(po?.account_number || '')}" placeholder="10 digits"></label>
+      <label><span>Account name</span><input class="pp-in" name="acct" required minlength="2" maxlength="120" autocomplete="off" value="${esc(po?.account_name || S.m?.name || '')}"></label>
+      <p class="pp-msg"></p><div class="pp-row"><button class="pp-sbtn acc" type="submit">${po ? 'Update account' : 'Save account'}</button></div></form>` : ''}`;
+  const f = $('[data-payout]', box); if (!f) return;
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); const m = $('.pp-msg', f); m.className = 'pp-msg'; m.textContent = '';
+    if (!f.reportValidity()) return;
+    const b = $('button[type=submit]', f); b.disabled = true;
+    const { error } = await sb.rpc('enc_marketer_payout', { p_partner: S.p.id, p_bank: f.bank.value.trim(), p_number: f.number.value.trim(), p_name: f.acct.value.trim() });
+    b.disabled = false;
+    if (error) { m.className = 'pp-msg err'; m.textContent = friendly(error); return; }
+    m.textContent = 'Saved. We’ll pay your commission into this account.';
+    $('.note', box).textContent = `Commission is paid to ${f.acct.value.trim()}, ${f.bank.value.trim()} ••••${f.number.value.trim().slice(-4)}.`;
+  });
 }
 
 // ======================================================================

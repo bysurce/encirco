@@ -362,6 +362,18 @@ export const T = {
       signoff(),
     ] }) };
   },
+  marketerWelcome: (o: { full_name: string; code: string }): Mail => {
+    const subject = "Your Encirco referral link is ready";
+    const link = `${SITE}/r/${o.code}`;
+    return { subject, html: layout({ subject, preheader: `Share ${link.replace("https://", "")} with customers who need to register.`, header: { label: "Encirco referrals", title: `Welcome, ${first(o.full_name) || "there"}`, subtitle: "Your referral link is ready to share." }, blocks: [
+      p(hiLine(o.full_name)),
+      p(`Here’s your referral link: <b>${esc(link.replace("https://", ""))}</b>. Customers who sign up through it are yours, with every business name, company and SCUML filing they start.`),
+      checks(["Share it on WhatsApp, in emails or on your flyers", "Or start a registration for a customer from your Partner portal and we email them the next step", "Your portal shows each customer’s progress and the commission you’ve earned"]),
+      button("Open your Partner portal", `${SITE}/partners/`),
+      p("Add your bank account in the portal so we can pay your commission. Reply to this email if you have a question."),
+      signoff(),
+    ] }) };
+  },
   referralInvite: (o: { customer: string; marketer: string; bank?: string; service: string; price?: number; time?: string; note?: string; url: string }): Mail => {
     const subject = `${o.marketer} started your ${o.service.toLowerCase()} registration`;
     const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
@@ -534,8 +546,15 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       const s = await settings();
       const team = s.team_notify_email || s.contact_email;
       const jobs = [];
-      if (team) jobs.push(send({ to: [team], reply_to: [r.email], tag: "marketer-alert", idempotencyKey: `marketer-alert-${r.id}`, ...T.marketerAlert(r) }));
-      jobs.push(send({ to: [r.email], tag: "marketer-reply", idempotencyKey: `marketer-reply-${r.id}`, ...T.marketerReply(r) }));
+      const joined = r.status === "approved";
+      let code = "";
+      if (joined && r.partner_id) { const { data: pt } = await db.from("enc_partners").select("slug").eq("id", r.partner_id).maybeSingle(); code = pt?.slug || ""; }
+      if (team) {
+        const m = T.marketerAlert(r);
+        if (joined) { m.subject = `New marketer joined: ${r.full_name} (${r.bank})`; m.html = m.html.replace("Someone wants to refer customers", "A new marketer joined").replace("Marketer application", "New marketer").replace("Review in the admin", "See them in the admin").replace("Approving them sets their commission, creates their referral link and emails them a sign-in for the Partner portal.", `They signed up on encir.co/refer and are live${code ? ` with encir.co/r/${code}` : ""}. Pause them from Partners & API if anything looks wrong.`); }
+        jobs.push(send({ to: [team], reply_to: [r.email], tag: "marketer-alert", idempotencyKey: `marketer-alert-${r.id}`, ...m }));
+      }
+      jobs.push(send({ to: [r.email], from: QUEEN, tag: joined ? "marketer-welcome" : "marketer-reply", idempotencyKey: `marketer-reply-${r.id}`, ...(joined && code ? T.marketerWelcome({ full_name: r.full_name, code }) : T.marketerReply(r)) }));
       return Promise.all(jobs);
     }
     case "referral_invite": {

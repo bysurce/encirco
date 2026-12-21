@@ -123,12 +123,12 @@ function hDetail(x) {
 // set-password link for the Partner portal (enc-admin-users). Declining just marks the application.
 function appsCard(rows, rate, ad) {
   const pend = rows.filter((x) => x.status === 'pending');
-  if (!rows.length) return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketer applications</h2></div><p style="margin:0;font-size:13px;color:var(--m)">No applications yet. Bankers and marketers apply on <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a>.</p></div>`;
-  const st = (x) => (x.status === 'approved' ? sp('g', 'Approved') : x.status === 'declined' ? sp('', 'Declined') : sp('b', 'New'));
+  if (!rows.length) return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketers</h2></div><p style="margin:0;font-size:13px;color:var(--m)">No marketers yet. Bankers and marketers sign up on <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a>.</p></div>`;
+  const st = (x) => (x.status === 'approved' ? sp('g', 'Live') : x.status === 'declined' ? sp('', 'Declined') : sp('b', 'New'));
   const act = (x) => (x.status !== 'pending' || !ad ? '' : `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="op-in" style="width:84px;min-height:30px"><input data-mpct inputmode="decimal" value="${esc(rate)}" placeholder="%" aria-label="Commission % for ${esc(x.full_name)}"></div><button class="b b-blue b-sm" type="button" data-opp="mapprove" data-id="${x.id}">Approve</button><button class="b b-line b-sm" type="button" data-opp="mdecline" data-id="${x.id}">Decline</button></div>`);
-  return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketer applications</h2>${pend.length ? sp('b', `${pend.length} new`) : ''}</div>
-    <p style="margin:0;font-size:13px;color:var(--m)">From <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a>. Approving sets their commission, creates their referral link and emails them a sign-in for the Partner portal.</p>
-    ${tbl([['Applicant'], ['Bank or company'], ['Contact', 'hm'], ['A month', 'hm'], ['Applied', 'hm'], ['Status'], ['', 'r']], rows.map((x) => `<tr>${td(`${esc(x.full_name)}${x.role ? `<small style="display:block;color:var(--m)">${esc(x.role)}${x.city ? ` · ${esc(x.city)}` : ''}</small>` : ''}`, 'k')}${td(esc(x.bank))}${td(`${esc(x.email)}<small style="display:block;color:var(--m)">${esc(x.phone)}</small>`, 'hm')}${td(esc(x.volume || '—'), 'hm')}${td(`${age(x.created_at)} ago`, 'hm')}${td(st(x))}${td(act(x), 'r')}</tr>`), '')}</div>`;
+  return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketers</h2>${pend.length ? sp('b', `${pend.length} to review`) : ''}</div>
+    <p style="margin:0;font-size:13px;color:var(--m)">People who signed up on <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a> are live straight away with their own referral link. Pause anyone from their partner row below.</p>
+    ${tbl([['Applicant'], ['Bank or company'], ['Contact', 'hm'], ['A month', 'hm'], ['Joined', 'hm'], ['Status'], ['', 'r']], rows.map((x) => `<tr>${td(`${esc(x.full_name)}${x.role ? `<small style="display:block;color:var(--m)">${esc(x.role)}${x.city ? ` · ${esc(x.city)}` : ''}</small>` : ''}`, 'k')}${td(esc(x.bank))}${td(`${esc(x.email)}<small style="display:block;color:var(--m)">${esc(x.phone)}</small>`, 'hm')}${td(esc(x.volume || '—'), 'hm')}${td(`${age(x.created_at)} ago`, 'hm')}${td(st(x))}${td(act(x), 'r')}</tr>`), '')}</div>`;
 }
 
 // ---------- AD20 · Partners & API ----------
