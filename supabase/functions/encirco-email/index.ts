@@ -179,7 +179,7 @@ const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] || from).t
 async function send(msg: { to: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string; from?: string }) {
   const [key, s] = await Promise.all([secret("enc_delivrie_api_key"), settings()]);
   if (!key) throw new Error("Delivrie API key missing: add the enc_delivrie_api_key secret to Vault");
-  const from = s.email_from || "Encirco <hello@mail.encir.co>";
+  const from = s.email_from || "Encirco <hello@encir.co>";
   const res = await fetch("https://delivrie.io/api/emails", {
     method: "POST",
     headers: {
