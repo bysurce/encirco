@@ -447,9 +447,14 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Boot ----------
 async function reload() {
-  const { data } = await sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at').is('partner_id', null).order('created_at', { ascending: false });
+  // Your own filings, plus the ones you filed for a customer as a marketer (those carry a partner too).
+  // Filings a partner made through the API stay out of the app.
+  const [{ data }, pm] = await Promise.all([
+    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false }),
+    sb.from('enc_payment_config').select('mode').maybeSingle().then((r) => r, () => ({})),
+  ]);
   D.filings = data || [];
-  sb.from('enc_payment_config').select('mode').maybeSingle().then(({ data: pm }) => { D.payMode = pm?.mode || 'live'; }, () => {});
+  D.payMode = pm?.data?.mode || 'live';
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
 // ---------- Paystack: pay a filing by card, bank transfer or USSD ----------
