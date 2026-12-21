@@ -38,7 +38,9 @@ const SCUML = {
   empty: { title: 'Get your SCUML certificate', text: 'A certificate that traders, dealers and some professionals need. Banks often ask for it.', btn: 'Start SCUML filing', ask: 'Does my business need SCUML?', foot: (p) => `There is no government fee, and it is ${N(p.total_ngn)} all in.` },
   name: (f) => `SCUML for ${bizName(f)}`,
   sub: (f) => f.data?.info?.category || 'SCUML registration',
-  steps: [['need', 'Do I need it'], ['details', 'Details'], ['docs', 'Documents'], ['review', 'Review and pay']],
+  // What the SCUML office needs (Encirco's SCUML form): the business, one director with their NIN, BVN and bank
+  // account, the CAC documents, the company TIN slip, the director's NIN slip, and the owner's consent.
+  steps: [['need', 'Do I need it'], ['details', 'Business details'], ['director', 'Director'], ['docs', 'Documents'], ['review', 'Review and pay']],
   view: {
     need: (d, f) => {
       const b = C.curBiz(); const cat = sectorOf(`${b?.industry || ''} ${d.info?.activity || ''}`);
@@ -46,25 +48,62 @@ const SCUML = {
         ${['Buys or sells goods, cars, gold or property', 'Runs a hotel, casino or travel agency', 'Is a law, accounting or consulting firm', 'Is an NGO, church or mosque'].map((t) => `<p class="nt1" style="font-size:14px;color:var(--text-primary)">${ic('Check', 16)}<span>${t}</span></p>`).join('')}
         ${cat ? `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>${esc(b?.name || 'Your business')} looks like “${esc(cat)}”, so it likely needs SCUML</b><small>Based on the industry you gave us. Queen confirms before filing.</small></span></div>` : `<div class="bnr info">${ic('Sparkle', 20)}<span class="c"><b>Not sure? Ask Compass or Queen</b><small>We confirm before anything is filed.</small></span><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Does my business need SCUML?')}" data-link>Compass</a></div>`}</div>`, next: 'Start SCUML filing' };
     },
-    details: (d, f) => (custMode(f) ? scumlCustomerDetails(d) : { title: 'New SCUML filing', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((b) => `<label class="k-tile"><input type="radio" name="biz" value="${b.id}"${(d.business_id || C.curBiz()?.id) === b.id ? ' checked' : ''}>${ic('Building', 18)}${esc(b.name)}</label>`).join('')}</div>
-      ${field('What does the business do?', 'activity', d.info?.activity || C.curBiz()?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}
-      ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}</div>` }),
-    docs: (d, f) => {
-      if (custMode(f)) return scumlCustomerDocs(d, f);
-      const reg = C.D.filings.find((x) => ['company', 'business-name'].includes(x.filing_slug) && x.business_id === f?.business_id && x.status === 'approved');
-      const sign = (C.docsCache || []).find((x) => x.kind === 'signboard');
-      return { title: 'Documents for your SCUML filing', body: `<div class="cd2">
-        ${docRow('CAC certificate and status report', reg ? 'From your Encirco registration' : 'Queen asks for it if we did not register you', Boolean(reg))}
-        ${docRow('Memorandum and articles', reg ? 'From your Encirco registration' : 'Needed for limited companies', Boolean(reg))}
-        ${docRow('Director IDs', reg ? 'From your registration' : 'Queen collects them', Boolean(reg))}
-        ${docRow('Photo of your shop or office signboard', sign ? `Uploaded ${dm(sign.created_at)}` : 'Clear, in daylight, with the address visible', Boolean(sign), '<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*" data-up="signboard|Signboard photo"></label>')}
-        ${docRow('SCUML form', 'We fill it in, you sign it before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` };
+    details: (d, f) => {
+      const i = d.info || {}, b = custMode(f) ? null : C.D.biz.find((x) => x.id === (d.business_id || C.curBiz()?.id)) || C.curBiz();
+      const addr = i.address || (b?.address && typeof b.address === 'object' ? [b.address.street, b.address.city, b.address.state].filter(Boolean).join(', ') : b?.address) || '';
+      const common = `${field('Company TIN (Tax Identification Number)', 'tin', i.tin || b?.tin || '', { attrs: 'required maxlength="20" inputmode="numeric"', ph: '12345678-0001' })}
+        ${field('Company address', 'address', addr, { attrs: 'required maxlength="200"', ph: '12 Allen Avenue, Ikeja, Lagos' })}
+        ${field('Nature of business', 'activity', i.activity || b?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}`;
+      if (custMode(f)) return scumlCustomerDetails(d, common);
+      return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}</label>`).join('')}</div>${common}</div>` };
     },
+    director: (d) => {
+      const r = d.director || {};
+      return { title: 'Director information', body: `<div class="cd2"><p class="lead">One director’s details. The SCUML office uses them to verify who runs the business.</p>
+        ${field('Director’s full name', 'dr_name', r.name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}
+        <div class="ob1-row">${field('NIN (National Identification Number)', 'dr_nin', r.nin || '', { attrs: 'required maxlength="11" inputmode="numeric" autocomplete="off"', ph: '11 digits' })}${field('BVN', 'dr_bvn', r.bvn || '', { attrs: 'required maxlength="11" inputmode="numeric" autocomplete="off"', ph: '11 digits' })}</div>
+        <div class="ob1-row">${field('Email address', 'dr_email', r.email || '', { type: 'email', attrs: 'required maxlength="120" autocomplete="off"' })}${field('Phone number', 'dr_phone', r.phone || '', { type: 'tel', attrs: 'required maxlength="20" autocomplete="off"' })}</div></div>
+        <div class="cd2"><p class="q">Director’s bank account</p>
+        ${field('Bank', 'dr_bank', r.bank || '', { attrs: 'required maxlength="60" autocomplete="off"', ph: 'GTBank' })}
+        <div class="ob1-row">${field('Account number', 'dr_acct', r.account || '', { attrs: 'required maxlength="10" inputmode="numeric" autocomplete="off"', ph: '10 digits' })}${field('Account name', 'dr_acct_name', r.account_name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}</div>
+        ${note('Lock', 'Kept private. Only Queen sees these, to fill in the SCUML form.')}</div>` };
+    },
+    docs: (d, f) => scumlDocs(d, f),
   },
-  collect: (step, fd, d) => { if (step === 'details' && fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: String(fd.get('cb_name') || '').trim(), number: String(fd.get('cb_no') || '').trim().toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; } if (step === 'details') { d.info = { ...(d.info || {}), activity: String(fd.get('activity') || '').trim(), turnover: fd.get('turnover'), category: sectorOf(fd.get('activity')) || 'Other' }; if (!d.customer) d.business_id = fd.get('biz') || d.business_id; } return d; },
-  check: (step, d) => (step === 'details' && d.customer ? (checkCustomer(d.customer) || (d.cust_business?.name?.length < 2 ? 'Enter the customer’s registered business name.' : !d.cust_business?.number ? 'Enter the RC or BN number.' : '')) : '') || (step === 'details' && !d.info?.activity ? 'Say what the business does.' : ''),
-  review: (d, f) => [['Business', bizName(f)], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`], ['Documents', `${(C.docsCache || []).some((x) => x.kind === 'signboard') ? 'Signboard photo added' : 'Signboard photo still needed'}`]],
-  submission: (d, f) => { const cb = d.cust_business; return [['Business', bizName(f)], ...(cb ? [['Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company'], [cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number || '—']] : []), ['What it does', d.info?.activity || '—'], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`]]; },
+  collect: (step, fd, d) => {
+    const t = (k) => String(fd.get(k) || '').trim();
+    if (step === 'details') {
+      if (fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: t('cb_name'), number: t('cb_no').toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; }
+      d.info = { ...(d.info || {}), tin: t('tin'), address: t('address'), activity: t('activity'), category: sectorOf(t('activity')) || 'Other' };
+      if (!d.customer) d.business_id = fd.get('biz') || d.business_id;
+    }
+    if (step === 'director') d.director = { name: t('dr_name'), nin: t('dr_nin').replace(/\D/g, ''), bvn: t('dr_bvn').replace(/\D/g, ''), email: t('dr_email'), phone: t('dr_phone'), bank: t('dr_bank'), account: t('dr_acct').replace(/\D/g, ''), account_name: t('dr_acct_name') };
+    return d;
+  },
+  check: (step, d, f) => {
+    if (step === 'details') {
+      if (d.customer) { const m = checkCustomer(d.customer); if (m) return m; if ((d.cust_business?.name || '').length < 2) return 'Enter the registered business name.'; if (!d.cust_business?.number) return 'Enter the RC or BN number.'; }
+      if (!d.info?.tin) return 'Enter the company TIN.';
+      if (!d.info?.address) return 'Enter the company address.';
+      if (!d.info?.activity) return 'Say what the business does.';
+    }
+    if (step === 'director') {
+      const r = d.director || {};
+      if (r.name.length < 3) return 'Enter the director’s full name.';
+      if (!/^\d{11}$/.test(r.nin)) return 'The NIN is 11 digits.';
+      if (!/^\d{11}$/.test(r.bvn)) return 'The BVN is 11 digits.';
+      if (!/^\S+@\S+\.\S+$/.test(r.email)) return 'Enter the director’s email address.';
+      if (r.phone.replace(/\D/g, '').length < 10) return 'Enter the director’s phone number.';
+      if (!r.bank) return 'Enter the director’s bank.';
+      if (!/^\d{10}$/.test(r.account)) return 'The account number is 10 digits.';
+      if (!r.account_name) return 'Enter the account name.';
+    }
+    if (step === 'docs') { const miss = scumlNeeded(d).filter(([k]) => !(C.docsCache || []).some((x) => x.kind === k && (!f || x.filing_id === f.id))); if (miss.length) return `Upload: ${miss.map(([, l]) => l).join(', ')}.`; }
+    return '';
+  },
+  review: (d, f) => scumlRows(d, f),
+  submission: (d, f) => scumlRows(d, f),
+  consent: (d, f) => `By submitting, I consent to Encirco using the information and documents provided to process the SCUML registration for ${bizName(f)}.`,
   reviewNote: ['Clock', 'Usually 3 to 5 working days.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and submit`,
   timeline: (f) => {
     const paid = f.payment_status === 'paid', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review' || f.registry_ref;
@@ -73,32 +112,41 @@ const SCUML = {
       [q ? 'warn' : ok ? 'done' : inr ? 'now' : 'wait', 'In review', q ? 'Paused, waiting for you' : f.registry_ref ? `Reference ${f.registry_ref}. Usually 3 to 5 days` : 'Usually 3 to 5 days'],
       [ok ? 'done' : 'wait', 'Certificate issued', ok ? 'In your documents' : 'We keep a copy for you']];
   },
-  props: (f) => [['Category', f.data?.info?.category || '—'], ['Reference', f.registry_ref || 'After submission'], ['Turnover', f.data?.info?.turnover || '—'], ['Filed', f.submitted_at ? dmy(f.submitted_at) : '—']],
+  props: (f) => [['Category', f.data?.info?.category || '—'], ['Reference', f.registry_ref || 'After submission'], ['Company TIN', f.data?.info?.tin || '—'], ['Filed', f.submitted_at ? dmy(f.submitted_at) : '—']],
   done: { icon: 'Certificate', title: 'SCUML certificate is ready', doc: 'SCUML certificate', rows: (f) => [['Issued', dmy(f.updated_at)], ['Valid', 'No expiry, update if details change']], extra: `<a class="k-ocard" href="${'/dashboard/bank-accounts/'}" data-link>${'<span></span>'}<span class="t"><b>Send to your bank</b><small>Banks often ask for it before opening an account</small></span></a>` },
 };
 
 
 // SCUML for a marketer's customer: the customer's business details instead of picking one of the marketer's own.
-function scumlCustomerDetails(d) {
+function scumlCustomerDetails(d, common) {
   const cb = d.cust_business || {};
-  return { title: 'New SCUML filing', body: `${customerBlock(d.customer)}<div class="cd2"><p class="q">The customer’s business</p>
+  return { title: 'Business details', body: `${customerBlock(d.customer)}<div class="cd2"><p class="q">The customer’s business</p>
     ${field('Registered business name', 'cb_name', cb.name || '', { attrs: 'required maxlength="160"', ph: 'Adebayo Foods Limited' })}
     ${select('Registered as', 'cb_kind', [['company', 'Limited company'], ['business-name', 'Business name']], cb.kind || 'company')}
     ${field('RC or BN number', 'cb_no', cb.number || '', { attrs: 'required maxlength="20"', ph: 'RC 1234567 or BN 1234567' })}
-    ${field('What does the business do?', 'activity', d.info?.activity || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}
-    ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}</div>` };
+    ${common}</div>` };
 }
-function scumlCustomerDocs(d) {
-  const has = (k) => (C.docsCache || []).find((x) => x.kind === k);
-  const up = (k, label, sub) => docRow(label, has(k) ? `Uploaded ${dm(has(k).created_at)}` : sub, Boolean(has(k)), `<label class="k-btn secondary md" style="cursor:pointer">${has(k) ? 'Replace' : 'Upload'}<input type="file" accept="image/*,application/pdf" data-up="${k}|${label}" hidden></label>`);
-  const co = d.cust_business?.kind !== 'business-name';
-  return { title: 'Documents for the SCUML filing', body: `<div class="cd2">
-    ${up('cac', 'CAC certificate', 'The customer’s certificate of incorporation or registration')}
-    ${up('status', co ? 'CAC status report' : 'CAC registration details', co ? 'Shows the directors and shareholders' : 'Shows the proprietor')}
-    ${co ? up('memart', 'Memorandum and articles', 'For limited companies') : ''}
-    ${up('owner_id', co ? 'ID of a director' : 'ID of the owner', 'NIN slip, driver’s licence or passport')}
-    ${up('signboard', 'Photo of the shop or office signboard', 'Clear, in daylight, with the address visible')}
-    ${docRow('SCUML form', 'We fill it in and send it to you to get signed before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` };
+const scumlCo = (d) => (d.cust_business ? d.cust_business.kind !== 'business-name' : (C.D.biz.find((b) => b.id === d.business_id)?.kind || 'company') !== 'business-name');
+// The uploads the SCUML office needs: [kind, label, hint].
+const scumlNeeded = (d) => [
+  ['cac', 'CAC certificate', 'Certificate of incorporation or registration'],
+  ['status', scumlCo(d) ? 'CAC status report' : 'CAC registration details', scumlCo(d) ? 'Shows the directors and shareholders' : 'Shows the proprietor'],
+  ...(scumlCo(d) ? [['memart', 'Memorandum and articles (MEMART)', 'For limited companies']] : []),
+  ['tin_slip', 'Company TIN slip', 'From FIRS or the JTB TIN portal'],
+  ['nin_slip', 'Director’s NIN slip', 'Means of identification for the director'],
+];
+function scumlDocs(d, f) {
+  const has = (k) => (C.docsCache || []).find((x) => x.kind === k && (!f || x.filing_id === f.id));
+  const up = ([k, label, sub]) => docRow(label, has(k) ? `Uploaded ${dm(has(k).created_at)}` : sub, Boolean(has(k)), `<label class="k-btn secondary md" style="cursor:pointer">${has(k) ? 'Replace' : 'Upload'}<input type="file" accept="image/*,application/pdf" data-up="${k}|${label}" hidden></label>`);
+  return { title: 'Required documents', body: `<div class="cd2"><p class="lead">These validate the details you gave. Photos or PDFs, up to 10 MB each.</p>${scumlNeeded(d).map(up).join('')}</div>` };
+}
+const mask = (v, n = 4) => (v ? `•••• ${String(v).slice(-n)}` : '—');
+function scumlRows(d, f) {
+  const cb = d.cust_business, i = d.info || {}, r = d.director || {};
+  return [['Business', bizName(f)], ...(cb ? [['Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company'], [cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number || '—']] : []),
+    ['Company TIN', i.tin || '—'], ['Company address', i.address || '—'], ['Nature of business', i.activity || '—'],
+    ['Director', r.name || '—'], ['Director’s NIN', mask(r.nin)], ['Director’s BVN', mask(r.bvn)],
+    ['Director’s bank account', r.account ? `${r.bank || ''} ${mask(r.account)}, ${r.account_name || ''}`.trim() : '—'], ['Director’s email', r.email || '—'], ['Director’s phone', r.phone || '—']];
 }
 
 // ---------- Trademarks ----------
@@ -276,6 +324,7 @@ function flow(cfg, B, f, step) {
     const pay = f?.payment_status && f.payment_status !== 'unpaid';
     return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><p class="lead">Check everything below before you pay.</p>${d.customer?.email ? `<div class="cd2"><p class="q">Customer</p><div>${dt('Name', esc(d.customer.name || '—'))}${dt('Email', esc(d.customer.email))}${d.customer.phone ? dt('Phone', esc(d.customer.phone)) : ''}</div></div>` : ''}<div class="cd2"><div>${(cfg.submission || cfg.review)(d, f).map(([k, v]) => dt(k, esc(v))).join('')}</div>${f && (C.docsCache || []).some((y) => y.filing_id === f.id) ? `<hr><p class="q">Files</p>${(C.docsCache || []).filter((y) => y.filing_id === f.id).map((y) => docRow(y.name, `Uploaded ${dm(y.created_at)}`, true)).join('')}` : ''}<hr>
       ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(p.list_ngn ?? p.total_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
+      ${cfg.consent && !pay ? `<label class="ck1"><input type="checkbox" name="consent"${d.consent_at ? ' checked' : ''}>${esc(cfg.consent(d, f))}</label>` : ''}
       ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${!cfg.free && C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
       <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
@@ -317,12 +366,14 @@ function bind(cfg, B, f, step) {
   fm.addEventListener('submit', (e) => {
     e.preventDefault(); err('');
     if (step === 'review') return busy(async () => {
+      if (cfg.consent && !fm.consent?.checked && f.payment_status === 'unpaid') throw new Error('Tick the consent box to continue.');
+      if (cfg.consent && f.payment_status === 'unpaid') await saveFiling(f, { data: { ...f.data, consent_at: new Date().toISOString() } });
       if (f.payment_status === 'unpaid') { const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error; }
       const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
       await C.reload(); await payNow(B, f.id);
     });
     const d = cfg.collect(step, new FormData(fm), { ...(f?.data || {}) });
-    const m = cfg.check(step, d); if (m) return err(m);
+    const m = cfg.check(step, d, f); if (m) return err(m);
     busy(async () => {
       let ff = f;
       const title = cfg.slug === 'bank-account' ? `${bankOf(d.bank)[1]} business account` : cfg.slug === 'trademark' ? `Trademark ${d.mark || ''}`.trim() : d.cust_business?.name ? `SCUML for ${d.cust_business.name}` : `SCUML for ${C.D.biz.find((b) => b.id === (d.business_id || C.curBiz()?.id))?.name || 'your business'}`;
