@@ -190,11 +190,11 @@ const newest = (posts) => day((posts || []).map((p) => p.updated_at || p.publish
 let blogSrc;
 for (const file of walk(join(SRC, 'pages'))) {
   const html = readFileSync(file, 'utf8');
-  const m = html.match(/<!--@head title="([^"]*)" desc="([^"]*)"(?: body="([^"]*)")?(?: noindex)?\s*-->\n?/);
+  const m = html.match(/<!--@head title="([^"]*)" desc="([^"]*)"(?: body="([^"]*)")?(?: image="([^"]*)")?(?: noindex)?\s*-->\n?/);
   if (!m) throw new Error(`${file}: missing <!--@head--> marker`);
   const path = '/' + relative(join(SRC, 'pages'), dirname(file)).replace(/\\/g, '/');
   const url = path === '/' ? '/' : path + '/';
-  emit(url, html.replace(m[0], ''), { title: m[1], desc: m[2], body: m[3], noindex: m[0].includes('noindex'), jsonld: pageLd(url), lastmod: url === '/blog/' ? newest(data.posts) : undefined });
+  emit(url, html.replace(m[0], ''), { title: m[1], desc: m[2], body: m[3], image: m[4] || undefined, noindex: m[0].includes('noindex'), jsonld: pageLd(url), lastmod: url === '/blog/' ? newest(data.posts) : undefined });
   if (url === '/blog/') blogSrc = { html: html.replace(m[0], ''), body: m[3] };
 }
 
