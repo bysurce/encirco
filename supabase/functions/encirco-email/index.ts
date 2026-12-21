@@ -379,7 +379,7 @@ export const T = {
     const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
     const what = (o.service || "registration").toLowerCase();
     const LINES: Record<string, [string, string, string]> = o.scuml ? {
-      submitted: [`${o.marketer} is getting ${o.business || "your business"} its SCUML certificate`, "SCUML started", `${by} has started the SCUML registration for <b>${esc(o.business || "your business")}</b> through Encirco. You don’t need to do anything. An officer may visit to confirm the address. I’ll email you at each step.`],
+      submitted: [`${o.marketer} is getting ${o.business || "your business"} its SCUML certificate`, "SCUML started", `${by} has started the SCUML registration for <b>${esc(o.business || "your business")}</b> through Encirco. You don’t need to do anything. I’ll email you at each step.`],
       in_review: [`${o.business || "Your business"} is with the SCUML office`, "Filed with SCUML", `The SCUML registration for <b>${esc(o.business || "your business")}</b> has been filed and is in review. This usually takes 3 to 5 working days.`],
       query: [`A quick question about ${o.business || "your SCUML registration"}`, "A quick question", `The SCUML office asked a question about <b>${esc(o.business || "your business")}</b>. ${by} and I are sorting it out.`],
       approved: [`${o.business || "Your business"} has its SCUML certificate`, "Certified", `Good news: <b>${esc(o.business || "your business")}</b> now has its SCUML certificate.`],

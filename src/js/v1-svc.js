@@ -48,9 +48,7 @@ const SCUML = {
     },
     details: (d, f) => (custMode(f) ? scumlCustomerDetails(d) : { title: 'New SCUML filing', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((b) => `<label class="k-tile"><input type="radio" name="biz" value="${b.id}"${(d.business_id || C.curBiz()?.id) === b.id ? ' checked' : ''}>${ic('Building', 18)}${esc(b.name)}</label>`).join('')}</div>
       ${field('What does the business do?', 'activity', d.info?.activity || C.curBiz()?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}
-      ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}
-      ${field('Best day for an address check', 'visit', d.info?.visit || '', { type: 'date', attrs: `min="${new Date().toISOString().slice(0, 10)}"` })}
-      ${note('Info', 'An officer may stop by to confirm the address. Pick a weekday when someone can let them in.')}</div>` }),
+      ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}</div>` }),
     docs: (d, f) => {
       if (custMode(f)) return scumlCustomerDocs(d, f);
       const reg = C.D.filings.find((x) => ['company', 'business-name'].includes(x.filing_slug) && x.business_id === f?.business_id && x.status === 'approved');
@@ -60,14 +58,13 @@ const SCUML = {
         ${docRow('Memorandum and articles', reg ? 'From your Encirco registration' : 'Needed for limited companies', Boolean(reg))}
         ${docRow('Director IDs', reg ? 'From your registration' : 'Queen collects them', Boolean(reg))}
         ${docRow('Photo of your shop or office signboard', sign ? `Uploaded ${dm(sign.created_at)}` : 'Clear, in daylight, with the address visible', Boolean(sign), '<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*" data-up="signboard|Signboard photo"></label>')}
-        ${docRow('SCUML form', 'We fill it in, you sign it before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}
-        ${note('Location', 'An officer may stop by to confirm the address. Make sure someone can let them in during work hours.')}</div>` };
+        ${docRow('SCUML form', 'We fill it in, you sign it before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` };
     },
   },
-  collect: (step, fd, d) => { if (step === 'details' && fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: String(fd.get('cb_name') || '').trim(), number: String(fd.get('cb_no') || '').trim().toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; } if (step === 'details') { d.info = { ...(d.info || {}), activity: String(fd.get('activity') || '').trim(), turnover: fd.get('turnover'), visit: fd.get('visit') || null, category: sectorOf(fd.get('activity')) || 'Other' }; if (!d.customer) d.business_id = fd.get('biz') || d.business_id; } return d; },
+  collect: (step, fd, d) => { if (step === 'details' && fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: String(fd.get('cb_name') || '').trim(), number: String(fd.get('cb_no') || '').trim().toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; } if (step === 'details') { d.info = { ...(d.info || {}), activity: String(fd.get('activity') || '').trim(), turnover: fd.get('turnover'), category: sectorOf(fd.get('activity')) || 'Other' }; if (!d.customer) d.business_id = fd.get('biz') || d.business_id; } return d; },
   check: (step, d) => (step === 'details' && d.customer ? (checkCustomer(d.customer) || (d.cust_business?.name?.length < 2 ? 'Enter the customer’s registered business name.' : !d.cust_business?.number ? 'Enter the RC or BN number.' : '')) : '') || (step === 'details' && !d.info?.activity ? 'Say what the business does.' : ''),
   review: (d, f) => [['Business', bizName(f)], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`], ['Documents', `${(C.docsCache || []).some((x) => x.kind === 'signboard') ? 'Signboard photo added' : 'Signboard photo still needed'}`]],
-  submission: (d, f) => { const cb = d.cust_business; return [['Business', bizName(f)], ...(cb ? [['Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company'], [cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number || '—']] : []), ['What it does', d.info?.activity || '—'], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`], ...(d.info?.visit ? [['Preferred visit date', dmy(d.info.visit)]] : [])]; },
+  submission: (d, f) => { const cb = d.cust_business; return [['Business', bizName(f)], ...(cb ? [['Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company'], [cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number || '—']] : []), ['What it does', d.info?.activity || '—'], ['Category', d.info?.category || '—'], ['Turnover', `${d.info?.turnover || '—'} a year`]]; },
   reviewNote: ['Clock', 'Usually 3 to 5 working days.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and submit`,
   timeline: (f) => {
     const paid = f.payment_status === 'paid', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review' || f.registry_ref;
@@ -89,9 +86,7 @@ function scumlCustomerDetails(d) {
     ${select('Registered as', 'cb_kind', [['company', 'Limited company'], ['business-name', 'Business name']], cb.kind || 'company')}
     ${field('RC or BN number', 'cb_no', cb.number || '', { attrs: 'required maxlength="20"', ph: 'RC 1234567 or BN 1234567' })}
     ${field('What does the business do?', 'activity', d.info?.activity || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}
-    ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}
-    ${field('Best day for an address check', 'visit', d.info?.visit || '', { type: 'date', attrs: `min="${new Date().toISOString().slice(0, 10)}"` })}
-    ${note('Info', 'An officer may stop by to confirm the address. Pick a weekday when someone can let them in.')}</div>` };
+    ${select('Expected yearly turnover', 'turnover', TURNOVER, d.info?.turnover || TURNOVER[1])}</div>` };
 }
 function scumlCustomerDocs(d) {
   const has = (k) => (C.docsCache || []).find((x) => x.kind === k);
@@ -103,8 +98,7 @@ function scumlCustomerDocs(d) {
     ${co ? up('memart', 'Memorandum and articles', 'For limited companies') : ''}
     ${up('owner_id', co ? 'ID of a director' : 'ID of the owner', 'NIN slip, driver’s licence or passport')}
     ${up('signboard', 'Photo of the shop or office signboard', 'Clear, in daylight, with the address visible')}
-    ${docRow('SCUML form', 'We fill it in and send it to you to get signed before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}
-    ${note('Location', 'An officer may stop by to confirm the address. Make sure someone can let them in during work hours.')}</div>` };
+    ${docRow('SCUML form', 'We fill it in and send it to you to get signed before we submit', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` };
 }
 
 // ---------- Trademarks ----------
