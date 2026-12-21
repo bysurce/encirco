@@ -16,11 +16,9 @@
         </div>
         <form class="pp-form" data-form="password" novalidate>
           <label class="pp-field"><span>Work email</span><input class="pp-input" type="email" name="email" autocomplete="username" placeholder="you@yourbank.com" required></label>
-          <label class="pp-field"><span>Password</span><input class="pp-input" type="password" name="password" autocomplete="current-password" required></label>
           <p class="pp-msg" role="status" aria-live="polite"></p>
-          <button class="pp-btn pp-btn-acc" type="submit">Sign in</button>
-          <button class="pp-btn pp-btn-line" type="button" data-send-code>Email me a sign-in code instead</button>
-          <p class="pp-fine">Forgot your password? <a href="/reset/">Reset it</a>. Refer customers? <a href="/refer/join/">Sign up here</a>. Banks and developers, write to <a href="mailto:hello@encir.co?subject=Becoming%20an%20Encirco%20partner">hello@encir.co</a>.</p>
+          <button class="pp-btn pp-btn-acc" type="submit" data-send-code>Email me a sign-in code</button>
+          <p class="pp-fine">We email you a 6-digit code, no password needed. Refer customers? <a href="/refer/join/">Sign up here</a>. Banks and developers, write to <a href="mailto:hello@encir.co?subject=Becoming%20an%20Encirco%20partner">hello@encir.co</a>.</p>
         </form>
       </section>
 
@@ -31,7 +29,7 @@
           <label class="pp-field"><span>Sign-in code</span><input class="pp-input pp-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
           <p class="pp-msg" role="status" aria-live="polite"></p>
           <button class="pp-btn pp-btn-acc" type="submit">Verify</button>
-          <button class="pp-btn pp-btn-line" type="button" data-back-pw>Use my password instead</button>
+          <button class="pp-btn pp-btn-line" type="button" data-back-pw>Use a different email</button>
           <p class="pp-fine"><button type="button" class="pp-linkbtn" data-resend disabled>Resend in 0:60</button></p>
         </form>
       </section>

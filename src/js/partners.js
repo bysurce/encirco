@@ -96,23 +96,8 @@ function showAuth() {
 }
 
 const pwForm = $('[data-form="password"]');
-pwForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const m = $('.pp-msg', pwForm);
-  if (offline(m)) return;
-  const { email: em, password } = pwForm.elements;
-  if (!em.value.trim() || !em.checkValidity()) { em.focus(); return say(m, 'Enter a valid work email.'); }
-  if (!password.value) { password.focus(); return say(m, 'Enter your password, or get a sign-in code by email.'); }
-  const btn = $('button[type=submit]', pwForm);
-  busy(btn, true, 'Signing in…');
-  const { data, error } = await sb.auth.signInWithPassword({ email: em.value.trim().toLowerCase(), password: password.value });
-  busy(btn, false, 'Sign in');
-  if (error) return say(m, authErr(error));
-  password.value = '';
-  say(m, '', 'info');
-  start(data.session);
-});
-
+// Partners sign in with an emailed code only (no password).
+pwForm.addEventListener('submit', (e) => { e.preventDefault(); $('[data-send-code]').click(); });
 async function sendCode() {
   return sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + BASE } });
 }
@@ -130,6 +115,7 @@ function countdown(sec = 60) {
   timer = setInterval(tick, 1000);
 }
 $('[data-send-code]').addEventListener('click', async (e) => {
+  e.preventDefault();
   const m = $('.pp-msg', pwForm);
   if (offline(m)) return;
   const em = pwForm.elements.email;
@@ -138,7 +124,7 @@ $('[data-send-code]').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   busy(btn, true, 'Sending code…');
   const { error } = await sendCode();
-  busy(btn, false, 'Email me a sign-in code instead');
+  busy(btn, false, 'Email me a sign-in code');
   if (error) return say(m, authErr(error));
   say(m, '', 'info');
   $('[data-sent-to]').textContent = email;
@@ -149,7 +135,7 @@ $('[data-send-code]').addEventListener('click', async (e) => {
   countdown();
   cf.elements.code.focus();
 });
-$('[data-back-pw]').addEventListener('click', () => { clearInterval(timer); step('password'); pwForm.elements.password.focus(); });
+$('[data-back-pw]').addEventListener('click', () => { clearInterval(timer); step('password'); pwForm.elements.email.focus(); });
 $('[data-resend]').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   const m = $('.pp-msg', $('[data-form="code"]'));
