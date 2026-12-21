@@ -791,7 +791,7 @@ function resellerNew() {
   fr.className = 'pp-appframe'; fr.title = what; fr.src = open; fr.style.cssText = 'position:absolute;opacity:0;pointer-events:none';
   view().append(fr);
   const show = () => { hideBoot(); appEl.hidden = false; if (!fr.isConnected) return; view().querySelectorAll(':scope > :not(iframe)').forEach((n) => n.remove()); fr.style.cssText = ''; removeEventListener('message', onMsg); };
-  const onMsg = (e) => { if (e.origin === location.origin && e.source === fr.contentWindow && e.data?.type === 'enc-app-ready') show(); };
+  const onMsg = (e) => { if (e.origin === location.origin && e.source === fr.contentWindow && e.data?.type === 'enc-app-ready') setTimeout(show, 200); };  // give the frame a moment to paint, so no blank card flashes
   addEventListener('message', onMsg);
   setTimeout(show, 25000);
 }
