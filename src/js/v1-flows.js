@@ -322,13 +322,15 @@ function newFlow(B, f, step) {
     html: `<div class="fl1">${steps('New registration', S, 'review', () => true, f ? href : null)}<form class="fm1" novalidate data-flow><h1>Review and pay</h1>
       <p class="lead">Check everything below before you pay. This is what we send to the Corporate Affairs Commission.</p>
       ${probs.length ? `<div class="rv1-x">${ic('Warning circle', 18)}<div><b>Fix ${probs.length === 1 ? 'this' : 'these'} before you pay</b>${probs.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>` : ''}
+      ${d.customer?.email ? sec('Customer', 'type', `${dt('Name', esc(d.customer.name || '—'))}${dt('Email', esc(d.customer.email))}${d.customer.phone ? dt('Phone', esc(d.customer.phone)) : ''}`) : ''}
       ${regSections(d, co, C.docsCache || [], sec)}
       ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
       <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
       ${pay ? '' : '<label class="ck1"><input type="checkbox" name="agree" required>I’ve checked these details, they’re correct, and everyone named agrees to this filing.</label>'}
+      ${C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}
       ${pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
-      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`,
+      <div class="acts1"><a class="k-btn secondary md" href="${href('ids')}" data-link>Back</a><span class="sp"></span><button class="k-btn brand md" type="submit"${pay || probs.length ? ' disabled' : ''}>${pay ? 'Payment requested' : `Pay ${pr ? N(pr.total_ngn) : ''}`}</button></div><p class="k-err" role="alert" data-err></p></form>${side}</div>`,
     bind: () => bindFlow(B, f, 'review', S),
   };
 }
@@ -571,7 +573,8 @@ function record(B, f, tab, cfg) {
   const q = f.status === 'query';
   let body = '';
   if (T === 'overview') {
-    body = `${C.payBox(f)}${queryCards(x.fq || [])}${q && !(x.fq || []).length ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+    const due = f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0;
+    body = `${due ? `<div class="cd2"><div class="av2"><span style="color:var(--text-secondary)">Total, all in</span><span>${N(f.amount_ngn)}</span></div><small style="color:var(--text-secondary)">Includes VAT and any government fees. ${C.D.payMode === 'test' ? 'Test mode: no real money is taken.' : ''}</small><a class="k-btn secondary md" href="${B}${f.id}/submission/" data-link style="align-self:flex-start">Check what you sent before paying</a></div>` : ''}${C.payBox(f)}${queryCards(x.fq || [])}${q && !(x.fq || []).length ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
       <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from Queen and the Corporate Affairs Commission appear here.</p>'}`;
   } else if (T === 'submission') {
