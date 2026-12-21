@@ -668,7 +668,7 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       const submitted = e.type === "filing_submitted" || r.status === "submitted";
       const viaMarketer = Boolean(c.customer_email && c.marketer);
       const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time,
-        ...(viaMarketer ? { url: `${SITE}/partners/clients/`, cta: "Open in the Partner portal" } : {}) });
+        ...(viaMarketer ? { url: `${SITE}/partners/filings/`, cta: "Open in the Partner portal" } : {}) });
       if (test) m.subject = `[Test] ${m.subject}`;
       const jobs: Promise<unknown>[] = [];
       if (submitted) jobs.push(alertTeam("submitted", r, c).catch((err) => console.error("team alert failed", err)));

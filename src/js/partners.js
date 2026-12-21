@@ -190,7 +190,7 @@ const KINDS = {
   reseller: {
     label: 'Reseller', home: 'dashboard',
     // Marketers get the API, MCP, webhooks and wallet too, the same as developers.
-    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'New filing', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'Branding', 'sparkle'], null, ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['wallet', 'Wallet', 'wallet'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    nav: [['dashboard', 'Dashboard', 'home'], ['filings', 'Filings', 'list'], ['new', 'New filing', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'Branding', 'sparkle'], null, ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['wallet', 'Wallet', 'wallet'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
   developer: {
     label: 'Developer', home: 'overview',
@@ -276,7 +276,7 @@ function parse() {
   return rest.split('/').filter(Boolean).map(decodeURIComponent);
 }
 function go(path, replace = false) {
-  if (location.pathname !== path) history[replace ? 'replaceState' : 'pushState']({}, '', path);
+  if (location.pathname + location.search !== path) history[replace ? 'replaceState' : 'pushState']({}, '', path);
   route();
 }
 addEventListener('popstate', () => { if (S.p) route(); });
@@ -422,6 +422,7 @@ async function route() {
   const [page, arg] = parse();
   const allowed = KINDS[k].nav.filter(Boolean).map((n) => n[0]);
   if (!page) return go(BASE + KINDS[k].home + '/', true);
+  if (page === 'clients' && allowed.includes('filings')) return go(`${BASE}filings/${location.search}`, true); // old links
   if (!allowed.includes(page) || page === 'docs') {
     navHtml('');
     document.title = 'Page not found · Encirco Partners';
@@ -432,7 +433,7 @@ async function route() {
   window.scrollTo(0, 0);
   const fn = {
     requests: arg ? () => bankDetail(arg) : bankList, opened: bankOpened, kyc: bankKyc, reports: () => soon('Reports', 'Monthly reports on requests and accounts opened aren’t ready yet. Use Export CSV on Requests in the meantime.'),
-    dashboard: resellerDash, clients: resellerClients, new: arg ? () => fileFor(arg) : resellerNew, commissions: resellerCommissions, branding: resellerBranding,
+    dashboard: resellerDash, filings: resellerClients, new: arg ? () => fileFor(arg) : resellerNew, commissions: resellerCommissions, branding: resellerBranding,
     overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, wallet: devWallet,
     team, settings,
   }[page];
@@ -756,14 +757,21 @@ async function resellerDash() {
   $$('[data-copy]', v).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b)));
 }
 async function resellerClients() {
-  crumb([['Clients']]);
+  crumb([['Filings']]);
   loading();
   const r = await referrals();
   const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
-  view().innerHTML = `${head('Clients', 'Every filing you’re behind: ones you filed for customers, ones made with your API key, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
-    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th><th aria-label="Actions"></th></tr></thead><tbody>
-      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td><td class="r">${x.mine && x.status === 'draft' && x.payment_status !== 'paid' ? `<button type="button" class="pp-sbtn ghost danger" data-pdel="${esc(x.filing_id)}" aria-label="Delete draft for ${esc(x.customer)}">Delete</button>` : ''}</td></tr>`; }).join('')}
+  const q0 = new URLSearchParams(location.search), tab = q0.get('t') || 'all', q = (q0.get('q') || '').toLowerCase();
+  const TABS = [['all', 'All', () => true], ['draft', 'Drafts', (x) => x.status === 'draft'], ['open', 'In progress', (x) => !['draft', 'approved', 'rejected'].includes(x.status)], ['done', 'Completed', (x) => x.status === 'approved'], ['referred', 'Referred', (x) => !x.mine]];
+  const all = r.data || [];
+  const rows = all.filter((TABS.find((t) => t[0] === tab) || TABS[0])[2]).filter((x) => !q || `${x.customer} ${x.business} ${x.filing}`.toLowerCase().includes(q));
+  view().innerHTML = `${head('Filings', 'Your filing history: everything you filed for customers, filings made with your API key, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
+    ${all.length ? `<div class="pp-row" style="justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px"><nav class="pp-env" aria-label="Filter filings">${TABS.map(([k, t, fn]) => `<a href="${BASE}filings/${k === 'all' ? '' : `?t=${k}`}" role="radio" aria-checked="${k === tab}" style="text-decoration:none">${t} <span class="pp-c3">${all.filter(fn).length}</span></a>`).join('')}</nav>
+      <form data-fsearch role="search"><input class="pp-in" name="q" value="${esc(q)}" placeholder="Search customer or business" aria-label="Search filings" style="min-width:240px"></form></div>` : ''}
+    <div class="pp-card">${r.error ? failed(r.error) : !all.length ? empty('list', 'No filings yet', 'Register a business or get a SCUML certificate for a customer, or share your referral link. Every filing shows up here.') : !rows.length ? empty('search', 'Nothing matches', 'Try another tab or search.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th><th aria-label="Actions"></th></tr></thead><tbody>
+      ${rows.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td><td class="r">${x.mine && x.status === 'draft' && x.payment_status !== 'paid' ? `<button type="button" class="pp-sbtn ghost danger" data-pdel="${esc(x.filing_id)}" aria-label="Delete draft for ${esc(x.customer)}">Delete</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`}</div>`;
+  $('[data-fsearch]', view())?.addEventListener('submit', (e) => { e.preventDefault(); const v = e.target.q.value.trim(); go(`${BASE}filings/?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); });
   // Delete a draft: first click asks, second click deletes it and any files uploaded for it.
   $$('[data-pdel]', view()).forEach((b) => b.addEventListener('click', async () => {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete draft?'; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.sure; b.textContent = 'Delete'; } }, 4000); return; }
@@ -803,7 +811,7 @@ function resellerNew() {
   let open = q.get('open') || '';
   if (!open) {
     // First, what are they filing? Both open the app's own screens inside the portal.
-    crumb([['Clients', `${BASE}clients/`], ['New filing']]);
+    crumb([['Filings', `${BASE}filings/`], ['New filing']]);
     const card = (to, icon, t, sub) => `<a class="pp-pick" href="${BASE}new/?open=${encodeURIComponent(to)}">${ic(icon, 20)}<span><b>${t}</b><small>${sub}</small></span>${ic('chevron-right', 16)}</a>`;
     view().innerHTML = `${head('New filing for a customer', 'You fill it in and pay. Your customer gets an email at each step and their certificate. They don’t need to sign in.')}
       <div class="pp-picks">${card('/dashboard/registrations/new/?for=customer', 'building', 'Register a business', 'Business name or limited company, with the Corporate Affairs Commission')}
@@ -815,7 +823,7 @@ function resellerNew() {
   if (ref) open += `${open.includes('?') ? '&' : '?'}reference=${encodeURIComponent(ref)}`;
   if (q.toString()) history.replaceState({}, '', `${BASE}new/`);
   const what = open.startsWith('/dashboard/scuml/') ? 'SCUML certificate' : 'Register a business';
-  crumb([['Clients', `${BASE}clients/`], ['New filing', `${BASE}new/`], [what]]);
+  crumb([['Filings', `${BASE}filings/`], ['New filing', `${BASE}new/`], [what]]);
   // One loader: the portal's, until the embedded app says it's ready (the app hides its own loader when embedded).
   clearTimeout(loading.t);
   // The first loader is still up when the portal opened straight onto this screen; otherwise show the small one.
@@ -830,7 +838,7 @@ function resellerNew() {
 }
 
 async function fileFor(id) {
-  crumb([['Clients', `${BASE}clients/`], ['Registration']]);
+  crumb([['Filings', `${BASE}filings/`], ['Registration']]);
   loading();
   const q = new URLSearchParams(location.search);
   if (q.get('reference')) {
@@ -843,7 +851,7 @@ async function fileFor(id) {
   const co = inc.type === 'company', b = inc.business || {}, addr = b.registered_address || {};
   const [stT, stC] = PST[inc.status] || [inc.status, ''];
   const title = inc.names?.[0] || 'Registration';
-  crumb([['Clients', `${BASE}clients/`], [title]]);
+  crumb([['Filings', `${BASE}filings/`], [title]]);
   const v = view();
   if (inc.status !== 'draft') {
     const pay = inc.payment || {};
@@ -951,7 +959,7 @@ async function fileFor(id) {
   });
   $('[data-del]', v)?.addEventListener('click', async (e) => {
     const b2 = e.currentTarget; if (b2.dataset.sure !== '1') { b2.dataset.sure = '1'; b2.textContent = 'Delete this draft?'; return; }
-    b2.disabled = true; try { await api(`/incorporations/${id}`, { method: 'DELETE' }); go(`${BASE}clients/`); } catch (er) { b2.disabled = false; alertMsg(er); }
+    b2.disabled = true; try { await api(`/incorporations/${id}`, { method: 'DELETE' }); go(`${BASE}filings/`); } catch (er) { b2.disabled = false; alertMsg(er); }
   });
 }
 function alertMsg(er) { const t = document.createElement('div'); t.className = 'pp-toast'; t.textContent = er.message || String(er); document.body.append(t); setTimeout(() => t.remove(), 4000); }
