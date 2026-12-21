@@ -96,7 +96,7 @@ const SCUML = {
       if (!/^\d{11}$/.test(r.bvn)) return 'The BVN is 11 digits.';
       if (!/^\S+@\S+\.\S+$/.test(r.email)) return 'Enter the director’s email address.';
       if (r.phone.replace(/\D/g, '').length < 10) return 'Enter the director’s phone number.';
-      if (!r.bank) return 'Enter the director’s bank.';
+      if (!r.bank) return 'Choose the director’s bank.';
       if (!/^\d{10}$/.test(r.account)) return 'The account number is 10 digits.';
       if (!r.account_name) return 'Enter the account name.';
     }
