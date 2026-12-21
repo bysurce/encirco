@@ -108,6 +108,14 @@ async function load(force) {
 const price = (slug) => C().D.prices?.find((p) => p.slug === slug) || {};
 const svc = (f) => ({ company: 'Incorporation', 'business-name': 'Business name', scuml: 'SCUML', trademark: 'Trademark', 'annual-returns': 'Annual returns', 'change-of-directors': 'Change of directors', 'change-of-address': 'Change of address', 'share-capital': 'Share capital' }[f.filing_slug] || price(f.filing_slug).service || f.filing_slug);
 const DOCKIND = { nin: 'NIN slip', signature: 'Signature', photo: 'Passport photo', id: 'ID', nin_slip: 'NIN slip', owner_id: 'Owner ID', cac: 'CAC certificate', status: 'Status report', memart: 'MEMART', tin_slip: 'TIN slip', certificate: 'Certificate', logo: 'Logo', mark: 'Mark image' };
+// Files the team uploads when a filing is approved: [input name, label, required, vault folder, kind].
+const APPROVE_FILES = {
+  company: [['cert', 'Certificate of incorporation', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', false, 'Tax', 'tin'], ['status', 'Status report', false, 'Incorporation', 'status'], ['memart', 'MEMART', false, 'Incorporation', 'memart']],
+  'business-name': [['cert', 'Certificate of registration', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', false, 'Tax', 'tin'], ['status', 'Status report', false, 'Incorporation', 'status']],
+  scuml: [['cert', 'SCUML certificate', true, 'Licences & permits', 'scuml']],
+  trademark: [['cert', 'Trademark acknowledgement', true, 'Trademarks', 'trademark']],
+  _: [['cert', 'Certificate or acknowledgement', false, 'Incorporation', 'cert']],
+};
 const agency = (f) => ({ scuml: 'EFCC', trademark: 'Trademarks Registry' }[f.filing_slug] || 'CAC');
 const sla = (slug) => { const t = price(slug).typical_time || ''; const n = Number((t.match(/(\d+)\s*(?:days|day)/) || t.match(/–(\d+)/) || [])[1]) || 5; return /month/.test(t) ? n * 30 : n; };
 const start = (f) => f.paid_at || f.submitted_at || f.created_at;
@@ -285,7 +293,7 @@ async function caseView(id) {
   const payAct = (f.payment_status === 'awaiting' || f.payment_status === 'unpaid') ? `<button class="b b-blue" type="button" data-op="paid" style="width:100%">Confirm payment received</button>` : '';
   const filedAct = (st === 'submitted' && f.payment_status === 'paid') ? `<form class="op-form" data-opform="filed"><label>Registry reference (optional)</label><div class="op-in"><input name="ref" maxlength="60" placeholder="e.g. CAC-ONL-77120"></div><button class="b b-blue" type="submit" style="width:100%">Mark filed with ${agency(f)}</button></form>` : '';
   if (st === 'in_review' || st === 'submitted') acts.push(`<details><summary class="b b-line" style="width:100%;justify-content:center;list-style:none">Raise a query</summary><form class="op-form" data-opform="query" style="margin-top:8px"><div class="op-in"><textarea name="q" rows="3" maxlength="2000" placeholder="What the customer needs to fix or send" required></textarea></div><button class="b b-dark b-sm" type="submit">Send query to customer</button></form></details>`);
-  const approveAct = (st === 'in_review') ? `<form class="op-form" data-opform="approve">${['company', 'business-name'].includes(f.filing_slug) ? `<label>${f.filing_slug === 'company' ? 'RC number' : 'BN number'}</label><div class="op-in"><input name="rc" maxlength="30" required placeholder="${f.filing_slug === 'company' ? '7741029' : 'BN 3618842'}"></div>` : ''}<label>Certificate or acknowledgement (PDF or image)</label><div class="op-in" style="padding:6px 12px"><input type="file" name="cert" accept="application/pdf,image/png,image/jpeg,image/webp"></div><button class="b b-dark b-sm" type="submit">Approve and notify customer</button></form>` : '';
+  const approveAct = (st === 'in_review') ? `<form class="op-form" data-opform="approve">${['company', 'business-name'].includes(f.filing_slug) ? `<label>${f.filing_slug === 'company' ? 'RC number' : 'BN number'}</label><div class="op-in"><input name="rc" maxlength="30" required placeholder="${f.filing_slug === 'company' ? '7741029' : 'BN 3618842'}"></div>` : ''}${(APPROVE_FILES[f.filing_slug] || APPROVE_FILES._).map(([n, t, req]) => `<label>${t}${req ? '' : ' <span style="color:var(--f);font-weight:400">(if you have it)</span>'}</label><div class="op-in" style="padding:6px 12px"><input type="file" name="${n}" accept="application/pdf,image/png,image/jpeg,image/webp"${req ? ' required' : ''}></div>`).join('')}<p class="op-sub" style="margin:0">These go straight into the customer’s vault.</p><button class="b b-dark b-sm" type="submit">Approve and notify customer</button></form>` : '';
   if (st === 'query') acts.push(`<button class="b b-line" type="button" data-op="resume" style="width:100%">Customer fixed it · back to review</button>`);
   // Query any one part of the filing: a field, a person's detail or a document. The customer (or the invited person) fixes just that.
   const T_ = [['name|n1||text', 'Company name (first choice)'], ['name|n2||text', 'Second name choice'], ['details|activity||text', 'What the business does'], ['details|description||text', 'Business description'],
@@ -308,7 +316,7 @@ async function caseView(id) {
     ['Documents checked', 'Customer sees “Documents checked”', idsOk, `<p class="op-sub">${D_.filter((x) => x.verified).length} of ${D_.length} verified. Open and verify each one under Documents below${people.length ? ', and make sure every person has a NIN slip, passport photo and signature' : ''}.</p>`],
     ...(reg ? [['Name reserved with CAC', 'Customer sees “Name reserved” and gets an email', nameDone, nameDone ? `<p class="op-sub">${esc(d.reserved_name || NC?.reserved_name || '')}${NC?.reservation_no ? ` · ${esc(NC.reservation_no)}` : ''}</p>` : nameForm]] : []),
     [`Filed with ${agency(f)}`, `Customer sees “Filed with ${agency(f)}”`, filedDone, filedDone ? `<p class="op-sub">${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : 'Filed'}</p>` : filedAct || `<p class="op-sub">Do the steps above first.</p>`],
-    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', 'Customer sees it’s done and gets the certificate', st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and certificate upload appear here.</p>`],
+    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', 'Customer sees it’s done and gets the certificate', st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and document uploads (certificate, TIN slip, status report${f.filing_slug === 'company' ? ', MEMART' : ''}) appear here.</p>`],
   ];
   const curStep = STEPS.findIndex((x) => !x[2]);
   const stepsHtml = `<div class="op-card op-steps"><h2 class="op-ct">Steps</h2>${STEPS.map(([t, sub, done, body], i) => `<div class="op-step ${done ? 'done' : i === curStep ? 'cur' : 'later'}"><span class="n">${done ? di('checkc', 16) : i + 1}</span><div class="c"><b>${esc(t)}</b><small>${esc(sub)}</small>${done ? body : `<div class="op-stepbody">${body}</div>`}</div></div>`).join('')}</div>`;
@@ -912,14 +920,15 @@ document.addEventListener('submit', async (e) => {
     if (k === 'fqre') { const m = String(fd.get('m') || '').trim(); if (m.length < 3) throw new Error('Say what’s still wrong.'); const { error } = await sb.rpc('enc_resolve_field_query', { p_query: fm.dataset.id, p_reopen: m }); if (error) throw error; W.opFqRe = null; C().toast('Asked again.'); }
     if (k === 'query') { const q = String(fd.get('q') || '').trim(); if (q.length < 3) throw new Error('Write the query.'); await upd(f, { status: 'query', query_text: q }, 'Raised a query'); await event(f, 'query', 'Your filing agent needs something', q); C().toast('Query sent to the customer.'); }
     if (k === 'approve') {
-      const rc = String(fd.get('rc') || '').trim(), file = fd.get('cert');
+      const rc = String(fd.get('rc') || '').trim();
       if (['company', 'business-name'].includes(f.filing_slug) && !rc) throw new Error('Enter the registration number.');
-      if (file && file.size) {
-        if (file.size > 10485760 || !/^(application\/pdf|image\/(png|jpeg|webp))$/.test(file.type)) throw new Error('Upload a PDF, JPG or PNG under 10 MB.');
-        const path = `${f.owner_id}/filings/${f.id}/cert-${Date.now()}.${{ 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[file.type]}`;
-        const up = await sb.storage.from('enc-vault').upload(path, file, { contentType: file.type }); if (up.error) throw up.error;
-        const nm = { company: 'Certificate of incorporation', 'business-name': 'Certificate of registration', scuml: 'SCUML certificate', trademark: 'Trademark acknowledgement', 'annual-returns': 'Annual returns receipt' }[f.filing_slug] || `${svc(f)} certificate`;
-        const { error } = await sb.from('enc_documents').insert({ owner_id: f.owner_id, business_id: f.business_id, filing_id: f.id, folder: 'Certificates', name: `${nm}.${path.split('.').pop()}`, path, size_bytes: file.size, mime: file.type, kind: 'cert', verified: true });
+      const ups = (APPROVE_FILES[f.filing_slug] || APPROVE_FILES._).map(([n, t, , folder, kind]) => ({ file: fd.get(n), t, folder, kind })).filter((x) => x.file && x.file.size);
+      for (const x of ups) if (x.file.size > 10485760 || !/^(application\/pdf|image\/(png|jpeg|webp))$/.test(x.file.type)) throw new Error(`${x.t}: upload a PDF, JPG or PNG under 10 MB.`);
+      for (const x of ups) {
+        const ext = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[x.file.type];
+        const path = `${f.owner_id}/filings/${f.id}/${x.kind}-${Date.now()}.${ext}`;
+        const up = await sb.storage.from('enc-vault').upload(path, x.file, { contentType: x.file.type }); if (up.error) throw up.error;
+        const { error } = await sb.from('enc_documents').insert({ owner_id: f.owner_id, business_id: f.business_id, filing_id: f.id, folder: x.folder, name: `${x.t}.${ext}`, path, size_bytes: x.file.size, mime: x.file.type, kind: x.kind, verified: true });
         if (error) throw error;
       }
       await upd(f, { status: 'approved', rc_number: rc || f.rc_number || null }, `Approved${rc ? ` · ${rcTxt(rc)}` : ''}`);
