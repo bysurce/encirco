@@ -453,6 +453,55 @@ export const T = {
       queenSign(),
     ] }) };
   },
+  // One email per interaction on a filing: payment received, a question from Queen, a question sorted, a message.
+  filingEvent: (o: { kind: string; name?: string; service?: string; business?: string; label?: string; message?: string; amount?: number; url: string; forCustomer?: string; test?: boolean }): Mail => {
+    const biz = o.business || "your filing";
+    const who = o.forCustomer ? ` for ${o.forCustomer}` : "";
+    const M: Record<string, [string, string, string, string]> = {
+      paid: [`Payment received for ${biz}`, "Payment received", `We’ve received ${o.amount ? `<b>${naira(o.amount)}</b>` : "your payment"} for <b>${esc(biz)}</b>${esc(who)}. Queen is starting on it now and emails you at each step.`, "Track filing"],
+      query: [`Queen needs something for ${biz}`, "A quick question", `Before we can carry on with <b>${esc(biz)}</b>${esc(who)}, Queen needs one thing fixed.`, "Answer the question"],
+      query_answered: [`Thanks, we’ve got your answer for ${biz}`, "Answer received", `Your answer on <b>${esc(o.label || "the question")}</b> for <b>${esc(biz)}</b> is with Queen. She checks it and carries on, usually within a working day.`, "Track filing"],
+      query_resolved: [`Sorted: ${o.label || "the question"} on ${biz}`, "Question sorted", `Queen has checked your answer on <b>${esc(o.label || "the question")}</b> for <b>${esc(biz)}</b>. Nothing else is needed from you for it.`, "Track filing"],
+      message: [`New message from Queen about ${biz}`, "New message", `Queen sent you a message about <b>${esc(biz)}</b>${esc(who)}:`, "Reply to Queen"],
+    };
+    const [subject0, label, line, cta] = M[o.kind] || M.message;
+    const subject = `${o.test ? "[Test] " : ""}${subject0}`;
+    return { subject, html: layout({ subject, preheader: o.message ? o.message.slice(0, 110) : label, header: { label, title: subject0, subtitle: [o.business, o.service].filter(Boolean).join(" · ") || undefined }, blocks: [
+      p(hiLine(o.name)),
+      p(line),
+      ...(o.kind === "query" ? [summary([["What", o.label || ""], ["Needed", o.message || ""]])] : []),
+      ...(o.kind === "message" && o.message ? [p(`<span style="display:block;border-left:3px solid #e5e7eb;padding-left:12px;white-space:pre-wrap">${esc(o.message)}</span>`)] : []),
+      button(cta, o.url),
+      ...(o.test ? [footnote("This is a test filing. No real money moved and nothing is filed.")] : []),
+      queenSign(),
+    ] }) };
+  },
+  // The customer of a marketer: only the moments that matter to them.
+  customerEvent: (o: { kind: string; customer?: string; marketer: string; bank?: string; business?: string; label?: string; scuml?: boolean; test?: boolean }): Mail => {
+    const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
+    const biz = o.business || "your business";
+    const M: Record<string, [string, string, string]> = {
+      paid: [`${biz}: payment received`, "Paid", `${by} has paid for the ${o.scuml ? "SCUML registration" : "registration"} of <b>${esc(biz)}</b>. Queen is starting on it now. You don’t need to do anything.`],
+      query: [`A quick question about ${biz}`, "A quick question", `Queen needs one detail checked on <b>${esc(biz)}</b>${o.label ? ` (${esc(o.label)})` : ""}. ${by} is sorting it out and will contact you if they need anything from you.`],
+      query_resolved: [`${biz}: question sorted`, "Sorted", `The question on <b>${esc(biz)}</b>${o.label ? ` (${esc(o.label)})` : ""} has been sorted. Your registration is moving again.`],
+    };
+    const [subject0, label, line] = M[o.kind] || M.query;
+    const subject = `${o.test ? "[Test] " : ""}${subject0}`;
+    return { subject, html: layout({ subject, preheader: label, header: { label, title: subject0 }, blocks: [
+      p(hiLine(o.customer)), p(line),
+      summary([["Business", o.business || ""], ["Registered by", o.bank ? `${o.marketer}, ${o.bank}` : o.marketer]]),
+      queenSign(),
+      footnote("Didn’t ask for this? Reply to this email or write to hello@encir.co and we’ll stop it.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  queryAnsweredAlert: (o: { business?: string; label?: string; answer?: string; url: string }): Mail => {
+    const subject = `Query answered: ${o.label || "a question"} on ${o.business || "a filing"}`;
+    return { subject, html: layout({ subject, preheader: o.answer?.slice(0, 110) || "A customer answered a query.", header: { label: "Query answered", title: subject }, blocks: [
+      p(`The customer answered the query on <b>${esc(o.label || "")}</b>.`),
+      summary([["Business", o.business || ""], ["Answer", o.answer || "Uploaded a document"]]),
+      button("Open in the admin", o.url),
+    ] }) };
+  },
   filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string; url?: string; cta?: string }): Mail => {
     const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
     const what = o.service || "Your filing";
@@ -539,7 +588,7 @@ async function authEmail(p: HookPayload) {
 
 // ---------- 2. database events ----------
 // deno-lint-ignore no-explicit-any
-async function dbEvent(e: { type: string; record: any; context?: any }) {
+async function dbEvent(e: { type: string; record: any; context?: any; kind?: string; extra?: any }) {
   const r = e.record;
   switch (e.type) {
     case "account_welcome": {
@@ -604,12 +653,20 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
     case "filing_status": {
       const c = e.context || {};
       if (!c.email) return;
+      // Field queries send their own, more specific email (filing_event "query").
+      if (r.status === "query") {
+        const { count } = await db.from("enc_filing_queries").select("id", { count: "exact", head: true }).eq("filing_id", r.id).eq("status", "open");
+        if ((count ?? 0) > 0) return;
+      }
+      const test = r.livemode === false;
+      const stamp = String(r.updated_at || "").replace(/\D/g, "").slice(0, 14);
       // A draft becoming "submitted" is the submission email, not a status change.
       const submitted = e.type === "filing_submitted" || r.status === "submitted";
       const viaMarketer = Boolean(c.customer_email && c.marketer);
       const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time,
         ...(viaMarketer ? { url: `${SITE}/partners/clients/`, cta: "Open in the Partner portal" } : {}) });
-      const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m })];
+      if (test) m.subject = `[Test] ${m.subject}`;
+      const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}-${stamp}`, ...m })];
       if (viaMarketer && c.customer_email.toLowerCase() !== String(c.email).toLowerCase()) {
         // The customer only ever hears from us by email: started, each status, and the certificate.
         let certUrl: string | undefined;
@@ -618,7 +675,8 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
           if (cert?.path) certUrl = (await db.storage.from("enc-vault").createSignedUrl(cert.path, 30 * 864e2)).data?.signedUrl || undefined;
         }
         const cm = T.filingCustomer({ status: r.status, submitted, customer: c.customer_name, marketer: c.marketer, bank: c.bank || undefined, service: c.service, business: c.business, rc: r.rc_number || undefined, certUrl, scuml: r.filing_slug === "scuml" });
-        jobs.push(send({ to: [c.customer_email], reply_to: ["hello@encir.co"], from: QUEEN, tag: "customer-filing", idempotencyKey: `customer-filing-${r.id}-${r.status}`, ...cm }));
+        if (test) cm.subject = `[Test] ${cm.subject}`;
+        jobs.push(send({ to: [c.customer_email], reply_to: ["hello@encir.co"], from: QUEEN, tag: "customer-filing", idempotencyKey: `customer-filing-${r.id}-${r.status}-${stamp}`, ...cm }));
       }
       if (submitted && !viaMarketer) {
         // Introduce Queen once, with the customer's first filing.
@@ -627,6 +685,31 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
           const q = T.meetQueen({ name: c.full_name, service: c.service, business: c.business });
           jobs.push(send({ to: [c.email], from: QUEEN, tag: "meet-queen", idempotencyKey: `meet-queen-${r.owner_id}`, ...q }));
         }
+      }
+      return Promise.all(jobs);
+    }
+    case "filing_event": {
+      // e.kind: paid | query | query_answered | query_resolved | message; e.extra has the details.
+      // deno-lint-ignore no-explicit-any
+      const c = e.context || {}, x: any = (e as any).extra || {}, kind = String((e as any).kind || "");
+      if (!c.email) return;
+      const test = r.livemode === false;
+      const viaMarketer = Boolean(c.customer_email && c.marketer);
+      const section = r.filing_slug === "scuml" ? "scuml" : ["company", "business-name"].includes(r.filing_slug) ? "registrations" : "";
+      const path = section ? `/dashboard/${section}/${r.id}/` : "/dashboard/";
+      const url = viaMarketer ? `${SITE}/partners/new/?open=${encodeURIComponent(path)}` : `${SITE}${path}`;
+      const key = `ev-${kind}-${x.id || r.id}-${String(x.at || "").replace(/\D/g, "").slice(0, 14)}`;
+      const jobs = [];
+      const m = T.filingEvent({ kind, name: c.full_name, service: c.service, business: c.business, label: x.label, message: x.message, amount: r.amount_ngn, url, forCustomer: viaMarketer ? c.customer_name : undefined, test });
+      jobs.push(send({ to: [c.email], from: QUEEN, tag: `filing-${kind.replace(/_/g, "-")}`, idempotencyKey: key, ...m }));
+      if (viaMarketer && ["paid", "query", "query_resolved"].includes(kind) && c.customer_email.toLowerCase() !== String(c.email).toLowerCase()) {
+        const cm = T.customerEvent({ kind, customer: c.customer_name, marketer: c.marketer, bank: c.bank || undefined, business: c.business, label: x.label, scuml: r.filing_slug === "scuml", test });
+        jobs.push(send({ to: [c.customer_email], reply_to: ["hello@encir.co"], from: QUEEN, tag: `customer-${kind.replace(/_/g, "-")}`, idempotencyKey: `c${key}`, ...cm }));
+      }
+      if (kind === "query_answered") {
+        const s = await settings();
+        const team = s.team_notify_email || s.contact_email;
+        if (team) jobs.push(send({ to: [team], tag: "query-answered-alert", idempotencyKey: `t${key}`, ...T.queryAnsweredAlert({ business: c.business, label: x.label, answer: x.message, url: `${SITE}/dashboard/ops/case/${r.id}/` }) }));
       }
       return Promise.all(jobs);
     }
