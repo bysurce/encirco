@@ -1,5 +1,5 @@
 // Paystack checkout for filing payments.
-//  POST {action:'init', filing_id, return_to}  (signed-in customer) → { url } to Paystack checkout, or { paid:true } if nothing to pay
+//  POST {action:'init', filing_id, return_to}  (signed-in customer, or a marketer paying for a customer's filing) → { url } to Paystack checkout, or { paid:true } if nothing to pay
 //  POST {action:'verify', reference}            (signed-in customer) → { status } after checking with Paystack
 //  POST {action:'wallet_init', partner_id, amount, return_to} (partner member) → { url } to top up the partner's prepaid wallet
 //  POST from Paystack with x-paystack-signature  → webhook, marks the filing paid / credits the wallet on charge.success
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       if (f.payment_status === "paid" || !f.amount_ngn) return json(req, { paid: true });
       if (!me.email) return json(req, { error: "Add an email address to your account first." }, 400);
       const back = String(body.return_to || "");
-      const callback_url = ORIGINS.some((o) => back.startsWith(o + "/dashboard/")) ? back : "https://encir.co/dashboard/";
+      const callback_url = ORIGINS.some((o) => back.startsWith(o + "/dashboard/") || back.startsWith(o + "/partners/")) ? back : "https://encir.co/dashboard/";
       const reference = `enc-${f.id.slice(0, 8)}-${Date.now()}`;
       const tx = await ps("/transaction/initialize", {
         method: "POST",
