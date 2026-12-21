@@ -853,3 +853,8 @@ body.w{background:#fff}
 .rf-join-l li:before{content:counter(rj);grid-row:span 2;width:28px;height:28px;border-radius:50%;background:var(--color-bg-panel);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500}
 .rf-join-l b{font-weight:500}.rf-join-l span{color:var(--color-text-secondary);font-size:14px}
 .w1-reviews .rv-cta{justify-content:center;margin:16px 0 8px}
+/* Reviews: each row of cards is the same height (subgrid), names line up at the bottom. */
+.w1-reviews .grid{align-items:stretch;grid-template-rows:auto auto}
+.w1-reviews .col{display:grid;grid-row:span 2;grid-template-rows:subgrid;gap:12px}
+.w1-reviews figure{height:100%;box-sizing:border-box}
+.w1-reviews blockquote{flex:1}
