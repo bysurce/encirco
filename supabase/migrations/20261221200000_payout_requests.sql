@@ -90,3 +90,6 @@ language sql stable security definer set search_path to '' as $$
    order by f.created_at desc
    limit 500;
 $$;
+
+-- Later the same day (applied in place): the Business column falls back to the business record or the filing title,
+-- so SCUML filings for a customer's own business show its name.
