@@ -51,13 +51,13 @@ export const area = (label, name, v = '', max = 500, ph = '', attrs = '') => `<l
 export const select = (label, name, opts, v) => `<label class="k-field"><span>${label}</span><span class="k-box"><select name="${name}">${opts.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>${ic('Chevron down', 16)}</span></label>`;
 export const note = (icon, t, cls = '') => `<p class="nt1 ${cls}">${ic(icon, 16)}<span>${t}</span></p>`;
 export const steps = (title, list, cur, done, hrefOf) => `<nav class="stp" aria-label="${esc(title)} steps"><p>${esc(title)}</p>${list.map(([k, t], i) => { const st = k === cur ? 'cur' : done(k, i) ? 'done' : ''; const icon = st === 'cur' ? 'Radio button' : st === 'done' ? 'Check circle solid' : 'Circle'; return hrefOf && st !== 'cur' && (st === 'done' || i < list.findIndex((x) => x[0] === cur)) ? `<a class="${st}" href="${hrefOf(k)}" data-link>${ic(icon, 18)}${t}</a>` : `<span class="${st}"${st === 'cur' ? ' aria-current="step"' : ''}>${ic(icon, 18)}${t}</span>`; }).join('')}</nav>` + (() => { const ci = Math.max(0, list.findIndex((x) => x[0] === cur)); return `<div class="stp-m" aria-hidden="true"><div class="bars">${list.map((x, i) => `<i class="${i < ci ? 'done' : i === ci ? 'cur' : ''}"></i>`).join('')}</div><small>Step ${ci + 1} of ${list.length} · ${esc(list[ci]?.[1] || '')}</small></div>`; })();
-// Plan discount, the same as enc_request_payment: Growth 10%, Scale 20% off Encirco's fee and its VAT.
+// Plan discount, the same as enc_request_payment: Growth 10%, Scale 20% off the full all-in price.
 export function withPlan(p, slug) {
-  if (!p || !p.encirco_fee_ngn || slug === 'business-email' || slug === 'bank-account' || p.discount_ngn) return p;
+  if (!p || !p.total_ngn || slug === 'business-email' || slug === 'bank-account' || p.discount_ngn) return p;
   const pl = C.plan(), r = { growth: 0.1, firms: 0.2, enterprise: 0.2 }[pl.slug] || 0;
   if (!r) return p;
-  const fee = p.encirco_fee_ngn, off = Math.round(fee * r), svc = Math.round((fee + p.vat_ngn) * (1 - r));
-  return { ...p, list_ngn: p.total_ngn, discount_ngn: off, discount_label: `${pl.name} discount, ${r * 100}%`, vat_ngn: svc - (fee - off), total_ngn: (p.gov_fee_ngn || 0) + svc };
+  const off = Math.round(p.total_ngn * r);
+  return { ...p, list_ngn: p.total_ngn, discount_ngn: off, discount_label: `${pl.name} discount, ${r * 100}%`, total_ngn: p.total_ngn - off };
 }
 // One all-in price: customers never see the government fee split out.
 export const summary = (p, extra = '') => (p ? `<div class="os1"><b>Order summary</b><div class="r"><span>Price, all in</span><span style="color:var(--text-primary)">${Number(p.list_ngn ?? p.total_ngn) ? N(p.list_ngn ?? p.total_ngn) : 'Free'}</span></div>${p.discount_ngn ? `<div class="r"><span>${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}${extra}<hr><div class="r t"><span>Total</span><b>${N(p.total_ngn)}</b></div><small class="os1-n">Includes VAT and any government fees.</small></div>` : '');

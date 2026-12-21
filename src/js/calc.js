@@ -20,8 +20,8 @@
     else if (k === 'trademark') { const c = Math.max(1, Math.min(45, num(f.classes.value) || 1)); fee = s.fee * c; gov = 60000 + 50000 * (c - 1) - fee - Math.round(fee * 0.075); }
     else if (k === 'annual-returns') { const y = Math.max(1, Math.min(10, num(f.years.value) || 1)); gov = s.gov * y; fee = s.fee * y; }
     const list = gov + fee + Math.round(fee * 0.075);
-    // Growth: 10% off our fee and its VAT, the same as the app charges.
-    const total = growth ? gov + Math.round((fee + Math.round(fee * 0.075)) * 0.9) : list;
+    // Growth: 10% off the full all-in price, the same as the app charges.
+    const total = growth && fee ? list - Math.round(list * 0.1) : list;
     rows.push(['Price, all in', list]);
     if (list !== total) rows.push(['Growth discount', total - list]);
     f.querySelector('[data-rows]').innerHTML = rows.map(([a, b]) => `<div class="p${b < 0 ? ' g' : ''}"><span>${a}</span><span>${b < 0 ? '−' + N(-b) : N(b)}</span></div>`).join('');

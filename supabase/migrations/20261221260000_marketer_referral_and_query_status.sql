@@ -3,3 +3,4 @@
 -- 2) A field query remembers the status the filing was in (data.pre_query_status); when every query is resolved the filing
 --    goes back to that status instead of jumping to "in review" (which the app reads as "filed").
 -- Applied live via execute_sql on 21 Dec 2026 (enc_filing_referral, enc_raise_field_query, enc_resolve_field_query).
+-- 3) enc_request_payment: the plan discount (Growth 10%, Scale 20%) now comes off the full all-in price (off := round(amt * rate)).
