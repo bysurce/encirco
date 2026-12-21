@@ -280,14 +280,15 @@ function orderly(f, d, D_, canQ) {
   if (slug === 'company' || slug === 'business-name') {
     const co = slug === 'company', a = d.address || {};
     const ppl = d.directors || d.proprietors || [];
-    return sec('Business', row('Type', co ? 'Limited company' : 'Business name') + row('First name choice', d.names?.[0], 'name|n1||text') + row('Second name choice', d.names?.[1], 'name|n2||text') + (d.reserved_name ? row('Reserved name', d.reserved_name) : '') + row('Main activity', d.activity, 'details|activity||text') + row('What the business does', d.description, 'details|description||text') + (co ? row('Share capital', d.share_capital ? money(d.share_capital) : '', 'other|note||text') : ''))
+    return (d.customer ? sec('Customer (filed by a marketer)', row('Name', d.customer.name) + row('Email', d.customer.email) + row('Phone', d.customer.phone)) : '') + sec('Business', row('Type', co ? 'Limited company' : 'Business name') + row('First name choice', d.names?.[0], 'name|n1||text') + row('Second name choice', d.names?.[1], 'name|n2||text') + (d.reserved_name ? row('Reserved name', d.reserved_name) : '') + row('Main activity', d.activity, 'details|activity||text') + row('What the business does', d.description, 'details|description||text') + (co ? row('Share capital', d.share_capital ? money(d.share_capital) : '', 'other|note||text') : ''))
       + sec('Address and contact', row('Registered address', a.street, 'details|street||text') + row('State', a.state, 'details|state||text') + row('Business email', d.email, 'details|email||text') + row('Business phone', d.phone, 'details|phone||text'))
       + ppl.map((p, i) => sec(`${co ? 'Director / shareholder' : 'Proprietor'} ${i + 1}: ${`${p.first || ''} ${p.last || ''}`.trim() || p.name || ''}`,
         [['First name', 'first'], ['Surname', 'last'], ['Other names', 'other'], ['Role', 'role'], ['Date of birth', 'dob'], ['Gender', 'gender'], ['Nationality', 'nationality'], ['State of origin', 'origin'], ['Occupation', 'occupation'], ['Phone', 'phone'], ['Email', 'email'], ['NIN', 'nin']].map(([t, k]) => row(t, p[k], `person|${k}|${p.id || ''}|text`)).join('')
         + row('Home address', [p.house, p.street, p.city, p.res_state, p.country].filter(Boolean).join(', '), `person|street|${p.id || ''}|text`)
-        + (co && (p.shares || p.share_pct) ? row('Shares', p.shares ? `${Number(p.shares).toLocaleString()} shares` : `${p.share_pct}%`) : '')
+        + (co && (p.shares || p.pct) ? row('Shares', `${p.shares ? `${Number(p.shares).toLocaleString()} shares` : ''}${p.pct ? ` (${p.pct}%)` : ''}`.trim()) : '')
         + (p.invite?.status ? row('Invite', p.invite.status === 'invited' ? `Invited, waiting (${p.invite.email || p.email || ''})` : 'Filled in by them') : '')
         + `<div class="op-othr">${thumbs(p)}</div>`)).join('')
+      + (co && (d.shareholders || []).filter((x) => !ppl.some((p) => `${p.first || ''} ${p.last || ''}`.trim() === x.name)).length ? sec('Other shareholders', d.shareholders.filter((x) => !ppl.some((p) => `${p.first || ''} ${p.last || ''}`.trim() === x.name)).map((x) => row(x.name || 'Shareholder', `${x.shares ? `${Number(x.shares).toLocaleString()} shares` : ''}${x.pct ? ` (${x.pct}%)` : ''}`)).join('')) : '')
       + (d.secretary && typeof d.secretary === 'object' ? sec('Company secretary', row('Name', d.secretary.name || d.secretary.person_id) + row('Email', d.secretary.email) + row('Phone', d.secretary.phone)) : '')
       + (d.witness ? sec('Witness', d.witness.by === 'own' ? row('Name', d.witness.name, 'witness|name||text') + row('Address', d.witness.address, 'witness|address||text') + row('Occupation', d.witness.occupation, 'witness|occupation||text') + row('Phone', d.witness.phone, 'witness|phone||text') : row('Witness', 'Encirco provides the witness')) : '')
       + sec('Business bank account', d.bank_account?.want ? row('Bank', BANKN_[d.bank_account.bank] || d.bank_account.bank) + row('BVN', d.bank_account.bvn) : row('Business account', d.bank_account ? 'Not now' : ''));
@@ -296,11 +297,11 @@ function orderly(f, d, D_, canQ) {
     const i = d.info || {}, r = d.director || {}, cb = d.cust_business || {};
     return sec('Business', (cb.kind ? row('Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company') + row(cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number) : '') + row('Company TIN', i.tin, 'other|note||text') + row('Company address', i.address, 'other|note||text') + row('State', i.state) + row('Nature of business', i.activity, 'other|note||text'))
       + sec('Director', row('Full name', r.name) + row('NIN', r.nin) + row('BVN', r.bvn) + row('Bank', r.bank) + row('Account number', r.account) + row('Account name', r.account_name) + row('Email', r.email) + row('Phone', r.phone))
-      + (d.consent ? sec('Consent', row('Agreed', 'Yes')) : '');
+      + (d.consent_at ? sec('Consent', row('Agreed', new Date(d.consent_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))) : '');
   }
   if (slug === 'trademark') {
     return sec('The mark', row('Mark', d.mark) + row('Type', d.mark_type === 'logo' ? 'Logo' : 'Word mark') + row('Classes', (d.classes || []).join(', ')) + row('Goods or services', d.goods || d.description))
-      + sec('Owner', row('Owner', d.owner === 'me' ? 'The customer' : d.owner_name || d.owner) + row('Address', d.owner_address || d.address?.street) + row('State', d.owner_state || d.address?.state));
+      + sec('Owner', row('Owner', d.owner === 'me' ? 'The customer personally' : d.owner === 'business' ? 'The business' : d.owner) + row('Address', typeof d.address === 'string' ? d.address : d.address?.street) + row('State', d.state || d.address?.state)) + (d.consent_at ? sec('Consent', row('Agreed', new Date(d.consent_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))) : '');
   }
   return '';
 }
