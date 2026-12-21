@@ -29,6 +29,8 @@ const SCUML_SECTORS = [
   [/ngo|church|mosque|charity|foundation|non-profit/i, 'NGO or religious body'],
 ];
 const sectorOf = (txt) => (SCUML_SECTORS.find(([re]) => re.test(txt || '')) || [null, ''])[1];
+// Nigerian commercial, merchant and microfinance banks people actually hold accounts with.
+const NG_BANKS = ['Access Bank', 'Citibank Nigeria', 'Ecobank Nigeria', 'Fidelity Bank', 'First Bank of Nigeria', 'First City Monument Bank (FCMB)', 'Globus Bank', 'Guaranty Trust Bank (GTBank)', 'Jaiz Bank', 'Keystone Bank', 'Kuda Microfinance Bank', 'Lotus Bank', 'Moniepoint Microfinance Bank', 'Opay', 'Optimus Bank', 'Palmpay', 'Parallex Bank', 'Polaris Bank', 'PremiumTrust Bank', 'Providus Bank', 'Signature Bank', 'Stanbic IBTC Bank', 'Standard Chartered Bank', 'Sterling Bank', 'SunTrust Bank', 'TAJBank', 'Titan Trust Bank', 'Union Bank of Nigeria', 'United Bank for Africa (UBA)', 'Unity Bank', 'Wema Bank (ALAT)', 'Zenith Bank'];
 const SCUML = {
   key: 'scuml', slug: 'scuml', label: 'SCUML', icon: 'Shield', newTitle: 'New SCUML filing', cta: 'New SCUML filing', viewLabel: 'View SCUML filing',
   regulator: 'the SCUML office', role: 'Your agent at Encirco', gov_label: 'Government fee', queryTitle: 'A quick question about your filing', queryFrom: 'From the SCUML office', replyTitle: 'Reply to the question', replyNote: 'No extra fee. Queen sends your answer within 2 working days.',
@@ -64,7 +66,7 @@ const SCUML = {
         <div class="ob1-row">${field('NIN (National Identification Number)', 'dr_nin', r.nin || '', { attrs: 'required maxlength="11" inputmode="numeric" autocomplete="off"', ph: '11 digits' })}${field('BVN', 'dr_bvn', r.bvn || '', { attrs: 'required maxlength="11" inputmode="numeric" autocomplete="off"', ph: '11 digits' })}</div>
         <div class="ob1-row">${field('Email address', 'dr_email', r.email || '', { type: 'email', attrs: 'required maxlength="120" autocomplete="off"' })}${field('Phone number', 'dr_phone', r.phone || '', { type: 'tel', attrs: 'required maxlength="20" autocomplete="off"' })}</div></div>
         <div class="cd2"><p class="q">Director’s bank account</p>
-        ${field('Bank', 'dr_bank', r.bank || '', { attrs: 'required maxlength="60" autocomplete="off"', ph: 'GTBank' })}
+        ${select('Bank', 'dr_bank', [['', 'Choose a bank'], ...NG_BANKS.map((b) => [b, b]), ...(r.bank && !NG_BANKS.includes(r.bank) ? [[r.bank, r.bank]] : [])], r.bank || '')}
         <div class="ob1-row">${field('Account number', 'dr_acct', r.account || '', { attrs: 'required maxlength="10" inputmode="numeric" autocomplete="off"', ph: '10 digits' })}${field('Account name', 'dr_acct_name', r.account_name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}</div>
         ${note('Lock', 'Kept private. Only Queen sees these, to fill in the SCUML form.')}</div>` };
     },
