@@ -533,6 +533,8 @@ async function claimReferral() {
 }
 // First paint after loading: the logo fades away while the whole app eases in, instead of a hard cut.
 function reveal() {
+  // In the Partner portal the portal shows the only loader; tell it we're ready.
+  if (EMBED) { try { window.parent.postMessage({ type: 'enc-app-ready' }, location.origin); } catch { /* ignore */ } }
   const sk = view.querySelector('.mo-sk');
   if (sk) document.body.appendChild(sk);
   app.classList.add('ap1-in');

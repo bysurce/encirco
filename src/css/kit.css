@@ -1077,3 +1077,4 @@ html[data-embed] .sb1,html[data-embed] .ah1,html[data-embed] .skip{display:none!
 html[data-embed] .ap1{display:block;min-height:0}
 html[data-embed] .mn1{margin:0;width:100%;max-width:none}
 html[data-embed] body{background:transparent}
+html[data-embed] .mo-sk{display:none!important}

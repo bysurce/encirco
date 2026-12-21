@@ -248,7 +248,9 @@ function notLinked(error, staffNote) {
 function useWorkspace(member, nav = true) {
   S.m = member; S.p = member.enc_partners; S.cache = {};
   store.set(WS_KEY, member.partner_id);
-  hideBoot(); appEl.hidden = false;
+  // Opening a filing straight away: keep the first loader up until its screens are ready (one loader, not two).
+  const framed = location.pathname === `${BASE}new/` && new URLSearchParams(location.search).has('open');
+  if (!framed) { hideBoot(); appEl.hidden = false; }
   shell();
   if (nav) go(BASE + KINDS[S.p.kind].home + '/'); else route();
 }
@@ -781,7 +783,17 @@ function resellerNew() {
   if (q.toString()) history.replaceState({}, '', `${BASE}new/`);
   const what = open.startsWith('/dashboard/scuml/') ? 'SCUML certificate' : 'Register a business';
   crumb([['Clients', `${BASE}clients/`], ['New filing', `${BASE}new/`], [what]]);
-  view().innerHTML = `<iframe class="pp-appframe" title="${what}" src="${esc(open)}"></iframe>`;
+  // One loader: the portal's, until the embedded app says it's ready (the app hides its own loader when embedded).
+  clearTimeout(loading.t);
+  // The first loader is still up when the portal opened straight onto this screen; otherwise show the small one.
+  view().innerHTML = appEl.hidden ? '' : '<p class="pp-c2 pp-load" role="status" style="font-size:13px;text-align:center;padding:40px 0">Loading…</p>';
+  const fr = document.createElement('iframe');
+  fr.className = 'pp-appframe'; fr.title = what; fr.src = open; fr.style.cssText = 'position:absolute;opacity:0;pointer-events:none';
+  view().append(fr);
+  const show = () => { hideBoot(); appEl.hidden = false; if (!fr.isConnected) return; view().querySelectorAll(':scope > :not(iframe)').forEach((n) => n.remove()); fr.style.cssText = ''; removeEventListener('message', onMsg); };
+  const onMsg = (e) => { if (e.origin === location.origin && e.source === fr.contentWindow && e.data?.type === 'enc-app-ready') show(); };
+  addEventListener('message', onMsg);
+  setTimeout(show, 25000);
 }
 
 async function fileFor(id) {
