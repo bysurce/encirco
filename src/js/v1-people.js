@@ -2,7 +2,7 @@
 // The owner adds each person and either fills in their details or invites them by email.
 // An invited person signs in with that email, sees only their own entry, fills it in and uploads
 // their NIN slip and signature; after they submit they also see a summary of the registration.
-import { field, note, esc, ic, bindCommon } from './v1-flows.js';
+import { field, select, note, esc, ic, bindCommon } from './v1-flows.js';
 
 export const NG_STATES = ['Abia', 'Abuja (FCT)', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
 const NATIONS = ['Nigerian', 'Ghanaian', 'British', 'American', 'Canadian', 'South African', 'Kenyan', 'Indian', 'Chinese', 'Lebanese', 'Other'];
@@ -32,12 +32,12 @@ export function detailsFields(p, who = 'their') {
   return `<div class="ob1-row">${field('First name', 'first', p.first || '', { attrs: 'required maxlength="60" autocomplete="given-name"' })}${field('Surname', 'last', p.last || '', { attrs: 'required maxlength="60" autocomplete="family-name"' })}</div>
     ${field('Other names', 'other', p.other || '', { attrs: 'maxlength="60" autocomplete="additional-name"' })}
     <div class="ob1-row">${field('Date of birth', 'dob', p.dob || '', { type: 'date', attrs: `required max="${new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10)}"` })}<label class="k-field"><span>Gender</span><span class="k-box"><select name="gender" required><option value="">Select</option>${['Female', 'Male'].map((g) => `<option${p.gender === g ? ' selected' : ''}>${g}</option>`).join('')}</select>${ic('Chevron down', 16)}</span></label></div>
-    <div class="ob1-row">${field('Nationality', 'nationality', p.nationality || 'Nigerian', { attrs: 'required maxlength="40" list="nat-opts"' })}${field('State of origin', 'origin', p.origin || '', { ph: 'e.g. Enugu, or a country', attrs: 'required maxlength="40" list="origin-opts"' })}</div>${dl('nat-opts', NATIONS)}${dl('origin-opts', NG_STATES)}
+    <div class="ob1-row">${field('Nationality', 'nationality', p.nationality || 'Nigerian', { attrs: 'required maxlength="40" list="nat-opts"' })}${select('State of origin', 'origin', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x]), ['Outside Nigeria', 'Outside Nigeria'], ...(p.origin && !NG_STATES.includes(p.origin) && p.origin !== 'Outside Nigeria' ? [[p.origin, p.origin]] : [])], p.origin || '')}</div>${dl('nat-opts', NATIONS)}
     ${field('Occupation', 'occupation', p.occupation || '', { ph: 'e.g. Fashion designer', attrs: 'required maxlength="60"' })}
     <div class="ob1-row">${field('Phone', 'phone', p.phone || '', { type: 'tel', ph: '+234 803 555 0100', attrs: 'required maxlength="20" autocomplete="tel"' })}${field('NIN', 'nin', p.nin || '', { ph: '11-digit number', attrs: 'required inputmode="numeric" maxlength="11" pattern="\\d{11}"' })}</div>
     <p class="pp1-h">Home address</p>
     <div class="ob1-row hs1">${field('House no.', 'house', p.house || '', { ph: '12', attrs: 'required maxlength="20"' })}${field('Street', 'street', p.street || '', { ph: 'Allen Avenue', attrs: 'required maxlength="120" autocomplete="address-line1"' })}</div>
-    <div class="ob1-row">${field('City or town', 'city', p.city || '', { ph: 'Ikeja', attrs: 'required maxlength="60" autocomplete="address-level2"' })}${field('State', 'res_state', p.res_state || '', { ph: 'Lagos', attrs: 'required maxlength="40" list="res-opts" autocomplete="address-level1"' })}</div>${dl('res-opts', NG_STATES)}
+    <div class="ob1-row">${field('City or town', 'city', p.city || '', { ph: 'Ikeja', attrs: 'required maxlength="60" autocomplete="address-level2"' })}${select('State', 'res_state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x]), ['Outside Nigeria', 'Outside Nigeria'], ...(p.res_state && !NG_STATES.includes(p.res_state) && p.res_state !== 'Outside Nigeria' ? [[p.res_state, p.res_state]] : [])], p.res_state || '')}</div>
     ${field('Country', 'country', p.country || 'Nigeria', { attrs: 'required maxlength="40" autocomplete="country-name"' })}`;
 }
 export function readDetails(box) {
