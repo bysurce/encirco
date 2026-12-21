@@ -70,6 +70,8 @@ const price = (slug) => withPlan(C.D.prices[slug] || null, slug);
 export const scExtra = (sc) => 20000 * Math.max(0, Math.ceil((Number(sc) || 1000000) / 1000000) - 1);
 const SC_OPTS = [100000, 500000, 1000000, 2000000, 3000000, 4000000, 5000000, 10000000, 20000000, 50000000];
 const withSC = (p, sc) => { const x = scExtra(sc); return p && x ? { ...p, total_ngn: p.total_ngn + x, list_ngn: (p.list_ngn ?? p.total_ngn) + x } : p; };
+// The team sometimes types the number with its prefix ("BN 5643225"); show the prefix once.
+const bare = (n) => String(n || '').replace(/^\s*(RC|BN)[\s.:-]*/i, '');
 const bizOf = (f) => C.D.biz.find((b) => b.id === f.business_id) || null;
 async function saveFiling(f, patch = {}) {
   const row = { data: f.data, title: f.title, step: f.step, business_id: f.business_id, ...patch, updated_at: new Date().toISOString() };
@@ -195,7 +197,7 @@ function list(B) {
     return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business</h1><p>A business name or a limited company. We check the name, prepare every form and file with the Corporate Affairs Commission for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, all in.</small>` : ''}</div></div>` };
   }
   const rows = all.filter((f) => (tab === 'all' || (tab === 'co' ? f.filing_slug === 'company' : f.filing_slug === 'business-name')) && (!q || `${fullName(f)} ${f.rc_number || ''}`.toLowerCase().includes(q)));
-  const sub = (f) => (f.data?.customer?.name ? `For ${esc(f.data.customer.name)} · ` : '') + (f.rc_number ? (f.filing_slug === 'company' ? `RC ${f.rc_number}` : `BN ${f.rc_number}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
+  const sub = (f) => (f.data?.customer?.name ? `For ${esc(f.data.customer.name)} · ` : '') + (f.rc_number ? (f.filing_slug === 'company' ? `RC ${bare(f.rc_number)}` : `BN ${bare(f.rc_number)}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
   const typ = (f) => ({ company: 'Limited company', 'business-name': 'Business name' }[f.filing_slug] || C.SERVICE[f.filing_slug]);
   const upd = (f) => { const d = new Date(f.updated_at || f.created_at); return d.toDateString() === new Date().toDateString() ? 'Today' : dm(d); };
   const tabs = [['all', 'All'], ['co', 'Companies'], ['bn', 'Business names']];
@@ -648,7 +650,7 @@ function registered(B, f) {
   return {
     crumbs: [['Registrations', B], [`${name} is registered`]],
     html: `<div class="fl1 wide" style="padding-left:48px"><div class="fm1"><span class="okb">${ic('Certificate', 28)}</span><h1>${esc(name)} is registered</h1><div class="cd2">
-      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${f.rc_number}` : 'Queen adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
+      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${bare(f.rc_number)}` : 'Queen adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
       ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="lead">Your certificate and CAC documents appear here once Queen uploads them.</p>'}
       <p class="q" style="font-size:14px">What most businesses do next</p>
       <div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a></div></div>
