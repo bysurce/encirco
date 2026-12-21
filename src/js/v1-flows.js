@@ -244,9 +244,9 @@ function newFlow(B, f, step) {
       <label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
       <label class="k-ocard"><input type="radio" name="for" value="me"${forC ? '' : ' checked'}>${ic('User', 22)}<span class="t"><b>My own business</b><small>For you, not a customer.</small></span></label>
       <div data-cust${forC ? '' : ' hidden'} style="display:flex;flex-direction:column;gap:16px">
-        ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'maxlength="120" autocomplete="off"' })}
-        ${field('Customer’s email', 'c_email', cu.email || '', { type: 'email', attrs: 'maxlength="120" autocomplete="off"', hint: 'Updates and their certificate go here. They don’t need to sign in.' })}
-        ${field('Customer’s phone (optional)', 'c_phone', cu.phone || '', { type: 'tel', attrs: 'maxlength="20" autocomplete="off"' })}
+        ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}
+        ${field('Customer’s email', 'c_email', cu.email || '', { type: 'email', attrs: 'required maxlength="120" autocomplete="off"', hint: 'Updates and their certificate go here. They don’t need to sign in.' })}
+        ${field('Customer’s phone', 'c_phone', cu.phone || '', { type: 'tel', attrs: 'maxlength="20" autocomplete="off"' })}
         <label class="ck1"><input type="checkbox" name="c_ok"${cu.consent_at ? ' checked' : ''}>The customer asked me to register this business for them and gave me their details and documents.</label>
       </div></div>` : '';
     const own = !forC;
