@@ -779,8 +779,9 @@ function resellerNew() {
   const ref = q.get('reference') || q.get('trxref');
   if (ref) open += `${open.includes('?') ? '&' : '?'}reference=${encodeURIComponent(ref)}`;
   if (q.toString()) history.replaceState({}, '', `${BASE}new/`);
-  crumb([['Clients', `${BASE}clients/`], ['Register a business']]);
-  view().innerHTML = `<iframe class="pp-appframe" title="Register a business" src="${esc(open)}"></iframe>`;
+  const what = open.startsWith('/dashboard/scuml/') ? 'SCUML certificate' : 'Register a business';
+  crumb([['Clients', `${BASE}clients/`], ['New filing', `${BASE}new/`], [what]]);
+  view().innerHTML = `<iframe class="pp-appframe" title="${what}" src="${esc(open)}"></iframe>`;
 }
 
 async function fileFor(id) {
