@@ -239,10 +239,10 @@ function newFlow(B, f, step) {
   const opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="type" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
   if (step === 'type') {
     const P = (s) => price(s);
-    const mk = marketer(), cu = d.customer || {}, forC = forCustomer(f);
-    const who = mk ? `<div class="cd2"><p class="q">Who is this registration for?</p>
-      <label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
-      <label class="k-ocard"><input type="radio" name="for" value="me"${forC ? '' : ' checked'}>${ic('User', 22)}<span class="t"><b>My own business</b><small>For you, not a customer.</small></span></label>
+    const mk = marketer(), cu = d.customer || {}, inPortal = document.documentElement.dataset.embed === 'partner', forC = inPortal || forCustomer(f);
+    const who = mk ? `<div class="cd2"><p class="q">${inPortal ? 'Your customer' : 'Who is this registration for?'}</p>
+      ${inPortal ? `<input type="hidden" name="for" value="customer"><p class="lead">You fill it in and pay. They get an email at each step and their certificate, and don’t need to sign in.</p>` : `<label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
+      <label class="k-ocard"><input type="radio" name="for" value="me"${forC ? '' : ' checked'}>${ic('User', 22)}<span class="t"><b>My own business</b><small>For you, not a customer.</small></span></label>`}
       <div data-cust${forC ? '' : ' hidden'} style="display:flex;flex-direction:column;gap:16px">
         ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}
         ${field('Customer’s email', 'c_email', cu.email || '', { type: 'email', attrs: 'required maxlength="120" autocomplete="off"', hint: 'Updates and their certificate go here. They don’t need to sign in.' })}
