@@ -197,3 +197,8 @@ create trigger enc_notify_marketer_application after insert on public.enc_market
 
 -- The commission rate shown on encir.co/refer and used as the default when approving.
 insert into public.enc_site_settings (key, value) values ('refer_commission_pct', '') on conflict (key) do nothing;
+
+-- Follow-up (applied separately as marketers_drop_referred_fk): referred_by has no foreign key, so
+-- filings↔partners embeds stay unambiguous. The admin filings query also names enc_filings_partner_id_fkey.
+alter table public.enc_filings drop constraint if exists enc_filings_referred_by_fkey;
+alter table public.enc_profiles drop constraint if exists enc_profiles_referred_by_fkey;

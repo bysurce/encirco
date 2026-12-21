@@ -96,7 +96,7 @@ function css() { if (!document.getElementById('op-css')) { const s = document.cr
 
 // ---------- Data ----------
 const O = { me: null, staff: [], f: [], loaded: 0, checked: false };
-const FSEL = 'id, owner_id, business_id, filing_slug, status, payment_status, payment_method, amount_ngn, paid_at, submitted_at, created_at, updated_at, registry_ref, rc_number, query_text, assignee, title, mode, data, partner_id, external_ref, businesses:enc_businesses(name, rc_number, kind, status), partner:enc_partners(name)';
+const FSEL = 'id, owner_id, business_id, filing_slug, status, payment_status, payment_method, amount_ngn, paid_at, submitted_at, created_at, updated_at, registry_ref, rc_number, query_text, assignee, title, mode, data, partner_id, external_ref, businesses:enc_businesses(name, rc_number, kind, status), partner:enc_partners!enc_filings_partner_id_fkey(name)';
 async function load(force) {
   if (O.loaded && !force && Date.now() - O.loaded < 30000) return O;
   const [s, f] = await Promise.all([sb.from('enc_staff').select('*').order('name'), sb.from('enc_filings').select(FSEL).neq('status', 'draft').eq('livemode', true).order('updated_at', { ascending: false }).limit(2000)]);
