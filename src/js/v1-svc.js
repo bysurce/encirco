@@ -343,7 +343,7 @@ function flow(cfg, B, f, step) {
       ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(p.list_ngn ?? p.total_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
       ${!pay ? `<label class="ck1"><input type="checkbox" name="consent"${d.consent_at ? ' checked' : ''}>${esc(confirmTxt)}</label>` : ''}
       ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${!cfg.free && C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
-      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
+      <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : f?.payment_status === 'paid' ? 'Paid' : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
   return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>${esc(v.title)}</h1>${v.body}${actions({ back: idx > 0 ? href(S[idx - 1][0]) : null, draft: Boolean(f), next: v.next || 'Continue', extra: delBtn(f, B, true) })}</form>${side()}</div>`, bind: () => bind(cfg, B, f, step) };
@@ -378,7 +378,10 @@ function bind(cfg, B, f, step) {
     const path = `${C.D.user.id}/${ff.id}/${kind}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
     const { error } = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error;
     const { data: doc, error: e2 } = await C.sb.from('enc_documents').insert({ owner_id: C.D.user.id, business_id: ff.business_id, filing_id: ff.id, folder: cfg.label, name: label, path, size_bytes: file.size, mime: file.type, kind }).select('*').single(); if (e2) throw e2;
-    C.docsCache = [...(C.docsCache || []).filter((x) => x.filing_id === ff.id), doc];
+    // Replacing a file: the new one takes the old one's place.
+    const prev = (C.docsCache || []).filter((x) => x.filing_id === ff.id && x.kind === kind && x.id !== doc.id);
+    if (prev.length) { await C.sb.storage.from('enc-vault').remove(prev.map((x) => x.path)); await C.sb.from('enc_documents').delete().in('id', prev.map((x) => x.id)); }
+    C.docsCache = [...(C.docsCache || []).filter((x) => x.filing_id === ff.id && !prev.includes(x)), doc];
     if (!f) C.nav(`${B}new/${step}/?id=${ff.id}`); else C.render();
   })));
   fm.addEventListener('submit', (e) => {
