@@ -104,6 +104,7 @@ const SCUML = {
     return '';
   },
   review: (d, f) => scumlRows(d, f),
+  sections: (d, f) => { const rows = scumlRows(d, f); return [{ title: 'Business details', step: 'details', rows: rows.slice(0, rows.findIndex(([k]) => k === 'Director')) }, { title: 'Director', step: 'director', rows: rows.slice(rows.findIndex(([k]) => k === 'Director')) }]; },
   submission: (d, f) => scumlRows(d, f),
   consent: (d, f) => `By submitting, I consent to Encirco using the information and documents provided to process the SCUML registration for ${bizName(f)}.`,
   reviewNote: ['Clock', 'Usually 3 to 5 working days.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and submit`,
@@ -185,6 +186,11 @@ const TM = {
   },
   check: (step, d) => (step === 'mark' && !d.mark ? 'Enter the name to protect.' : step === 'mark' && !d.classes?.length ? 'Pick at least one class.' : step === 'owner' && !d.address ? 'Add the address for the certificate.' : ''),
   review: (d) => [['Mark', `${d.mark} (${d.mark_type === 'logo' ? 'logo' : 'word mark'})`], ['Class', `${d.classes?.[0]}, ${d.goods || clsName(d.classes?.[0])}`], ['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address', d.address || '—']],
+  sections: (d) => [
+    { title: 'Your mark', step: 'mark', rows: [['Mark', d.mark || '—'], ['Type', d.mark_type === 'logo' ? 'Logo' : 'Word mark'], ['Classes', (d.classes || []).map((c) => `Class ${c}, ${clsName(c).split(',')[0].toLowerCase()}`).join('; ') || '—']] },
+    { title: 'Owner and details', step: 'owner', rows: [['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address on the certificate', d.address || '—'], ['Goods sold under this name', d.goods || clsName(d.classes?.[0])]] },
+  ],
+  filesStep: 'owner',
   reviewNote: ['Clock', 'Registration takes 12 to 18 months. You can use the TM symbol from the day we file.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and file`,
   timeline: (f) => {
     const paid = f.payment_status === 'paid', filed = Boolean(f.registry_ref) || ['in_review', 'query', 'approved'].includes(f.status), q = f.status === 'query', ok = f.status === 'approved';
@@ -324,10 +330,19 @@ function flow(cfg, B, f, step) {
   const side = (withSum = true) => `<aside class="sd1">${withSum ? summary(p ? { ...p, gov_label: cfg.gov_label } : null) : ''}${hand()}</aside>`;
   if (step === 'review') {
     const pay = f?.payment_status && f.payment_status !== 'unpaid';
-    return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><p class="lead">Check everything below before you pay.</p>${d.customer?.email ? `<div class="cd2"><p class="q">Customer</p><div>${dt('Name', esc(d.customer.name || '—'))}${dt('Email', esc(d.customer.email))}${d.customer.phone ? dt('Phone', esc(d.customer.phone)) : ''}</div></div>` : ''}<div class="cd2"><div>${(cfg.submission || cfg.review)(d, f).map(([k, v]) => dt(k, esc(v))).join('')}</div>${f && (C.docsCache || []).some((y) => y.filing_id === f.id) ? `<hr><p class="q">Files</p>${(C.docsCache || []).filter((y) => y.filing_id === f.id).map((y) => docRow(y.name, `Uploaded ${dm(y.created_at)}`, true)).join('')}` : ''}<hr>
+    const sec = (title, st, body) => `<section class="cd2 rv1"><div class="rv1-h"><b>${esc(title)}</b>${pay || !st ? '' : `<a class="k-btn ghost sm" href="${href(st)}" data-link>${ic('Edit', 14)}Edit</a>`}</div>${body}</section>`;
+    const files = f ? (C.docsCache || []).filter((y) => y.filing_id === f.id) : [];
+    const secs = cfg.sections ? cfg.sections(d, f) : [{ title: 'Details', step: S[1]?.[0], rows: (cfg.submission || cfg.review)(d, f) }];
+    const fileStep = cfg.filesStep || S.find((x) => x[0] === 'docs')?.[0] || null;
+    const confirmTxt = cfg.consent ? cfg.consent(d, f) : 'I’ve checked these details and they’re correct.';
+    return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-flow><h1>Review and pay</h1><p class="lead">Check everything below before you pay. This is exactly what Queen files.</p>
+      ${d.customer?.email ? sec('Customer', S[1]?.[0], `${dt('Name', esc(d.customer.name || '—'))}${dt('Email', esc(d.customer.email))}${d.customer.phone ? dt('Phone', esc(d.customer.phone)) : ''}`) : ''}
+      ${secs.map((x) => sec(x.title, x.step, x.rows.map(([k, v]) => dt(k, esc(v))).join(''))).join('')}
+      ${files.length || fileStep ? sec('Files', fileStep, files.map((y) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(y.name)}</b><small>Uploaded ${esc(dm(y.created_at))}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(y.path)}">Open</button></div>`).join('') || '<p class="lead">No files uploaded.</p>') : ''}
+      <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
       ${cfg.free ? `<div class="av2"><span style="color:var(--text-secondary)">Account opening</span><span>Free on your plan</span></div><div class="av2"><span style="color:var(--text-secondary)">Opening deposit</span><span>Confirmed with ${esc(bankOf(d.bank)[1])}</span></div>` : p ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(p.list_ngn ?? p.total_ngn)}</span></div>${p.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(p.discount_label)}</span><span style="color:var(--text-success)">−${N((p.list_ngn ?? p.total_ngn) - p.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(p.total_ngn)}</span></div>` : ''}
-      ${cfg.consent && !pay ? `<label class="ck1"><input type="checkbox" name="consent"${d.consent_at ? ' checked' : ''}>${esc(cfg.consent(d, f))}</label>` : ''}
-      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${!cfg.free && C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</div>
+      ${!pay ? `<label class="ck1"><input type="checkbox" name="consent"${d.consent_at ? ' checked' : ''}>${esc(confirmTxt)}</label>` : ''}
+      ${note(cfg.reviewNote[0], cfg.reviewNote[1])}${!cfg.free && C.D.payMode === 'test' ? note('Info', 'Test mode: no real money is taken. Pay with a Paystack test card.') : ''}${cfg.free ? '' : pay ? C.payBox(f) : note('Lock', 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. Queen files as soon as it is paid.')}</section>
       <div class="acts1">${idx > 0 ? `<a class="k-btn secondary md" href="${href(S[idx - 1][0])}" data-link>Back</a>` : ''}<span class="sp"></span>${delBtn(f, B, true)}<button class="k-btn brand md" type="submit"${pay && !cfg.free ? ' disabled' : ''}>${cfg.free ? cfg.submitLabel(d) : pay ? 'Payment requested' : p ? cfg.payLabel(p) : 'Pay and submit'}</button></div><p class="k-err" role="alert" data-err></p></form>${side(!cfg.free)}</div>`, bind: () => bind(cfg, B, f, step) };
   }
   const v = cfg.view[step](d, f);
@@ -353,6 +368,7 @@ function bind(cfg, B, f, step) {
   const err = (t) => { const e = fm.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
   const busy = async (fn) => { const b = fm.querySelector('[type=submit]'); const t = b.textContent; b.disabled = true; try { await fn(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };
   if (f && !C.docsCache?.some((x) => x.filing_id === f.id)) C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { if (data?.length) { C.docsCache = data; C.render(); } });
+  fm.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', async () => { const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(b.dataset.open, 120); if (error) return C.toast(C.friendly(error)); window.open(data.signedUrl, '_blank', 'noopener'); }));
   fm.querySelector('[data-draft]')?.addEventListener('click', () => busy(async () => { await saveFiling(f, { data: cfg.collect(step, new FormData(fm), { ...f.data }) }); C.toast('Draft saved.'); }));
   fm.querySelectorAll('[data-up]').forEach((inp) => inp.addEventListener('change', () => busy(async () => {
     const file = inp.files?.[0]; if (!file) return;
@@ -368,8 +384,8 @@ function bind(cfg, B, f, step) {
   fm.addEventListener('submit', (e) => {
     e.preventDefault(); err('');
     if (step === 'review') return busy(async () => {
-      if (cfg.consent && !fm.consent?.checked && f.payment_status === 'unpaid') throw new Error('Tick the consent box to continue.');
-      if (cfg.consent && f.payment_status === 'unpaid') await saveFiling(f, { data: { ...f.data, consent_at: new Date().toISOString() } });
+      if (!fm.consent?.checked && f.payment_status === 'unpaid') throw new Error(cfg.consent ? 'Tick the consent box to continue.' : 'Tick the box to confirm the details are correct.');
+      if (f.payment_status === 'unpaid') await saveFiling(f, { data: { ...f.data, consent_at: new Date().toISOString() } });
       if (f.payment_status === 'unpaid') { const r1 = await C.sb.rpc('enc_request_payment', { p_filing: f.id, p_method: 'card' }); if (r1.error) throw r1.error; }
       const r3 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r3.error) throw r3.error;
       await C.reload(); await payNow(B, f.id);
