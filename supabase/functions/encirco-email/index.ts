@@ -375,10 +375,16 @@ export const T = {
     ] }) };
   },
   // A registration a marketer filed for this customer: they never sign in, so every email stands on its own.
-  filingCustomer: (o: { status: string; submitted: boolean; customer?: string; marketer: string; bank?: string; service?: string; business?: string; rc?: string; certUrl?: string }): Mail => {
+  filingCustomer: (o: { status: string; submitted: boolean; customer?: string; marketer: string; bank?: string; service?: string; business?: string; rc?: string; certUrl?: string; scuml?: boolean }): Mail => {
     const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
     const what = (o.service || "registration").toLowerCase();
-    const LINES: Record<string, [string, string, string]> = {
+    const LINES: Record<string, [string, string, string]> = o.scuml ? {
+      submitted: [`${o.marketer} is getting ${o.business || "your business"} its SCUML certificate`, "SCUML started", `${by} has started the SCUML registration for <b>${esc(o.business || "your business")}</b> through Encirco. You don’t need to do anything. An officer may visit to confirm the address. I’ll email you at each step.`],
+      in_review: [`${o.business || "Your business"} is with the SCUML office`, "Filed with SCUML", `The SCUML registration for <b>${esc(o.business || "your business")}</b> has been filed and is in review. This usually takes 3 to 5 working days.`],
+      query: [`A quick question about ${o.business || "your SCUML registration"}`, "A quick question", `The SCUML office asked a question about <b>${esc(o.business || "your business")}</b>. ${by} and I are sorting it out.`],
+      approved: [`${o.business || "Your business"} has its SCUML certificate`, "Certified", `Good news: <b>${esc(o.business || "your business")}</b> now has its SCUML certificate.`],
+      rejected: [`${o.business || "Your SCUML registration"} wasn’t accepted`, "Not accepted", `The SCUML office didn’t accept this registration. ${by} will talk you through what happens next.`],
+    } : {
       submitted: [`${o.marketer} is registering ${o.business || "your business"}`, "Registration started", `${by} has started registering <b>${esc(o.business || "your business")}</b> with the Corporate Affairs Commission through Encirco. You don’t need to do anything. I’ll email you at each step.`],
       in_review: [`${o.business || "Your business"} is with the Corporate Affairs Commission`, "Filed with CAC", `Your ${esc(what)} for <b>${esc(o.business || "your business")}</b> has been filed with the Corporate Affairs Commission and is in review. This usually takes a few working days.`],
       query: [`A quick question about ${o.business || "your registration"}`, "A quick question", `The Corporate Affairs Commission asked a question about <b>${esc(o.business || "your registration")}</b>. ${by} and I are sorting it out. If we need anything from you, ${esc(o.marketer.split(" ")[0])} will be in touch.`],
@@ -389,15 +395,15 @@ export const T = {
     const done = { submitted: 1, in_review: 2, query: 2, approved: 3, rejected: 2 }[o.status as "submitted"] ?? 1;
     return { subject, html: layout({ subject, preheader: o.status === "approved" ? "Your certificate is ready." : `Registered for you by ${o.marketer}.`, header: {
       label, title: subject, subtitle: [o.business, o.service].filter(Boolean).join(" · ") || undefined,
-      progress: o.status === "rejected" ? undefined : { steps: ["Started", "Filed with CAC", "Registered"], done },
+      progress: o.status === "rejected" ? undefined : { steps: o.scuml ? ["Started", "Filed with SCUML", "Certified"] : ["Started", "Filed with CAC", "Registered"], done },
     }, blocks: [
       p(hiLine(o.customer)),
       p(line),
       summary([["Business", o.business || ""], ["Registration", o.service || ""], ["Registered by", o.bank ? `${o.marketer}, ${o.bank}` : o.marketer], ...(o.rc ? [["Registration number", o.rc] as [string, string]] : [])]),
-      ...(o.status === "approved" && o.certUrl ? [button("Download your certificate", o.certUrl), footnote("This download link works for 30 days. Save the certificate somewhere safe; you’ll need it to open your business account.")] : []),
+      ...(o.status === "approved" && o.certUrl ? [button("Download your certificate", o.certUrl), footnote("This download link works for 30 days. Save the certificate somewhere safe; your bank will ask for it.")] : []),
       ...(o.status === "approved" && !o.certUrl ? [p(`${by} has your certificate and documents.`)] : []),
       queenSign(),
-      footnote(`Didn’t ask for this registration? Reply to this email or write to hello@encir.co and we’ll stop it. Registrations are filed by The Firm &amp; Exists Partners, CAC-accredited agent no. 4858701.`).replace("padding:0 0 16px", "padding:0"),
+      footnote(`Didn’t ask for this? Reply to this email or write to hello@encir.co and we’ll stop it.${o.scuml ? "" : " Registrations are filed by The Firm &amp; Exists Partners, CAC-accredited agent no. 4858701."}`).replace("padding:0 0 16px", "padding:0"),
     ] }) };
   },
   referralInvite: (o: { customer: string; marketer: string; bank?: string; service: string; price?: number; time?: string; note?: string; url: string }): Mail => {
@@ -611,7 +617,7 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
           const { data: cert } = await db.from("enc_documents").select("path").eq("filing_id", r.id).in("kind", ["cert", "certificate"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
           if (cert?.path) certUrl = (await db.storage.from("enc-vault").createSignedUrl(cert.path, 30 * 864e2)).data?.signedUrl || undefined;
         }
-        const cm = T.filingCustomer({ status: r.status, submitted, customer: c.customer_name, marketer: c.marketer, bank: c.bank || undefined, service: c.service, business: c.business, rc: r.rc_number || undefined, certUrl });
+        const cm = T.filingCustomer({ status: r.status, submitted, customer: c.customer_name, marketer: c.marketer, bank: c.bank || undefined, service: c.service, business: c.business, rc: r.rc_number || undefined, certUrl, scuml: r.filing_slug === "scuml" });
         jobs.push(send({ to: [c.customer_email], reply_to: ["hello@encir.co"], from: QUEEN, tag: "customer-filing", idempotencyKey: `customer-filing-${r.id}-${r.status}`, ...cm }));
       }
       if (submitted && !viaMarketer) {

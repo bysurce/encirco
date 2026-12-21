@@ -222,8 +222,17 @@ function nameRules(n) {
 }
 
 // Referral partners (bank marketers) register businesses for their customers with these same screens.
-const marketer = () => (C.D.access?.partners || []).find((p) => p.kind === 'reseller') || null;
-const forCustomer = (f) => Boolean(f?.data?.customer?.email) || (!f && marketer() && new URLSearchParams(location.search).get('for') === 'customer');
+export const marketer = () => (C.D.access?.partners || []).find((p) => p.kind === 'reseller') || null;
+export const forCustomer = (f) => Boolean(f?.data?.customer?.email) || (!f && marketer() && new URLSearchParams(location.search).get('for') === 'customer');
+export const inPortal = () => document.documentElement.dataset.embed === 'partner';
+// The customer block marketers fill in (name, email, phone, consent), used by registrations and SCUML.
+export const customerBlock = (cu = {}) => `<div class="cd2"><p class="q">Your customer</p><input type="hidden" name="for" value="customer"><p class="lead">You fill it in and pay. They get an email at each step and their certificate, and don’t need to sign in.</p>
+  ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}
+  ${field('Customer’s email', 'c_email', cu.email || '', { type: 'email', attrs: 'required maxlength="120" autocomplete="off"', hint: 'Updates and their certificate go here.' })}
+  ${field('Customer’s phone', 'c_phone', cu.phone || '', { type: 'tel', attrs: 'maxlength="20" autocomplete="off"' })}
+  <label class="ck1"><input type="checkbox" name="c_ok"${cu.consent_at ? ' checked' : ''}>The customer asked me to do this for them and gave me their details and documents.</label></div>`;
+export const readCustomer = (fd, prev = {}) => ({ name: String(fd.get('c_name') || '').trim(), email: String(fd.get('c_email') || '').trim().toLowerCase(), phone: String(fd.get('c_phone') || '').trim() || null, consent_at: fd.get('c_ok') ? (prev.consent_at || new Date().toISOString()) : null });
+export const checkCustomer = (cu) => (!cu ? '' : cu.name.length < 2 ? 'Enter the customer’s full name.' : !/^\S+@\S+\.\S+$/.test(cu.email) ? 'Enter the customer’s email. Their updates and certificate go there.' : !cu.consent_at ? 'Tick the box to confirm the customer asked you to do this for them.' : '');
 function newFlow(B, f, step) {
   const d = f?.data || {};
   const slug = f?.filing_slug || d.type || (new URLSearchParams(location.search).get('type') === 'business-name' ? 'business-name' : 'company');
@@ -239,9 +248,9 @@ function newFlow(B, f, step) {
   const opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="type" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
   if (step === 'type') {
     const P = (s) => price(s);
-    const mk = marketer(), cu = d.customer || {}, inPortal = document.documentElement.dataset.embed === 'partner', forC = inPortal || forCustomer(f);
-    const who = mk ? `<div class="cd2"><p class="q">${inPortal ? 'Your customer' : 'Who is this registration for?'}</p>
-      ${inPortal ? `<input type="hidden" name="for" value="customer"><p class="lead">You fill it in and pay. They get an email at each step and their certificate, and don’t need to sign in.</p>` : `<label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
+    const mk = marketer(), cu = d.customer || {}, portal = inPortal(), forC = portal || forCustomer(f);
+    const who = mk ? `<div class="cd2"><p class="q">${portal ? 'Your customer' : 'Who is this registration for?'}</p>
+      ${portal ? `<input type="hidden" name="for" value="customer"><p class="lead">You fill it in and pay. They get an email at each step and their certificate, and don’t need to sign in.</p>` : `<label class="k-ocard"><input type="radio" name="for" value="customer"${forC ? ' checked' : ''}>${ic('Users', 22)}<span class="t"><b>A customer</b><small>You fill it in and pay. They get an email at each step and their certificate.</small></span></label>
       <label class="k-ocard"><input type="radio" name="for" value="me"${forC ? '' : ' checked'}>${ic('User', 22)}<span class="t"><b>My own business</b><small>For you, not a customer.</small></span></label>`}
       <div data-cust${forC ? '' : ' hidden'} style="display:flex;flex-direction:column;gap:16px">
         ${field('Customer’s full name', 'c_name', cu.name || '', { attrs: 'required maxlength="120" autocomplete="off"' })}

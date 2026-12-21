@@ -739,9 +739,9 @@ async function resellerClients() {
   loading();
   const r = await referrals();
   const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
-  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}Register a business</a>`)}
+  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
     <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/registrations/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
     </tbody></table></div>`}</div>`;
 }
 // ======================================================================
@@ -766,7 +766,16 @@ const APP_NEW = `${BASE}new/`;
 function resellerNew() {
   const q = new URLSearchParams(location.search);
   let open = q.get('open') || '';
-  if (!/^\/dashboard\/registrations\//.test(open)) open = '/dashboard/registrations/new/?for=customer';
+  if (!open) {
+    // First, what are they filing? Both open the app's own screens inside the portal.
+    crumb([['Clients', `${BASE}clients/`], ['New filing']]);
+    const card = (to, icon, t, sub) => `<a class="pp-pick" href="${BASE}new/?open=${encodeURIComponent(to)}">${ic(icon, 20)}<span><b>${t}</b><small>${sub}</small></span>${ic('chevron-right', 16)}</a>`;
+    view().innerHTML = `${head('New filing for a customer', 'You fill it in and pay. Your customer gets an email at each step and their certificate. They don’t need to sign in.')}
+      <div class="pp-picks">${card('/dashboard/registrations/new/?for=customer', 'building', 'Register a business', 'Business name or limited company, with the Corporate Affairs Commission')}
+      ${card('/dashboard/scuml/new/?for=customer', 'shield', 'SCUML certificate', 'For a customer’s business that’s already registered')}</div>`;
+    return;
+  }
+  if (!/^\/dashboard\/(registrations|scuml)\//.test(open)) open = '/dashboard/registrations/new/?for=customer';
   const ref = q.get('reference') || q.get('trxref');
   if (ref) open += `${open.includes('?') ? '&' : '?'}reference=${encodeURIComponent(ref)}`;
   if (q.toString()) history.replaceState({}, '', `${BASE}new/`);
