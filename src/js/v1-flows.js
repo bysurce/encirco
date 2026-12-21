@@ -352,7 +352,7 @@ function newFlow(B, f, step) {
       ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], toState(a.state || C.curBiz()?.state || ''))}
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
       ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span><small class="k-hint" data-scw>In words: ${nairaWords(cur)}</small></label>`; })()}
-        <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>`);
+        <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>${bankBlock(d.bank_account)}`);
   }
   if (step === 'people') {
     const ds = d.directors || [];
@@ -436,7 +436,7 @@ function bindFlow(B, f, step, S) {
       else if (fd.has('for')) delete d.customer;
     }
     if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
-    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; }
+    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; if (fd.has('ba')) d.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: String(fd.get('ba_bank') || ''), bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') }; }
     if (step === 'people' && fm.querySelector('[name=sec_on]')) {
       if (!fd.get('sec_on')) d.secretary = null;
       else { const k = String(fd.get('sec_kind') || 'other'); const g = (n) => String(fd.get(n) || '').trim(); d.secretary = k.startsWith('dir:') ? { kind: 'director', person_id: k.slice(4) } : { kind: 'other', name: g('s_name'), phone: g('s_phone'), email: g('s_email'), address: g('s_address') }; }
@@ -455,7 +455,7 @@ function bindFlow(B, f, step, S) {
     }
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
-    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; }
+    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; if (d.bank_account?.want) { if (!d.bank_account.bank) return 'Pick a bank for your business account, or choose Not now.'; if (!/^\d{11}$/.test(d.bank_account.bvn || '')) return 'Type your 11-digit BVN for the bank account.'; } }
     if (step === 'people') {
       const m2 = checkPeople(d.directors || [], f?.filing_slug === 'company'); if (m2) return m2;
       if (d.secretary?.kind === 'other' && (!d.secretary.name || !d.secretary.phone || !d.secretary.address)) return 'Add the company secretary’s name, phone and address, or untick “Add a company secretary”.';
@@ -516,6 +516,8 @@ function bindFlow(B, f, step, S) {
     fm.querySelectorAll('[data-addp]').forEach((b) => b.addEventListener('click', () => open(null, b.dataset.addp)));
     fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
   }
+  fm.querySelectorAll('[name=ba]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-bawrap]'); if (w) w.hidden = fm.querySelector('[name=ba]:checked')?.value === 'no'; }));
+  fm.querySelector('[name=ba_bvn]')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11); });
   // uploads
   if (step === 'ids') {
     fm.querySelectorAll('[data-up]').forEach((inp) => inp.addEventListener('change', () => busy(async () => {
@@ -565,6 +567,16 @@ function bindFlow(B, f, step, S) {
 
 // What was entered on a registration, section by section. The review step (with Edit links) and the
 // record's Submission tab (read-only, with the uploaded files) both use it, so they always match.
+// Partner banks for the business account we open once the registration is approved (same list as Bank accounts).
+const REG_BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'], ['moniepoint', 'Moniepoint', 'Opens in 1 day. Free POS available.', 'bank-moniepoint'], ['sterling', 'Sterling', 'Opens in about 2 days. Free.', 'bank-sterling'], ['uba', 'UBA', 'Opens in about 3 days. Free.', 'bank-uba'], ['premiumtrust', 'PremiumTrust', 'Opens in 1 to 2 days. Free.', 'bank-premiumtrust']];
+const bankName = (k) => REG_BANKS.find((b) => b[0] === k)?.[1] || k || '';
+function bankBlock(ba = {}) {
+  const want = ba.want !== false;
+  return `<div class="cd2" data-bablock><p class="q">Business bank account</p><p class="lead">Open a business account as soon as you’re registered. We send your certificate and details to the bank, so there’s no branch visit for most banks. Free.</p>
+    <div class="k-tiles"><label class="k-tile"><input type="radio" name="ba" value="yes"${want ? ' checked' : ''}>${ic('Bank', 18)}Yes, open one</label><label class="k-tile"><input type="radio" name="ba" value="no"${want ? '' : ' checked'}>${ic('Close', 18)}Not now</label></div>
+    <div class="k-stack" data-bawrap${want ? '' : ' hidden'}>${REG_BANKS.map(([k, t, sub, img]) => `<label class="k-ocard"><input type="radio" name="ba_bank" value="${k}"${(ba.bank || '') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
+      ${field('Your BVN', 'ba_bvn', ba.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"', hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. The bank checks it with NIBSS. Only Queen and the bank see it.' })}</div></div>`;
+}
 function regSections(d, co, docs, sec, files = false) {
   const ds = d.directors || [];
   const tot = Number(d.share_capital) || 1000000;
@@ -583,6 +595,7 @@ function regSections(d, co, docs, sec, files = false) {
   };
   return `${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
       ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
+      ${sec('Business bank account', 'details', d.bank_account?.want ? `${dt('Bank', esc(bankName(d.bank_account.bank) || '—'))}${dt('BVN', esc(mask(d.bank_account.bvn)))}${dt('When', 'Opened after your registration is approved')}` : dt('Business account', d.bank_account ? 'Not now' : '—'))}
       ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc(secOf(d.secretary) ? (d.secretary.kind === 'director' ? `${pname(ds.find((p) => p.id === d.secretary.person_id) || {}) || 'A director'} (director)` : `${d.secretary.name}${d.secretary.phone ? ', ' + d.secretary.phone : ''}`) : 'None added')) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}`;
 }
 
