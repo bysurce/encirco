@@ -1,0 +1,5 @@
+-- 1) Filings a marketer makes for a customer (data.customer set) are credited to the marketer's reseller partner (referred_by),
+--    so commission is created when they're paid (live mode).
+-- 2) A field query remembers the status the filing was in (data.pre_query_status); when every query is resolved the filing
+--    goes back to that status instead of jumping to "in review" (which the app reads as "filed").
+-- Applied live via execute_sql on 21 Dec 2026 (enc_filing_referral, enc_raise_field_query, enc_resolve_field_query).

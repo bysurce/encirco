@@ -192,7 +192,7 @@ function done(C, v) {
   const addr = (a) => [a?.street, a?.state].filter(Boolean).join(', ');
   const pg = v.progress || {};
   const paid = pg.payment_status === 'paid', fs = pg.filing_status || 'draft';
-  const filed = ['in_review', 'query', 'approved'].includes(fs), done2 = fs === 'approved';
+  const filed = ['in_review', 'approved'].includes(fs), done2 = fs === 'approved';
   const allIn = (pg.people_in || 0) >= (pg.people_total || 0);
   const steps2 = [
     ['done', 'Your details', 'Submitted'],
@@ -243,7 +243,7 @@ export function queryCards(items, { title = 'Things to fix' } = {}) {
   const inputFor = (q) => {
     if (q.need === 'upload') return `<label class="k-btn secondary md fq1-up" style="cursor:pointer">${ic('Upload', 16)}<span data-fqn>Upload a file</span><input type="file" accept="image/*,application/pdf" data-fqf hidden></label>`;
     const type = q.field === 'dob' ? 'date' : q.field === 'email' ? 'email' : q.field === 'phone' ? 'tel' : 'text';
-    return `<label class="k-field"><span class="sr">Corrected ${esc(q.label)}</span><span class="k-box"><input name="fq" type="${type}" maxlength="500" placeholder="Type the correct ${esc(q.label.toLowerCase())}"></span></label>`;
+    return `<label class="k-field"><span class="sr">Corrected ${esc(q.label)}</span><span class="k-box"><input name="fq" type="${type}" maxlength="500" placeholder="Type the correct ${esc(String(q.label).split(': ').pop().replace(/^./, (c) => c.toLowerCase()))}"></span></label>`;
   };
   return `<section class="fq1" aria-label="${esc(title)}"><div class="fq1-h">${ic('Warning circle', 20)}<b>${esc(title)}</b><span class="k-pill red">${items.length} open</span></div>
     ${items.map((q) => `<form class="fq1-i" data-fq="${q.id}" data-need="${q.need}"><b>${esc(q.label)}</b><p>${esc(q.message)}</p>${inputFor(q)}<div class="fq1-a"><p class="k-err" role="alert" data-fqe></p><button class="k-btn brand md" type="submit">Send fix</button></div></form>`).join('')}

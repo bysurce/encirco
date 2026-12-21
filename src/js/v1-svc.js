@@ -198,7 +198,7 @@ const TM = {
   filesStep: 'owner',
   reviewNote: ['Clock', 'Registration takes 12 to 18 months. You can use the TM symbol from the day we file.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and file`,
   timeline: (f) => {
-    const paid = f.payment_status === 'paid', filed = Boolean(f.registry_ref) || ['in_review', 'query', 'approved'].includes(f.status), q = f.status === 'query', ok = f.status === 'approved';
+    const paid = f.payment_status === 'paid', filed = (Boolean(f.registry_ref) || ['in_review', 'approved'].includes(f.status) || (f.status === 'query' && f.data?.pre_query_status === 'in_review')), q = f.status === 'query', ok = f.status === 'approved';
     return [[paid ? 'done' : 'now', paid ? 'Paid' : 'Payment requested', paid ? (f.paid_at ? dmy(f.paid_at) : '') : `${N(f.amount_ngn)} · we start once it lands`],
       [filed ? 'done' : paid ? 'now' : 'wait', 'Filed', f.registry_ref ? `Application ${f.registry_ref}` : 'After the registry search'],
       [ok ? 'done' : filed && f.data?.ack ? 'done' : filed ? 'now' : 'wait', 'Acknowledgement letter', 'Usually within 5 working days'],

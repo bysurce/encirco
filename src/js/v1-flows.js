@@ -628,8 +628,8 @@ function timeline(f, nc) {
   const paid = f.payment_status === 'paid';
   const n = nc || f.name_check;
   const name = fullName(f);
-  const reserved = n?.status === 'reserved' || f.registry_ref || ['in_review', 'query', 'approved'].includes(f.status);
-  const filed = Boolean(f.registry_ref) || ['in_review', 'query', 'approved'].includes(f.status);
+  const reserved = n?.status === 'reserved' || f.registry_ref || ['in_review', 'approved'].includes(f.status) || (f.status === 'query' && f.data?.pre_query_status === 'in_review');
+  const filed = (Boolean(f.registry_ref) || ['in_review', 'approved'].includes(f.status) || (f.status === 'query' && f.data?.pre_query_status === 'in_review'));
   return [
     [paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
     [f.data?.docs_checked || reserved ? 'done' : paid ? 'now' : 'wait', 'Documents checked', f.data?.docs_checked || reserved ? 'By Queen' : 'IDs, photos and signatures'],
