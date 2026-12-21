@@ -699,6 +699,9 @@ body.w{background:#fff}
 .sv-check li{display:flex;gap:10px;align-items:center;font-size:15px;line-height:23px}.sv-check .sv-i{color:#1d6b34}
 .sv-price{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
 .sv-price.two{grid-template-columns:1fr 1fr}
+.sv-price.rf-price{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.rf-apply{scroll-margin-top:80px}
+.rf-pick{width:100%;text-align:left}.rf-pick a.sv-pc{color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}.rf-pick a.sv-pc:hover{border-color:#c9c9c9}.rf-pick a.sv-pc .w-btn{align-self:flex-start;margin-top:auto}.rf-pick a.sv-pc.on{border-color:var(--color-text-accent);box-shadow:0 0 0 3px #0061fe1f}
 .sv-pc{background:#fff;border:1px solid #e6e6e6;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px}
 .sv-pc h3{margin:0 0 4px;font-size:18px;font-weight:500}
 .sv-pc .r,.sv-tool .p{display:flex;justify-content:space-between;gap:16px;font-size:15px;line-height:23px;color:#6b6b6b}
@@ -770,7 +773,7 @@ body.w{background:#fff}
 .sv-tool .w-btn-lg{justify-content:center}
 @media (max-width:960px){
   .sv .w1-h1{font-size:40px}.sv-sec{padding:64px 24px}.sv-hero{padding:56px 20px 40px}
-  .sv-cards,.sv-banks,.sv-plans,.sv-steps,.sv-steps.n3,.sv-need,.sv-price.two,.sv-res,.sv-tool.calc{grid-template-columns:1fr}
+  .sv-cards,.sv-banks,.sv-plans,.sv-steps,.sv-steps.n3,.sv-need,.sv-price.two,.sv-price.rf-price,.sv-res,.sv-tool.calc{grid-template-columns:1fr}
   .sv-tiles{grid-template-columns:1fr 1fr}.sv-cta{padding:48px 24px;min-height:0}.sv-cta h2{font-size:38px}
   .sv-table .tr{grid-template-columns:1.6fr 1fr 1fr;row-gap:4px}
 }

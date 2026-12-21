@@ -355,7 +355,6 @@ function navHtml(active) {
     if (!n) return '<div style="height:10px"></div>';
     const [slug, label, icon] = n;
     if (slug === 'docs') return `<a href="/docs/" target="_blank" rel="noopener">${ic(icon)}${label}<span class="ext">${ic('external', 13)}</span></a>`;
-    if (slug === 'new') return `<a href="${mailto(`${S.p.name} · new client filing`)}">${ic(icon)}${label}</a>`;
     const badge = slug === 'requests' && newCount ? `<span class="n">${newCount}</span>` : '';
     return `<a href="${BASE}${slug}/"${slug === active ? ' aria-current="page"' : ''}>${ic(icon)}${label}${badge}</a>`;
   }).join('');
@@ -404,7 +403,7 @@ async function route() {
   const [page, arg] = parse();
   const allowed = KINDS[k].nav.filter(Boolean).map((n) => n[0]);
   if (!page) return go(BASE + KINDS[k].home + '/', true);
-  if (!allowed.includes(page) || page === 'docs' || page === 'new') {
+  if (!allowed.includes(page) || page === 'docs') {
     navHtml('');
     document.title = 'Page not found · Encirco Partners';
     $('#pp-view').innerHTML = `<div class="pp-card">${empty('search', 'Page not found', `There’s no page at this address. <a class="pp-acc-t" href="${BASE}${KINDS[k].home}/">Back to ${esc(S.p.name)}</a>`)}</div>`;
@@ -414,7 +413,7 @@ async function route() {
   window.scrollTo(0, 0);
   const fn = {
     requests: arg ? () => bankDetail(arg) : bankList, opened: bankOpened, kyc: bankKyc, reports: () => soon('Reports', 'Monthly reports on requests and accounts opened aren’t ready yet. Use Export CSV on Requests in the meantime.'),
-    dashboard: resellerDash, clients: resellerClients, commissions: resellerCommissions, branding: resellerBranding,
+    dashboard: resellerDash, clients: resellerClients, new: resellerNew, commissions: resellerCommissions, branding: resellerBranding,
     overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, wallet: devWallet,
     team, settings,
   }[page];
@@ -433,6 +432,10 @@ async function load(key, q) {
   return { data: data || [], error };
 }
 const handoffs = () => load('handoffs', () => sb.from('enc_handoffs').select('id, ref, kind, status, summary, data, due_at, created_at, updated_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(500));
+const referrals = () => load('referrals', () => sb.rpc('enc_partner_referrals', { p_partner: S.p.id }));
+const refLink = (f) => `${location.origin}/r/${S.p.slug}${f ? `?f=${f}` : ''}`;
+const FILING = { 'business-name': 'Business name', company: 'Limited company', scuml: 'SCUML certificate' };
+const FSTAT = (x) => (x.payment_status === 'paid' ? (x.status === 'approved' ? ['Registered', 'ok'] : x.status === 'rejected' ? ['Not approved', '']  : ['Paid · in progress', 'info']) : x.status === 'draft' || !x.status ? ['Started, not paid', 'warn'] : ['Awaiting payment', 'warn']);
 const commissions = () => load('commissions', () => sb.from('enc_partner_commissions').select('id, description, amount_ngn, status, paid_at, created_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(1000));
 const apiKeys = () => load('keys', () => sb.from('enc_api_keys').select('id, name, prefix, env, scopes, last_used_at, created_at, revoked_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }));
 const hooks = () => load('hooks', () => sb.from('enc_webhooks').select('id, url, events, active, created_at, secret, livemode').eq('partner_id', S.p.id).order('created_at'));
@@ -700,15 +703,16 @@ const cpill = (s) => { const [t, c] = CSTATUS[s] || [s, '']; return `<span class
 async function resellerDash() {
   crumb([['Dashboard']]);
   loading();
-  const [c, r] = await Promise.all([commissions(), handoffs()]);
+  const [c, r] = await Promise.all([commissions(), referrals()]);
   const rows = c.data;
+  const custs = new Set((r.data || []).map((x) => x.customer + x.created_at.slice(0, 10)));
   const has = !c.error && rows.length;
   const sum = (list) => list.reduce((a, x) => a + (Number(x.amount_ngn) || 0), 0);
   const v = view();
   v.innerHTML = `${pausedBanner()}
-    ${head(`Good ${greet()}, ${(S.m.name || '').trim().split(/\s+/)[0] || 'there'}`, `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
+    ${head(`Good ${greet()}, ${(S.m.name || '').trim().split(/\s+/)[0] || 'there'}`, `Your Encirco clients and commission at a glance${S.p.commission_pct != null ? ` · You earn ${esc(Number(S.p.commission_pct))}% per filing` : ''}.`, `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}File for a client</a>`)}
     <div class="pp-kpis">
-      ${kpi('Clients referred', !r.error && r.data.length ? r.data.length : DASH, !r.error && r.data.length ? `${r.data.filter((h) => sameMonth(h.created_at)).length} this month` : 'None yet')}
+      ${kpi('Filings from your customers', !r.error && r.data.length ? r.data.length : DASH, !r.error && r.data.length ? `${r.data.filter((h) => sameMonth(h.created_at)).length} this month · ${r.data.filter((h) => h.payment_status === 'paid').length} paid` : 'None yet')}
       ${kpi('Earned this month', has ? ngn(sum(rows.filter((x) => sameMonth(x.created_at)))) : DASH, has ? `${rows.filter((x) => sameMonth(x.created_at)).length} filings` : '')}
       ${kpi('Waiting for payout', has ? ngn(sum(rows.filter((x) => x.status !== 'paid'))) : DASH, has ? `${rows.filter((x) => x.status === 'approved').length} approved, ${rows.filter((x) => x.status === 'pending').length} in review` : '', 'pp-acc-t')}
       ${kpi('Paid this year', has ? ngn(sum(rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at)))) : DASH, '', 'pp-ok-t')}
@@ -720,19 +724,53 @@ async function resellerDash() {
         </tbody></table></div>`}
       </section></div>
       <div class="r w320">
-        <section class="pp-box faint"><h2>Your referral link</h2><p class="note">Referral links aren’t switched on yet. Until then, send new clients to Encirco by email and we’ll credit ${esc(S.p.name)}.</p><a class="pp-sbtn line" href="${mailto(`${S.p.name} · referral`)}">${ic('mail', 14)}Refer a client by email</a></section>
+        <section class="pp-box"><h2>Your referral link</h2><p class="note">Customers who sign up through this link are yours, with every filing they start. Share it on WhatsApp, in emails or on your flyers.</p>
+          <div class="pp-linkbox"><span class="pp-mono">${esc(refLink().replace(/^https?:\/\//, ''))}</span><button class="pp-copy" type="button" data-copy="${esc(refLink())}" aria-label="Copy link" title="Copy link">${ic('copy', 16)}</button></div>
+          <p class="note" style="margin-top:10px">Straight to one registration:</p>
+          ${Object.entries(FILING).map(([f, t]) => `<div class="pp-linkbox" style="margin-top:6px"><span>${t}</span><button class="pp-copy" type="button" data-copy="${esc(refLink(f))}" aria-label="Copy ${t} link" title="Copy ${t} link">${ic('copy', 16)}</button></div>`).join('')}
+          <a class="pp-sbtn line" href="${BASE}new/" style="margin-top:12px">${ic('plus', 14)}Start a registration for a customer</a></section>
         <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet, ask your Encirco contact.</p></section>
       </div>
     </div>`;
+  $$('[data-copy]', v).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy, b)));
 }
 async function resellerClients() {
   crumb([['Clients']]);
   loading();
-  const { data: rows, error } = await handoffs();
-  view().innerHTML = `${head('Clients', 'Businesses you passed to Encirco.', `<a class="pp-sbtn acc" href="${mailto(`${S.p.name} · new client filing`)}">${ic('plus', 14)}File for a client</a>`)}
-    <div class="pp-card">${error ? failed(error) : !rows.length ? empty('users-blue', 'No clients yet', 'Clients you refer to Encirco show up here once we start their filing.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Ref</th><th>Sent</th><th>Last update</th></tr></thead><tbody>
-      ${rows.map((h) => `<tr><td>${esc(company(h))}</td><td>${esc(h.ref)}</td><td>${esc(day(h.created_at))}</td><td>${esc(ago(h.updated_at))}</td></tr>`).join('')}
-    </tbody></table></div>`}</div>`;
+  const [r, h] = await Promise.all([referrals(), handoffs()]);
+  const inv = (h.data || []).filter((x) => x.kind === 'referral');
+  view().innerHTML = `${head('Clients', 'Customers who signed up through your link or a registration you started for them.', `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}Start a registration</a>`)}
+    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Share your referral link or start a registration for a customer. Their filings show up here once they sign up.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
+      ${r.data.map((x) => { const [t, c] = FSTAT(x); return `<tr><td>${esc(x.customer)}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</div>
+    ${inv.length ? `<section class="pp-box" style="margin-top:16px"><div class="hd"><h2>Registrations you started</h2></div><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Email</th><th>Sent</th></tr></thead><tbody>
+      ${inv.map((x) => `<tr><td>${esc(D(x).customer_name || x.summary || x.ref)}</td><td>${esc(FILING[D(x).filing] || '')}</td><td>${esc(D(x).customer_email || '')}</td><td>${esc(ago(x.created_at))}</td></tr>`).join('')}
+    </tbody></table></div><p class="note" style="margin-top:10px">They move to the list above once they sign up with the link we emailed them.</p></section>` : ''}`;
+}
+function resellerNew() {
+  crumb([['Clients', `${BASE}clients/`], ['Start a registration']]);
+  const v = view();
+  v.innerHTML = `${head('Start a registration', 'We email your customer a link from Queen. They add their own details and documents, check everything and pay. Nothing is filed until they approve it.')}
+    <section class="pp-box" style="max-width:620px"><form class="pp-fields" data-ref-form novalidate>
+      <label><span>What do they need?</span><select class="pp-in" name="filing" required>${Object.entries(FILING).map(([f, t]) => `<option value="${f}">${t}</option>`).join('')}</select></label>
+      <label><span>Customer’s full name</span><input class="pp-in" name="name" required minlength="2" maxlength="120" autocomplete="off"></label>
+      <label><span>Customer’s email</span><input class="pp-in" name="email" type="email" required maxlength="200" autocomplete="off"></label>
+      <label><span>Customer’s phone <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="phone" type="tel" maxlength="30" autocomplete="off"></label>
+      <label><span>Note to the customer <span class="pp-c3" style="font-weight:400">(optional)</span></span><textarea class="pp-in" name="note" rows="3" maxlength="500" placeholder="e.g. As we discussed at the branch, this is for your new current account."></textarea></label>
+      <p class="pp-msg"></p>
+      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Email the customer</button><a class="pp-sbtn ghost" href="${BASE}clients/">Cancel</a></div>
+    </form></section>`;
+  const f = $('[data-ref-form]', v), msg = $('.pp-msg', f);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!f.reportValidity()) return;
+    const x = Object.fromEntries(new FormData(f));
+    const btn = $('button[type=submit]', f); btn.disabled = true; msg.textContent = ''; msg.className = 'pp-msg';
+    const { error } = await sb.rpc('enc_referral_invite', { p_partner: S.p.id, p_name: x.name.trim(), p_email: x.email.trim(), p_phone: x.phone.trim(), p_filing: x.filing, p_note: x.note.trim() });
+    if (error) { btn.disabled = false; msg.className = 'pp-msg err'; msg.textContent = friendly(error); return; }
+    delete S.cache.handoffs;
+    f.innerHTML = `<p style="margin:0;font-size:14px;line-height:20px">Sent. ${esc(x.name.trim().split(' ')[0])} will get an email at ${esc(x.email.trim())} with a link to start their ${esc(FILING[x.filing].toLowerCase())} registration. They’re tied to you as soon as they sign up.</p><div class="pp-row"><a class="pp-sbtn acc" href="${BASE}new/">Start another</a><a class="pp-sbtn ghost" href="${BASE}clients/">See clients</a></div>`;
+  });
 }
 function resellerBranding() {
   crumb([['Branding']]);

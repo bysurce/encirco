@@ -343,6 +343,38 @@ export const T = {
       footnote("Not expecting this? You can ignore this email and nothing will be filed for you.").replace("padding:0 0 16px", "padding:0"),
     ] }) };
   },
+  marketerAlert: (r: { full_name: string; email: string; phone: string; bank: string; role?: string; city?: string; volume?: string; note?: string }): Mail => {
+    const subject = `New marketer application: ${r.full_name} (${r.bank})`;
+    return { subject, html: layout({ subject, preheader: `${r.full_name} from ${r.bank} wants to refer customers`, header: { label: "Marketer application", title: "Someone wants to refer customers", subtitle: `${r.full_name} · ${r.bank}` }, blocks: [
+      summary([["Name", r.full_name], ["Email", r.email], ["Phone", r.phone], ["Bank or company", r.bank], ["Role", r.role || ""], ["City", r.city || ""], ["Customers a month", r.volume || ""]]),
+      ...(r.note ? [p(esc(r.note).replace(/\n/g, "<br>"))] : []),
+      button("Review in the admin", `${SITE}/dashboard/ops/partners/#applications`),
+      footnote("Approving them sets their commission, creates their referral link and emails them a sign-in for the Partner portal.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
+  marketerReply: (r: { full_name: string }): Mail => {
+    const subject = "We’ve got your application";
+    return { subject, html: layout({ subject, preheader: "We’ll review it within two working days.", header: { label: "Encirco referrals", title: `Thanks, ${first(r.full_name) || "there"}`, subtitle: "We’ll review your application within two working days." }, blocks: [
+      p(hiLine(r.full_name)),
+      p("Thanks for applying to refer customers to Encirco. Once you’re approved you’ll get:"),
+      checks(["Your own referral link to share with customers", "A sign-in for the Encirco Partner portal, where you can start registrations for customers and follow their progress", "Commission on every paid business name, company and SCUML filing you bring"]),
+      p("We’ll email you as soon as you’re approved. Reply to this email if you have a question."),
+      signoff(),
+    ] }) };
+  },
+  referralInvite: (o: { customer: string; marketer: string; bank?: string; service: string; price?: number; time?: string; note?: string; url: string }): Mail => {
+    const subject = `${o.marketer} started your ${o.service.toLowerCase()} registration`;
+    const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
+    return { subject, html: layout({ subject, preheader: `Finish it online in a few minutes. Nothing is filed until you approve it.`, header: { label: "Registration", title: `Register your ${esc(o.service.toLowerCase())}`, subtitle: o.bank ? `Recommended by ${o.marketer}, ${o.bank}` : `Recommended by ${o.marketer}` }, blocks: [
+      p(`${hiLine(o.customer)} ${by} asked us to help you register your <b>${esc(o.service.toLowerCase())}</b> with the Corporate Affairs Commission. I’m Queen, I’ll guide you through it.`),
+      ...(o.note ? [p(`Their note: “${esc(o.note)}”`)] : []),
+      summary([["Registration", o.service], ["All-in price", o.price ? naira(o.price) : ""], ["Usually ready in", o.time || ""]]),
+      p("Create your Encirco account, add your details and documents, then check everything before you pay. Nothing is filed until you approve it."),
+      button("Start my registration", o.url),
+      queenSign(),
+      footnote("Not expecting this? You can ignore this email. Registrations are filed by The Firm & Exists Partners, CAC-accredited agent no. 4858701.").replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
   contactReply: (o: { name: string; topic: string }): Mail => {
     const subject = "We’ve got your message";
     return { subject, html: layout({ subject, preheader: "A member of the Encirco team will reply within one working day.", header: { label: "Message received", title: `Thanks, ${first(o.name) || "there"}`, subtitle: "We’ll reply within one working day." }, blocks: [
@@ -497,6 +529,23 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       const m = T.contactReply({ name: r.name, topic });
       jobs.push(send({ to: [r.email], tag: "contact-autoreply", idempotencyKey: `contact-reply-${r.id}`, ...m }));
       return Promise.all(jobs);
+    }
+    case "marketer_application": {
+      const s = await settings();
+      const team = s.team_notify_email || s.contact_email;
+      const jobs = [];
+      if (team) jobs.push(send({ to: [team], reply_to: [r.email], tag: "marketer-alert", idempotencyKey: `marketer-alert-${r.id}`, ...T.marketerAlert(r) }));
+      jobs.push(send({ to: [r.email], tag: "marketer-reply", idempotencyKey: `marketer-reply-${r.id}`, ...T.marketerReply(r) }));
+      return Promise.all(jobs);
+    }
+    case "referral_invite": {
+      const c = (e.context || {}) as Record<string, string>;
+      if (!c.to || !c.code) throw new Error("referral invite missing details");
+      const { data: pr } = await db.from("enc_filing_prices").select("service, total_ngn, typical_time").eq("slug", c.filing).maybeSingle();
+      const service = c.filing === "company" ? "Limited company" : c.filing === "scuml" ? "SCUML certificate" : "Business name";
+      const m = T.referralInvite({ customer: c.customer, marketer: c.marketer, bank: c.bank || undefined, service, price: pr?.total_ngn, time: pr?.typical_time, note: c.note || undefined,
+        url: `${SITE}/r/${encodeURIComponent(c.code)}?f=${encodeURIComponent(c.filing)}` });
+      return send({ to: [c.to], from: QUEEN, tag: "referral-invite", idempotencyKey: `referral-invite-${r.id}`, ...m });
     }
     case "newsletter_welcome":
       return send({ to: [r.email], from: QUEEN, tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter({ unsub: unsubUrl(r.unsub_token) }) });

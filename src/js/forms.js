@@ -100,3 +100,64 @@ if (unsub) {
       .catch(() => fail('We couldn’t unsubscribe you', 'Check your connection and reload this page, or email hello@encir.co.'));
   }
 }
+
+// ---------- Referrals (encir.co/r/<code>, ?ref=<code>, encir.co/refer) ----------
+// First link wins for 60 days. The app ties the account to the marketer after sign-in (enc_claim_referral).
+const REF_KEY = 'enc-ref';
+const rpc = (fn, body) => fetch(`${cfg.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+(function captureRef() {
+  const m = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})\/?$/i);
+  const code = (m ? m[1] : new URLSearchParams(location.search).get('ref') || '').toLowerCase();
+  if (!/^[a-z0-9-]{3,40}$/.test(code)) return;
+  try {
+    const old = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+    if (!old || Date.now() - old.at > 60 * 864e5) localStorage.setItem(REF_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch { /* storage off */ }
+}());
+
+const refPage = document.querySelector('.js-ref');
+if (refPage) {
+  const m = location.pathname.match(/^\/r\/([a-z0-9-]{3,40})\/?$/i);
+  const f = new URLSearchParams(location.search).get('f');
+  const pick = f && refPage.querySelector(`[data-ref-f="${CSS.escape(f)}"]`);
+  if (pick) pick.classList.add('on');
+  if (m && ready) {
+    rpc('enc_referral_lookup', { p_code: m[1] }).then((d) => {
+      if (!d || !d.name) return;
+      const who = d.bank ? `${d.name} from ${d.bank}` : d.name;
+      refPage.querySelector('[data-ref-tag]').textContent = `Recommended by ${who}`;
+      refPage.querySelector('[data-ref-h]').textContent = pick ? `${d.name.split(' ')[0]} started your ${pick.querySelector('h3').textContent.toLowerCase()} registration.` : `${d.name.split(' ')[0]} recommended Encirco to register your business.`;
+    }).catch(() => {});
+  }
+}
+
+const referForm = document.querySelector('.js-refer');
+if (referForm) {
+  const msg = referForm.querySelector('.form-msg');
+  referForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!referForm.reportValidity()) return;
+    const v = Object.fromEntries(new FormData(referForm));
+    const t = (x) => (x || '').trim() || null;
+    const btn = referForm.querySelector('button[type=submit]');
+    btn.disabled = true; msg.className = 'form-msg'; msg.textContent = '';
+    try {
+      await insert('enc_marketer_applications', { full_name: v.full_name.trim(), email: v.email.trim().toLowerCase(), phone: v.phone.trim(), bank: v.bank.trim(), role: t(v.role), city: t(v.city), volume: t(v.volume), note: t(v.note) });
+      referForm.innerHTML = `<div class="form-stack"><h2 class="t-h2">Thanks, ${escapeHtml(v.full_name.trim().split(' ')[0])}.</h2><p class="c-2">We’ve got your application and will reply to ${escapeHtml(v.email.trim())} within two working days. Once you’re approved you’ll get your referral link and a sign-in for the Partner portal.</p><p><a class="btn btn-secondary btn-sm" href="/">Back to home</a></p></div>`;
+    } catch {
+      btn.disabled = false;
+      msg.className = 'form-msg err';
+      msg.textContent = 'Your application wasn’t sent. Check your connection and try again, or email hello@encir.co.';
+    }
+  });
+}
+
+// The commission rate on /refer comes from Site settings (refer_commission_pct); without one it just says "commission".
+const rateEls = document.querySelectorAll('[data-refer-rate]');
+if (rateEls.length && ready) {
+  fetch(`${cfg.url}/rest/v1/enc_site_settings?key=eq.refer_commission_pct&select=value`, { headers: restHeaders(cfg.key) })
+    .then((r) => r.json()).then((rows) => {
+      const pct = Number(String(rows?.[0]?.value || '').replace('%', '').trim());
+      if (pct > 0) rateEls.forEach((el) => { el.textContent = `${pct}% commission`; });
+    }).catch(() => {});
+}

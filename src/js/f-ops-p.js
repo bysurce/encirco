@@ -118,8 +118,22 @@ function hDetail(x) {
     <form class="op-form" data-oppform="hostatus" data-id="${x.id}"><label>Update status</label><div class="op-in"><select name="status">${Object.entries(HSTAT).map(([k, t]) => `<option value="${k}"${k === x.status ? ' selected' : ''}>${t}</option>`).join('')}</select>${di('down', 14)}</div><div class="op-in"><input name="note" maxlength="300" placeholder="Note for the timeline (optional)"></div><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="submit" style="align-self:flex-start">Save status</button></form></div>`;
 }
 
+
+// Bank marketers apply on encir.co/refer. Approving creates a reseller with a referral code, then emails them a
+// set-password link for the Partner portal (enc-admin-users). Declining just marks the application.
+function appsCard(rows, rate, ad) {
+  const pend = rows.filter((x) => x.status === 'pending');
+  if (!rows.length) return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketer applications</h2></div><p style="margin:0;font-size:13px;color:var(--m)">No applications yet. Bankers and marketers apply on <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a>.</p></div>`;
+  const st = (x) => (x.status === 'approved' ? sp('g', 'Approved') : x.status === 'declined' ? sp('', 'Declined') : sp('b', 'New'));
+  const act = (x) => (x.status !== 'pending' || !ad ? '' : `<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="op-in" style="width:84px;min-height:30px"><input data-mpct inputmode="decimal" value="${esc(rate)}" placeholder="%" aria-label="Commission % for ${esc(x.full_name)}"></div><button class="b b-blue b-sm" type="button" data-opp="mapprove" data-id="${x.id}">Approve</button><button class="b b-line b-sm" type="button" data-opp="mdecline" data-id="${x.id}">Decline</button></div>`);
+  return `<div class="op-card" id="applications"><div class="opp-ch"><h2>Marketer applications</h2>${pend.length ? sp('b', `${pend.length} new`) : ''}</div>
+    <p style="margin:0;font-size:13px;color:var(--m)">From <a href="/refer/" target="_blank" rel="noopener">encir.co/refer</a>. Approving sets their commission, creates their referral link and emails them a sign-in for the Partner portal.</p>
+    ${tbl([['Applicant'], ['Bank or company'], ['Contact', 'hm'], ['A month', 'hm'], ['Applied', 'hm'], ['Status'], ['', 'r']], rows.map((x) => `<tr>${td(`${esc(x.full_name)}${x.role ? `<small style="display:block;color:var(--m)">${esc(x.role)}${x.city ? ` · ${esc(x.city)}` : ''}</small>` : ''}`, 'k')}${td(esc(x.bank))}${td(`${esc(x.email)}<small style="display:block;color:var(--m)">${esc(x.phone)}</small>`, 'hm')}${td(esc(x.volume || '—'), 'hm')}${td(`${age(x.created_at)} ago`, 'hm')}${td(st(x))}${td(act(x), 'r')}</tr>`), '')}</div>`;
+}
+
 // ---------- AD20 · Partners & API ----------
 async function partners() {
+  const [apps, rate] = await Promise.all([q(sb.from('enc_marketer_applications').select('*').order('created_at', { ascending: false }).limit(200)), q(sb.from('enc_site_settings').select('value').eq('key', 'refer_commission_pct'))]);
   const [p, m, h, c, k] = await Promise.all([q(sb.from('enc_partners').select('*').order('kind').order('name')), q(sb.from('enc_partner_members').select('partner_id, user_id, name, role')), q(sb.from('enc_handoffs').select('id, partner_id, status, created_at, due_at, partner:enc_partners(sla_hours)').limit(5000)), q(sb.from('enc_partner_commissions').select('partner_id, business_id, amount_ngn, status').limit(5000)), q(sb.from('enc_api_keys').select('partner_id, env, revoked_at, last_used_at').limit(2000))]);
   const ps = p.rows; P.partners = ps;
   const of = (rows, id) => rows.filter((x) => x.partner_id === id);
@@ -148,7 +162,7 @@ async function partners() {
       <label class="opp-f"><span>Commission % (resellers)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 10"></div></label>
       <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-invite">Cancel</button><button class="b b-blue b-sm" type="submit">Add partner</button></div></form></div>` : '';
   shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}
-    ${noTables(p.err)}${invite}
+    ${noTables(p.err)}${invite}${appsCard(apps.rows, Number(String(rate.rows[0]?.value || '').replace('%', '')) || '', ad)}
     <div class="op-kpis">${kpi('Banks', none ? '—' : N(banks.length), none ? 'None yet' : banks.some((x) => x.status !== 'active') ? `${banks.filter((x) => x.status !== 'active').length} not active` : banks.length ? 'All active' : 'None yet', !none && banks.length && banks.every((x) => x.status === 'active') ? 'g' : '')}${kpi('Resellers', none ? '—' : N(res.length), none || !res.length ? 'None yet' : `${big(res.reduce((s, x) => s + due(x.id), 0))} commission due`)}${kpi('Developers', none ? '—' : N(devs.length), none || !devs.length ? 'None yet' : pl(liveKeys.length, 'live API key'))}${kpi('Portal logins today', '—', 'Not tracked yet')}</div>
     ${tbl([['Partner'], ['Type', 'hm'], ['Contact', 'hm'], ['Activity'], ['Access', 'hm'], ['Status']], ps.map((x) => `<tr data-href="${B()}partners/${x.id}/">${td(esc(x.name), 'k')}${td(KIND[x.kind] || esc(x.kind), 'hm')}${td(esc(contact(x)), 'hm')}${td(esc(activity(x)))}${td(x.kind === 'developer' ? 'API' : 'Portal', 'hm')}${td(status(x))}</tr>`), 'No partners yet. Banks, resellers and developers you add will appear here.')}
     <div class="opp-acc"><div><b>Bank access</b><small>Request inbox, KYC pack download, mark done, account number</small></div><div><b>Reseller access</b><small>Clients, orders, commission &amp; payouts</small></div><div><b>Developer access</b><small>API keys, MCP server, webhooks, logs, usage</small></div></div>`, 'opp');
@@ -376,6 +390,28 @@ document.addEventListener('click', async (e) => {
     if (W.oppRev !== b.dataset.id) { W.oppRev = b.dataset.id; b.textContent = 'Click again to revoke'; return; }
     W.oppRev = null; b.disabled = true;
     try { const [kk] = await must(sb.from('enc_api_keys').update({ revoked_at: new Date().toISOString() }).eq('id', b.dataset.id).select('prefix')); await audit(`API key ${kk.prefix}… revoked`, null, 'Partners'); C().toast('Key revoked.'); rerender(); } catch (err) { b.disabled = false; b.textContent = 'Revoke'; pageMsg(err); }
+    return;
+  }
+  if (a === 'mapprove' || a === 'mdecline') {
+    const row = b.closest('tr');
+    if (a === 'mdecline') {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Decline?'; return; }
+      b.disabled = true;
+      try { const [x] = await must(sb.from('enc_marketer_applications').update({ status: 'declined', reviewed_at: new Date().toISOString(), reviewed_by: O.me?.user_id || null }).eq('id', b.dataset.id).select('full_name')); await audit(`Marketer application declined · ${x.full_name}`, null, 'Partners'); C().toast('Application declined.'); rerender(); } catch (err) { b.disabled = false; C().toast(friendly(err)); }
+      return;
+    }
+    const pct = Number(String($('[data-mpct]', row)?.value || '').replace('%', '').trim());
+    if (!(pct > 0 && pct <= 50)) return C().toast('Set their commission first, between 0.1% and 50%.');
+    b.disabled = true; b.textContent = 'Approving…';
+    try {
+      const { data, error } = await sb.rpc('enc_marketer_approve', { p_app: b.dataset.id, p_pct: pct });
+      if (error) throw error;
+      const r = await sb.functions.invoke('enc-admin-users', { body: { action: 'add_person', kind: 'partner', email: data.email, name: data.name, method: 'invite', partner_id: data.partner_id, partner_role: 'owner' } });
+      await audit(`Marketer approved · ${data.name} at ${pct}% · encir.co/r/${data.code}`, null, 'Partners');
+      if (r.error || r.data?.error) C().toast(`Approved, but the sign-in email didn’t go out (${r.data?.error || friendly(r.error)}). Give them access from the partner page.`);
+      else C().toast(`Approved. ${data.name} gets an email to set their Partner portal password. Their link: encir.co/r/${data.code}`);
+      rerender();
+    } catch (err) { b.disabled = false; b.textContent = 'Approve'; C().toast(friendly(err)); }
     return;
   }
   if (a === 'pstatus') {

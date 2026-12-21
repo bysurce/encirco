@@ -509,7 +509,18 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   reveal();
   confirmPayment();
   installChat(CTX);
+  claimReferral();
 }());
+// Came through a marketer's link (encir.co/r/<code>)? Tie this account to them once, then forget the link.
+async function claimReferral() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem('enc-ref') || 'null'); } catch { return; }
+  if (!r?.code) return;
+  try { localStorage.removeItem('enc-ref'); } catch { /* storage off */ }
+  if (D.profile.referred_by || Date.now() - (r.at || 0) > 60 * 864e5) return;
+  const { data } = await sb.rpc('enc_claim_referral', { p_code: r.code });
+  if (data) D.profile.referred_by = true;
+}
 // First paint after loading: the logo fades away while the whole app eases in, instead of a hard cut.
 function reveal() {
   const sk = view.querySelector('.mo-sk');
