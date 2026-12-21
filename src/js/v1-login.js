@@ -97,12 +97,12 @@ const VIEWS = {
     const A = S.access || {};
     const p = A.partners?.[0];
     const KIND = { bank: 'Bank', reseller: 'Reseller', developer: 'Developer' };
-    const opts = [['app', 'Home', 'Encirco app', 'Your businesses and filings'],
+    const opts = [...(A.app !== false ? [['app', 'Home', 'Encirco app', 'Your businesses and filings']] : []),
       ...(p ? [['partner', 'Link', 'Partner portal', `${esc(p.name)} · ${KIND[p.kind] || 'Partner'}`]] : []),
       ...(A.staff ? [['admin', 'Shield', 'Admin console', 'God mode · everything on Encirco']] : [])];
     return shell(`${head('Where to, today?', 'Your account has more than one view. You can switch any time from the menu at the top left.')}
     <div class="si-opts" role="radiogroup" aria-label="Where to go">${opts.map(([k, i, t, s]) => `<label class="si-opt"><input type="radio" name="where" value="${k}"${S.choice === k ? ' checked' : ''}>${ic(i, 22)}<span class="t"><b>${t}</b><small>${s}</small></span>${ic('Chevron right', 18)}</label>`).join('')}</div>
-    <div class="si-center">${cb('always', 'Always open the Encirco app', false)}</div>
+    ${A.app !== false ? `<div class="si-center">${cb('always', 'Always open the Encirco app', false)}</div>` : ''}
     <button class="k-btn primary md block" type="submit" data-go>Continue</button>`);
   },
 };
@@ -116,8 +116,18 @@ async function afterSignIn() {
   if (!always) {
     let data = null;
     try { ({ data } = await sb.rpc('enc_my_access')); } catch { /* go to the app */ }
-    S.access = data;
-    if (data && (data.staff || data.partners?.length)) return go('choose');
+    if (data) {
+      // Only the Encirco app → straight to the dashboard. More than one place (partner portal, admin) → let them pick.
+      // Someone with only a partner account (e.g. a marketer who never set up the app) goes straight to the portal.
+      const { data: { session: ss } } = await sb.auth.getSession();
+      const { data: pr } = ss ? await sb.from('enc_profiles').select('onboarded_at').eq('id', ss.user.id).maybeSingle() : { data: null };
+      data.app = Boolean(pr?.onboarded_at) || (!data.staff && !data.partners?.length);
+      S.access = data;
+      const places = (data.app ? 1 : 0) + (data.partners?.length ? 1 : 0) + (data.staff ? 1 : 0);
+      if (places > 1) { S.choice = data.app ? 'app' : data.partners?.length ? 'partner' : 'admin'; return go('choose'); }
+      if (!data.app && data.partners?.length) return location.replace(DEST.partner);
+      if (!data.app && data.staff) return location.replace(DEST.admin);
+    }
   }
   location.replace('/dashboard/');
 }
@@ -288,7 +298,7 @@ const BIND = {
     f.addEventListener('change', () => { S.choice = f.where.value; });
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      if (f.always.checked) { try { localStorage.setItem('enc-open-app', '1'); } catch { /* storage off */ } location.replace(DEST.app); return; }
+      if (f.always?.checked) { try { localStorage.setItem('enc-open-app', '1'); } catch { /* storage off */ } location.replace(DEST.app); return; }
       location.replace(DEST[f.where.value] || DEST.app);
     });
     $$('.si-opt').forEach((o) => o.addEventListener('dblclick', () => f.requestSubmit()));
