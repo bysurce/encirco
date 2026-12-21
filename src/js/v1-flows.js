@@ -310,22 +310,9 @@ function newFlow(B, f, step) {
   }
   // review: everything they entered, section by section, with a way back to change each part.
   const ds = d.directors || [];
-  const tot = Number(d.share_capital) || 1000000;
   const pay = f?.payment_status && f.payment_status !== 'unpaid';
   if (f && C.docsFor !== f.id) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
-  const hasDoc = (p, k) => (C.docsCache || []).some((x) => x.person === pname(p) && x.kind === k);
   const sec = (title, step2, body) => `<section class="cd2 rv1"><div class="rv1-h"><b>${title}</b>${pay ? '' : `<a class="k-btn ghost sm" href="${href(step2)}" data-link>${ic('Edit', 14)}Edit</a>`}</div>${body}</section>`;
-  const mask = (n) => (n ? `•••••••${String(n).slice(-4)}` : '—');
-  const home = (p) => [[p.house, p.street].filter(Boolean).join(' '), p.city, p.res_state, p.country].filter(Boolean).join(', ');
-  const person = (p) => {
-    const [tc, tt] = stateTag(p);
-    const waiting = p.invite?.status === 'invited';
-    return `<div class="rv1-p"><div class="rv1-ph"><span class="av1 s36">${esc(C.initials(pname(p) || '?'))}</span><span class="c"><b>${esc(pname(p))}</b><small>${esc(roleLine(p, co))}</small></span><span class="k-pill ${tc}">${tt}</span></div>
-      ${waiting ? `<p class="rv1-w">${ic('Mail', 14)}Waiting for ${esc(p.first || 'them')} to add their details. Invite sent to ${esc(p.email)}.</p>` : `<div class="rv1-g">
-        ${dt('Date of birth', esc(p.dob ? dmy(p.dob) : '—'))}${dt('Nationality', esc(p.nationality || '—'))}${p.origin ? dt('State or country of origin', esc(p.origin)) : ''}${p.gender ? dt('Gender', esc(p.gender)) : ''}${p.occupation ? dt('Occupation', esc(p.occupation)) : ''}
-        ${dt('Phone', esc(p.phone || '—'))}${dt('Email', esc(p.email || '—'))}${dt('NIN', esc(mask(p.nin)))}${dt('Home address', esc(home(p) || '—'))}
-        ${dt('NIN slip', hasDoc(p, 'nin') ? 'Uploaded' : '<span class="rv1-m">Not uploaded yet</span>')}${dt('Signature', hasDoc(p, 'signature') ? 'Uploaded' : '<span class="rv1-m">Not uploaded yet</span>')}</div>`}</div>`;
-  };
   const probs = [checkPeople(ds, co)].filter(Boolean);
   if (!d.address?.state) probs.push('Add the state of the registered address in Business details.');
   if (co && (d.names || []).some((n) => !/\b(limited|ltd\.?)\s*$/i.test(String(n).trim()))) probs.push('The company name must end with “Limited”.');
@@ -335,9 +322,7 @@ function newFlow(B, f, step) {
     html: `<div class="fl1">${steps('New registration', S, 'review', () => true, f ? href : null)}<form class="fm1" novalidate data-flow><h1>Review and pay</h1>
       <p class="lead">Check everything below before you pay. This is what we send to the Corporate Affairs Commission.</p>
       ${probs.length ? `<div class="rv1-x">${ic('Warning circle', 18)}<div><b>Fix ${probs.length === 1 ? 'this' : 'these'} before you pay</b>${probs.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>` : ''}
-      ${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
-      ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
-      ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc(secOf(d.secretary) ? (d.secretary.kind === 'director' ? `${pname(ds.find((p) => p.id === d.secretary.person_id) || {}) || 'A director'} (director)` : `${d.secretary.name}${d.secretary.phone ? ', ' + d.secretary.phone : ''}`) : 'None added')) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}
+      ${regSections(d, co, C.docsCache || [], sec)}
       ${waiting.length ? note('Bell', `You can pay now. We file once ${waiting.map((p) => esc(p.first || p.email)).join(' and ')} ${waiting.length === 1 ? 'has' : 'have'} added their details, and remind them every day.`) : ''}
       <section class="cd2 rv1"><div class="rv1-h"><b>Payment</b></div>
       ${pr ? `<div class="av2"><span style="color:var(--text-secondary)">Price, all in</span><span>${N(pr.list_ngn ?? pr.total_ngn)}</span></div>${pr.discount_ngn ? `<div class="av2"><span style="color:var(--text-secondary)">${esc(pr.discount_label)}</span><span style="color:var(--text-success)">−${N((pr.list_ngn ?? pr.total_ngn) - pr.total_ngn)}</span></div>` : ''}<div class="av2" style="font-size:16px;font-weight:500"><span>Total</span><span>${N(pr.total_ngn)}</span></div>` : ''}
@@ -508,6 +493,43 @@ function bindFlow(B, f, step, S) {
   });
 }
 
+// What was entered on a registration, section by section. The review step (with Edit links) and the
+// record's Submission tab (read-only, with the uploaded files) both use it, so they always match.
+function regSections(d, co, docs, sec, files = false) {
+  const ds = d.directors || [];
+  const tot = Number(d.share_capital) || 1000000;
+  const docOf = (p, k) => docs.find((x) => x.person === pname(p) && x.kind === k);
+  const mask = (n) => (n ? `•••••••${String(n).slice(-4)}` : '—');
+  const home = (p) => [[p.house, p.street].filter(Boolean).join(' '), p.city, p.res_state, p.country].filter(Boolean).join(', ');
+  const up = (p, k) => { const x = docOf(p, k); if (!x) return '<span class="rv1-m">Not uploaded yet</span>'; return files ? `Uploaded <button class="k-btn ghost sm" type="button" data-open="${esc(x.path)}">Open</button>` : 'Uploaded'; };
+  const person = (p) => {
+    const [tc, tt] = stateTag(p);
+    const waiting = p.invite?.status === 'invited';
+    return `<div class="rv1-p"><div class="rv1-ph"><span class="av1 s36">${esc(C.initials(pname(p) || '?'))}</span><span class="c"><b>${esc(pname(p))}</b><small>${esc(roleLine(p, co))}</small></span><span class="k-pill ${tc}">${tt}</span></div>
+      ${waiting ? `<p class="rv1-w">${ic('Mail', 14)}Waiting for ${esc(p.first || 'them')} to add their details. Invite sent to ${esc(p.email)}.</p>` : `<div class="rv1-g">
+        ${dt('Date of birth', esc(p.dob ? dmy(p.dob) : '—'))}${dt('Nationality', esc(p.nationality || '—'))}${p.origin ? dt('State or country of origin', esc(p.origin)) : ''}${p.gender ? dt('Gender', esc(p.gender)) : ''}${p.occupation ? dt('Occupation', esc(p.occupation)) : ''}
+        ${dt('Phone', esc(p.phone || '—'))}${dt('Email', esc(p.email || '—'))}${dt('NIN', esc(mask(p.nin)))}${dt('Home address', esc(home(p) || '—'))}
+        ${dt('NIN slip', up(p, 'nin'))}${dt('Signature', up(p, 'signature'))}</div>`}</div>`;
+  };
+  return `${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
+      ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
+      ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc(secOf(d.secretary) ? (d.secretary.kind === 'director' ? `${pname(ds.find((p) => p.id === d.secretary.person_id) || {}) || 'A director'} (director)` : `${d.secretary.name}${d.secretary.phone ? ', ' + d.secretary.phone : ''}`) : 'None added')) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}`;
+}
+
+// Read-only copy of what was sent, for the record's Submission tab (customers, and marketers in the portal).
+const roSec = (title, _step, body) => `<section class="cd2 rv1"><div class="rv1-h"><b>${title}</b></div>${body}</section>`;
+function submissionBody(f, x, cfg) {
+  const d = f.data || {};
+  const c = d.customer;
+  const who = c ? roSec('Customer', '', `${dt('Name', esc(c.name || '—'))}${dt('Email', esc(c.email || '—'))}${c.phone ? dt('Phone', esc(c.phone)) : ''}`) : '';
+  const sent = f.submitted_at ? `<p class="lead">Sent on ${esc(dmy(f.submitted_at))}. To change anything, message Queen.</p>` : '<p class="lead">To change anything, message Queen.</p>';
+  if (REG.includes(f.filing_slug)) return `<h2>What you sent</h2>${sent}${who}${regSections(d, f.filing_slug === 'company', x.docs, roSec, true)}`;
+  const rows = (cfg.submission || cfg.review)?.(d, f) || [];
+  const files = x.docs.filter((y) => y.kind !== 'cert');
+  return `<h2>What you sent</h2>${sent}${who}${rows.length ? roSec('Details', '', rows.map(([k, v]) => dt(k, esc(v))).join('')) : ''}
+    ${roSec('Files', '', files.map((y) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(y.name)}</b><small>Uploaded ${esc(dm(y.created_at))}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(y.path)}">Open</button></div>`).join('') || '<p class="lead">No files uploaded.</p>')}`;
+}
+
 function submitted(B, f, cfg) {
   const p = f.payment_status;
   return {
@@ -539,7 +561,7 @@ function record(B, f, tab, cfg) {
   const X = C.extra?.[f.id];
   if (!X) { loadExtra(f).then((x) => { C.extra = { ...(C.extra || {}), [f.id]: x }; C.render(); }); }
   const x = X || { events: [], docs: [], msgs: [], nc: null };
-  const tabs = [['overview', 'Overview'], ['documents', 'Documents'], ['payments', 'Payments'], ['activity', 'Activity']];
+  const tabs = [['overview', 'Overview'], ['submission', 'Submission'], ['documents', 'Documents'], ['payments', 'Payments'], ['activity', 'Activity']];
   const T = tabs.some((t) => t[0] === tab) ? tab : 'overview';
   const tl = cfg.timeline(f, x);
   const act = [...x.events.map((e) => ({ t: e.title, at: e.created_at })), ...x.msgs.map((m) => ({ t: `${m.sender === 'customer' ? 'You' : m.author_name || 'Your agent'}: ${m.body}`, at: m.created_at }))].sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -552,6 +574,8 @@ function record(B, f, tab, cfg) {
     body = `${C.payBox(f)}${queryCards(x.fq || [])}${q && !(x.fq || []).length ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
       <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from Queen and the Corporate Affairs Commission appear here.</p>'}`;
+  } else if (T === 'submission') {
+    body = X ? submissionBody(f, x, cfg) : '<p class="em1">Loading…</p>';
   } else if (T === 'documents') {
     body = `<h2>Documents</h2>${x.docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(d.name)}</b><small>${esc(d.mime?.includes('pdf') ? 'PDF' : 'File')}${d.size_bytes ? `, ${Math.round(d.size_bytes / 1024)} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="em1">Your certificate and CAC documents appear here once issued.</p>'}`;
   } else if (T === 'payments') {
