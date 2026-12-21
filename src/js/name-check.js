@@ -1,5 +1,5 @@
 // Business name checker (Figma W13). It checks a name against CAC's published naming rules in the browser.
-// It cannot see the CAC register, so it never claims a name is free: the official search happens when you reserve.
+// It cannot see the CAC register, so it never claims a name is free: the official search happens when you register.
 (() => {
   const f = document.querySelector('[data-nc]'); if (!f) return;
   const out = f.querySelector('[data-res]');
@@ -24,7 +24,7 @@
       [mislead.length ? 'bad' : 'ok', mislead.length ? `Suggests a link to ${mislead.map((w) => w.trim().toUpperCase()).join(', ')}` : 'Nothing misleading', mislead.length ? 'Names that suggest a link to a government body are refused.' : 'No link to government bodies or public figures'],
       [consent.length ? 'warn' : 'ok', consent.length ? `Needs consent: ${consent.map((w) => w[0].toUpperCase() + w.slice(1)).join(', ')}` : 'No restricted words', consent.length ? 'CAC needs a letter from the right body for this word. Your agent tells you which.' : 'Words like Federal, Bank or Insurance need consent'],
       [short || generic ? 'warn' : 'ok', short ? 'Very short name' : generic ? 'Only one distinctive word' : 'Distinctive enough', short || generic ? 'Single common words are often taken. Adding a second word helps.' : 'Names with two distinctive words pass more often'],
-      ['warn', 'Exact and similar names', 'This tool can’t see the CAC register. Your agent runs the official search when you reserve, before anything is filed.'],
+      ['warn', 'Exact and similar names', 'This tool can’t see the CAC register. Your agent runs the official CAC search when you register, before anything is filed.'],
     ];
     const bad = rows.some((r) => r[0] === 'bad'), warns = rows.slice(0, 4).filter((r) => r[0] === 'warn').length;
     const base = name.replace(/\b(limited|ltd)\.?$/i, '').trim();
@@ -34,8 +34,8 @@
   function draw(r) {
     const head = r.bad ? [BAD, 'bad', `${esc(r.full)} breaks a CAC rule`] : r.warns ? [WARN, 'warn', `${esc(r.full)} needs a closer look`] : [OK, 'ok', `${esc(r.full)} passes CAC’s naming rules`];
     out.innerHTML = `<div class="l ${head[1]}"><div class="h">${head[0]}<b>${head[2]}</b></div>${r.rows.map(([t, a, b]) => `<div class="row ${t}">${t === 'ok' ? OK : t === 'bad' ? BAD : WARN}<span><b>${esc(a)}</b><small>${esc(b)}</small></span></div>`).join('')}</div>
-      <div class="r"><b class="t">Reserve it before someone else does</b><p>We hold the name for 60 days while you get your documents ready.</p><div class="p"><span>Price, all in</span><span>₦4,000</span></div>
-      <a class="w-btn w-btn-acc w-btn-lg" href="/signup/?need=${f.kind.value === 'co' ? 'company' : 'business-name'}&amp;name=${encodeURIComponent(r.base)}">Reserve this name</a>
+      <div class="r"><b class="t">Register it with Encirco</b><p>Reserving the name with CAC is the first step of your registration, included in the price.</p><div class="p"><span>${f.kind.value === 'co' ? 'Limited company' : 'Business name'}, all in</span><span>${f.kind.value === 'co' ? '₦50,000' : '₦40,000'}</span></div>
+      <a class="w-btn w-btn-acc w-btn-lg" href="/signup/?need=${f.kind.value === 'co' ? 'company' : 'business-name'}&amp;name=${encodeURIComponent(r.base)}">Register this name</a>
       <small>Or try one of these</small><div class="chips">${r.alts.map((a) => `<button type="button" data-alt="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>`;
     out.hidden = false;
   }
