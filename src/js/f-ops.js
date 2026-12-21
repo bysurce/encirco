@@ -110,11 +110,11 @@ const svc = (f) => ({ company: 'Incorporation', 'business-name': 'Business name'
 const DOCKIND = { nin: 'NIN slip', signature: 'Signature', photo: 'Passport photo', id: 'ID', nin_slip: 'NIN slip', owner_id: 'Owner ID', cac: 'CAC certificate', status: 'Status report', memart: 'MEMART', tin_slip: 'TIN slip', certificate: 'Certificate', logo: 'Logo', mark: 'Mark image' };
 // Files the team uploads when a filing is approved: [input name, label, required, vault folder, kind].
 const APPROVE_FILES = {
-  company: [['cert', 'Certificate of incorporation', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', false, 'Tax', 'tin'], ['status', 'Status report', false, 'Incorporation', 'status'], ['memart', 'MEMART', false, 'Incorporation', 'memart']],
-  'business-name': [['cert', 'Certificate of registration', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', false, 'Tax', 'tin'], ['status', 'Status report', false, 'Incorporation', 'status']],
+  company: [['cert', 'Certificate of incorporation', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', true, 'Tax', 'tin'], ['status', 'Status report', true, 'Incorporation', 'status'], ['memart', 'MEMART', true, 'Incorporation', 'memart']],
+  'business-name': [['cert', 'Certificate of registration', true, 'Incorporation', 'cert'], ['tin', 'TIN slip', true, 'Tax', 'tin'], ['status', 'Status report', true, 'Incorporation', 'status'], ['memart', 'MEMART', true, 'Incorporation', 'memart']],
   scuml: [['cert', 'SCUML certificate', true, 'Licences & permits', 'scuml']],
   trademark: [['cert', 'Trademark acknowledgement', true, 'Trademarks', 'trademark']],
-  _: [['cert', 'Certificate or acknowledgement', false, 'Incorporation', 'cert']],
+  _: [['cert', 'Certificate or acknowledgement', true, 'Incorporation', 'cert']],
 };
 const agency = (f) => ({ scuml: 'EFCC', trademark: 'Trademarks Registry' }[f.filing_slug] || 'CAC');
 const sla = (slug) => { const t = price(slug).typical_time || ''; const n = Number((t.match(/(\d+)\s*(?:days|day)/) || t.match(/–(\d+)/) || [])[1]) || 5; return /month/.test(t) ? n * 30 : n; };
@@ -316,7 +316,7 @@ async function caseView(id) {
     ['Documents checked', 'Customer sees “Documents checked”', idsOk, `<p class="op-sub">${D_.filter((x) => x.verified).length} of ${D_.length} verified. Open and verify each one under Documents below${people.length ? ', and make sure every person has a NIN slip, passport photo and signature' : ''}.</p>`],
     ...(reg ? [['Name reserved with CAC', 'Customer sees “Name reserved” and gets an email', nameDone, nameDone ? `<p class="op-sub">${esc(d.reserved_name || NC?.reserved_name || '')}${NC?.reservation_no ? ` · ${esc(NC.reservation_no)}` : ''}</p>` : nameForm]] : []),
     [`Filed with ${agency(f)}`, `Customer sees “Filed with ${agency(f)}”`, filedDone, filedDone ? `<p class="op-sub">${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : 'Filed'}</p>` : filedAct || `<p class="op-sub">Do the steps above first.</p>`],
-    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', 'Customer sees it’s done and gets the certificate', st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and document uploads (certificate, TIN slip, status report${f.filing_slug === 'company' ? ', MEMART' : ''}) appear here.</p>`],
+    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', 'Customer sees it’s done and gets the certificate', st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and document uploads (certificate, TIN slip, status report, MEMART) appear here.</p>`],
   ];
   const curStep = STEPS.findIndex((x) => !x[2]);
   const stepsHtml = `<div class="op-card op-steps"><h2 class="op-ct">Steps</h2>${STEPS.map(([t, sub, done, body], i) => `<div class="op-step ${done ? 'done' : i === curStep ? 'cur' : 'later'}"><span class="n">${done ? di('checkc', 16) : i + 1}</span><div class="c"><b>${esc(t)}</b><small>${esc(sub)}</small>${done ? body : `<div class="op-stepbody">${body}</div>`}</div></div>`).join('')}</div>`;
@@ -922,7 +922,10 @@ document.addEventListener('submit', async (e) => {
     if (k === 'approve') {
       const rc = String(fd.get('rc') || '').trim();
       if (['company', 'business-name'].includes(f.filing_slug) && !rc) throw new Error('Enter the registration number.');
-      const ups = (APPROVE_FILES[f.filing_slug] || APPROVE_FILES._).map(([n, t, , folder, kind]) => ({ file: fd.get(n), t, folder, kind })).filter((x) => x.file && x.file.size);
+      const all = (APPROVE_FILES[f.filing_slug] || APPROVE_FILES._).map(([n, t, req, folder, kind]) => ({ file: fd.get(n), t, req, folder, kind }));
+      const missing = all.filter((x) => x.req && !(x.file && x.file.size)).map((x) => x.t);
+      if (missing.length) throw new Error(`Upload the ${missing.join(', ')}.`);
+      const ups = all.filter((x) => x.file && x.file.size);
       for (const x of ups) if (x.file.size > 10485760 || !/^(application\/pdf|image\/(png|jpeg|webp))$/.test(x.file.type)) throw new Error(`${x.t}: upload a PDF, JPG or PNG under 10 MB.`);
       for (const x of ups) {
         const ext = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[x.file.type];
