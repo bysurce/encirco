@@ -750,6 +750,10 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       const to = (await Promise.all((mem ?? []).map(async (x) => (await db.auth.admin.getUserById(x.user_id)).data?.user?.email))).filter(Boolean) as string[];
       return Promise.all(to.map((x) => send({ to: [x], from: QUEEN, tag: "payout-decided", idempotencyKey: `payout-dec-${r.id}-${x}`, ...m })));
     }
+    case "new_signup": {
+      const m = T.partnerAlert({ title: `New sign-up: ${r.email || "someone"}`, label: "New sign-up", line: `${r.name || r.email || "Someone"} just created an Encirco account.`, rows: [["Email", r.email || ""], ["Name", r.name || ""], ["Signed up with", r.provider === "email" ? "Email" : String(r.provider || "")]], url: `${SITE}/dashboard/ops/signups/`, cta: "See all sign-ups" });
+      return Promise.all((await teamInboxes()).map((to) => send({ to: [to], tag: "new-signup", idempotencyKey: `signup-${r.id}-${to}`, ...m })));
+    }
     case "newsletter_send": {
       const { data: n, error } = await db.from("enc_newsletters").select("*").eq("id", r.id).single();
       if (error || !n) throw new Error("newsletter not found");
