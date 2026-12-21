@@ -161,18 +161,30 @@ async function partners() {
       <label class="opp-f"><span>Turnaround (banks, hours)</span><div class="op-in"><input name="sla" inputmode="numeric" value="48"></div></label>
       <label class="opp-f"><span>Commission % (resellers)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 10"></div></label>
       <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-invite">Cancel</button><button class="b b-blue b-sm" type="submit">Add partner</button></div></form></div>` : '';
-  shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}
+  const pw = (await q(sb.from('enc_payout_requests').select('id, partner_id, amount_ngn, created_at').eq('status', 'requested').order('created_at'))).rows || [];
+  const waitBox = pw.length ? `<div class="op-card" style="margin-bottom:16px"><b>${pl(pw.length, 'payout request')} waiting</b>${pw.map((r) => `<div class="op-kv"><span><a href="${B()}partners/${r.partner_id}/" data-link>${esc(ps.find((y) => y.id === r.partner_id)?.name || 'Partner')}</a> · asked ${short(r.created_at)}</span><span>${money(r.amount_ngn)}</span></div>`).join('')}</div>` : '';
+  shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}${waitBox}
     ${noTables(p.err)}${invite}${appsCard(apps.rows, Number(String(rate.rows[0]?.value || '').replace('%', '')) || '', ad)}
     <div class="op-kpis">${kpi('Banks', none ? '—' : N(banks.length), none ? 'None yet' : banks.some((x) => x.status !== 'active') ? `${banks.filter((x) => x.status !== 'active').length} not active` : banks.length ? 'All active' : 'None yet', !none && banks.length && banks.every((x) => x.status === 'active') ? 'g' : '')}${kpi('Resellers', none ? '—' : N(res.length), none || !res.length ? 'None yet' : `${big(res.reduce((s, x) => s + due(x.id), 0))} commission due`)}${kpi('Developers', none ? '—' : N(devs.length), none || !devs.length ? 'None yet' : pl(liveKeys.length, 'live API key'))}${kpi('Portal logins today', '—', 'Not tracked yet')}</div>
     ${tbl([['Partner'], ['Type', 'hm'], ['Contact', 'hm'], ['Activity'], ['Access', 'hm'], ['Status']], ps.map((x) => `<tr data-href="${B()}partners/${x.id}/">${td(esc(x.name), 'k')}${td(KIND[x.kind] || esc(x.kind), 'hm')}${td(esc(contact(x)), 'hm')}${td(esc(activity(x)))}${td(x.kind === 'developer' ? 'API' : 'Portal', 'hm')}${td(status(x))}</tr>`), 'No partners yet. Banks, resellers and developers you add will appear here.')}
     <div class="opp-acc"><div><b>Bank access</b><small>Request inbox, KYC pack download, mark done, account number</small></div><div><b>Reseller access</b><small>Clients, orders, commission &amp; payouts</small></div><div><b>Developer access</b><small>API keys, MCP server, webhooks, logs, usage</small></div></div>`, 'opp');
 }
 
+// Payout requests from a partner: pay by transfer, then approve here (or decline with a reason).
+const PST = { requested: ['o', 'Waiting'], paid: ['g', 'Paid'], declined: ['', 'Declined'] };
+function payoutCard(rows) {
+  if (!rows.length) return '';
+  const can = isAdmin() || (O.me?.role === 'finance');
+  return `<div class="opp-ch"><h2 class="op-h2" style="flex:1">Payout requests</h2></div><div class="op-tbl"><table><thead><tr><th>Asked</th><th class="rt">Amount</th><th>Pay to</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map((r) => { const [c, t] = PST[r.status] || ['', r.status]; return `<tr><td>${short(r.created_at)}</td><td class="rt">${money(r.amount_ngn)}</td><td>${esc(r.account_name || '')}<br><small>${esc(r.bank || '')} · ${esc(r.account_number || '')}</small></td><td>${sp(c, t)}${r.note ? `<br><small>${esc(r.note)}</small>` : ''}</td><td class="rt">${r.status === 'requested' && can ? `<button class="b b-blue b-sm" type="button" data-opp="payout" data-id="${r.id}" data-ok="1">Mark paid</button> <button class="b b-line b-sm" type="button" data-opp="payout" data-id="${r.id}" data-ok="0">Decline</button>` : r.decided_at ? short(r.decided_at) : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
 async function partner(id) {
   const p = await q(sb.from('enc_partners').select('*').eq('id', id).maybeSingle());
   const x = p.err ? null : p.rows && !Array.isArray(p.rows) ? p.rows : null;
   if (!x) return shell('partners', [['Partners & API', `${B()}partners/`], ['Not found']], `${noTables(p.err)}<div class="op-tbl"><p class="op-empty">Partner not found.</p></div>`, 'opp');
   const [m, k, w, c, h] = await Promise.all([q(sb.from('enc_partner_members').select('*').eq('partner_id', id).order('created_at')), q(sb.from('enc_api_keys').select('id, name, prefix, env, scopes, last_used_at, created_at, revoked_at').eq('partner_id', id).order('created_at', { ascending: false })), q(sb.from('enc_webhooks').select('*').eq('partner_id', id).order('created_at')), q(sb.from('enc_partner_commissions').select('*').eq('partner_id', id).order('created_at', { ascending: false }).limit(200)), q(sb.from('enc_handoffs').select(HSEL).eq('partner_id', id).order('created_at', { ascending: false }).limit(200))]);
+  const po = await q(sb.from('enc_payout_requests').select('*').eq('partner_id', id).order('created_at', { ascending: false }).limit(50));
   const dl = w.rows.length ? await q(sb.from('enc_webhook_deliveries').select('*').in('webhook_id', w.rows.map((y) => y.id)).order('at', { ascending: false }).limit(20)) : { rows: [] };
   if (!P.partners.some((y) => y.id === x.id)) P.partners = [...P.partners, x];
   const ad = isAdmin(), ks = k.rows, live = ks.filter((y) => !y.revoked_at);
@@ -184,6 +196,7 @@ async function partner(id) {
     <p class="opp-msg" data-oppmsg-page hidden></p>
     <div class="op-kpis">${kpi('Handoffs', N(h.rows.length), h.rows.length ? `${h.rows.filter((y) => !hDone(y)).length} open · ${h.rows.filter(hLate).length} late` : 'None yet', h.rows.some(hLate) ? 'r' : '')}${kpi('Commission due', c.rows.length ? money(dueC) : '—', c.rows.length ? `${pl(c.rows.length, 'line')}` : 'None yet')}${kpi('API keys', ks.length ? N(live.length) : '—', ks.length ? `${live.filter((y) => y.env === 'live').length} live · ${live.filter((y) => y.env === 'test').length} test` : 'None yet')}${kpi('Webhooks', w.rows.length ? N(w.rows.filter((y) => y.active).length) : '—', dl.rows[0] ? `Last delivery ${age(dl.rows[0].at)} ago` : 'No deliveries yet')}</div>
     ${await partnerPeople(x, m.rows)}
+    ${payoutCard(po.rows || [])}
     <div class="opp-ch"><h2 class="op-h2" style="flex:1">API keys</h2>${ad ? '<button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Generate key</button>' : ''}</div>
     ${nk ? `<div class="op-ban">${di('lock', 16)}<span style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:0"><b>Copy “${esc(nk.name)}” now, it won’t be shown again.</b><span class="opp-key"><code data-oppkey>${esc(nk.key)}</code><button class="b b-line b-sm" type="button" data-opp="copy">${di('copy', 14)}Copy</button></span><span>Only its prefix and a fingerprint are stored. <button class="b b-ghost b-sm" type="button" data-opp="keydone">I’ve copied it</button></span></span></div>` : ''}
     ${ad ? `<div class="op-card" id="opp-newkey" hidden><form class="opp-form" data-oppform="key" data-id="${x.id}"><label class="opp-f"><span>Key name</span><div class="op-in"><input name="name" required maxlength="80" placeholder="e.g. Production server"></div></label><label class="opp-f"><span>Environment</span><div class="op-in"><select name="env"><option value="test">Test (sandbox)</option><option value="live">Live</option></select></div></label><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-newkey">Cancel</button><button class="b b-blue b-sm" type="submit">Generate key</button></div></form></div>` : ''}
@@ -412,6 +425,20 @@ document.addEventListener('click', async (e) => {
       else C().toast(`Approved. ${data.name} gets an email to set their Partner portal password. Their link: encir.co/r/${data.code}`);
       rerender();
     } catch (err) { b.disabled = false; b.textContent = 'Approve'; C().toast(friendly(err)); }
+    return;
+  }
+  if (a === 'payout') {
+    const ok = b.dataset.ok === '1';
+    let note = null;
+    if (!ok) { note = prompt('Why are you declining this payout? The partner sees this.'); if (note === null) return; }
+    b.disabled = true;
+    try {
+      const { error } = await sb.rpc('enc_decide_payout', { p_request: b.dataset.id, p_approve: ok, p_note: note });
+      if (error) throw error;
+      await audit(`Payout ${ok ? 'marked paid' : 'declined'}`, null, 'Partners');
+      C().toast(ok ? 'Payout marked paid. The partner gets an email.' : 'Payout declined. The commission is available to them again.');
+      rerender();
+    } catch (err) { b.disabled = false; C().toast(friendly(err)); }
     return;
   }
   if (a === 'pstatus') {

@@ -717,7 +717,9 @@ function soon(title, text) {
 // ======================================================================
 // Reseller · PP4 Dashboard
 // ======================================================================
-const CSTATUS = { pending: ['Pending', 'warn'], approved: ['Approved', 'info'], paid: ['Paid', 'ok'] };
+const CSTATUS = { pending: ['Pending', 'warn'], approved: ['Available', 'info'], requested: ['Payout requested', 'warn'], paid: ['Paid', 'ok'] };
+const PSTATUS = { requested: ['Waiting for Encirco', 'warn'], paid: ['Paid', 'ok'], declined: ['Declined', 'bad'] };
+const payouts = () => load('payouts', () => sb.from('enc_payout_requests').select('id, amount_ngn, status, bank, account_number, account_name, note, created_at, decided_at').eq('partner_id', S.p.id).order('created_at', { ascending: false }).limit(200));
 const cpill = (s) => { const [t, c] = CSTATUS[s] || [s, '']; return `<span class="pp-pill ${c}">${esc(t)}</span>`; };
 async function resellerDash() {
   crumb([['Dashboard']]);
@@ -758,7 +760,7 @@ async function resellerClients() {
   loading();
   const r = await referrals();
   const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
-  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
+  view().innerHTML = `${head('Clients', 'Every filing you’re behind: ones you filed for customers, ones made with your API key, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}New filing</a>`)}
     <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th><th aria-label="Actions"></th></tr></thead><tbody>
       ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/${/scuml/i.test(x.filing) ? 'scuml' : 'registrations'}/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td><td class="r">${x.mine && x.status === 'draft' && x.payment_status !== 'paid' ? `<button type="button" class="pp-sbtn ghost danger" data-pdel="${esc(x.filing_id)}" aria-label="Delete draft for ${esc(x.customer)}">Delete</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`}</div>`;
@@ -974,11 +976,16 @@ async function resellerCommissions() {
   const max = Math.max(...months);
   const paidYear = rows.filter((x) => x.status === 'paid' && x.paid_at && sameYear(x.paid_at));
   const payouts = new Set(paidYear.map((x) => x.paid_at.slice(0, 10))).size;
+  const pr = await payouts();
+  const reqs = pr.data || [], open = reqs.find((x) => x.status === 'requested');
+  const avail = sum(rows.filter((x) => x.status === 'approved'));
+  const canAsk = !S.staff && avail > 0 && !open;
   const v = view();
-  v.innerHTML = `${head('Commissions & payouts', 'What you’ve earned from clients you referred, and when it was paid.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Download statement</button>`)}
+  v.innerHTML = `${head('Commissions & payouts', 'What you’ve earned from clients you referred, and when it was paid.', `<button class="pp-sbtn line" type="button" data-export ${has ? '' : 'disabled'}>${ic('download', 14)}Download statement</button>${S.staff ? '' : `<button class="pp-sbtn acc" type="button" data-askpay ${canAsk ? '' : 'disabled'} title="${open ? 'Your last request is still waiting' : avail > 0 ? '' : 'Nothing available yet'}">Request payout${avail > 0 && !open ? ` of ${ngn(avail)}` : ''}</button>`}`)}
+    ${open ? `<div class="pp-banner">You asked for ${ngn(open.amount_ngn)} on ${esc(day(open.created_at))}. Encirco pays it to ${esc(open.account_name || '')}, ${esc(open.bank || '')} ••••${esc(String(open.account_number || '').slice(-4))} and emails you when it’s sent.</div>` : ''}
     <div class="pp-kpis">
-      ${kpi('Available', has ? ngn(sum(rows.filter((x) => x.status === 'approved'))) : DASH, has ? 'Goes out with the next payout' : '', 'pp-acc-t')}
-      ${kpi('Pending', has ? ngn(sum(rows.filter((x) => x.status === 'pending'))) : DASH, has ? 'Releases when filings complete' : '')}
+      ${kpi('Available', has ? ngn(avail) : DASH, has ? 'Ready to request' : '', 'pp-acc-t')}
+      ${kpi('Pending', has ? ngn(sum(rows.filter((x) => x.status === 'pending' || x.status === 'requested'))) : DASH, has ? 'Until filings complete or a payout is sent' : '')}
       ${kpi('Paid this year', has ? ngn(sum(paidYear)) : DASH, has ? `${payouts} payout${payouts === 1 ? '' : 's'}` : '', 'pp-ok-t')}
       ${kpi('Commission rate', S.p.commission_pct != null ? `${esc(Number(S.p.commission_pct))}%` : DASH, S.p.commission_pct != null ? 'Of each filing fee' : 'Not set yet')}
     </div>
@@ -990,7 +997,16 @@ async function resellerCommissions() {
       ${error ? failed(error) : !rows.length ? empty('wallet', 'No commission yet', 'Each filing Encirco completes for a client you referred earns commission.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount</th><th>Status</th><th>Paid on</th></tr></thead><tbody>
         ${rows.map((x) => `<tr><td>${esc(day(x.created_at))}</td><td>${esc(x.description || 'Commission')}</td><td class="r">${ngn(x.amount_ngn)}</td><td>${cpill(x.status)}</td><td>${esc(x.paid_at ? day(x.paid_at) : DASH)}</td></tr>`).join('')}
       </tbody></table></div>`}
-    </section>`;
+    </section>
+    ${reqs.length ? `<section class="pp-box"><div class="hd"><h2>Payout requests</h2></div><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Asked on</th><th class="r">Amount</th><th>Paid to</th><th>Status</th><th>Decided</th></tr></thead><tbody>
+      ${reqs.map((x) => { const [t, c] = PSTATUS[x.status] || [x.status, '']; return `<tr><td>${esc(day(x.created_at))}</td><td class="r">${ngn(x.amount_ngn)}</td><td>${esc(x.bank || '')} ••••${esc(String(x.account_number || '').slice(-4))}</td><td><span class="pp-pill ${c}">${esc(t)}</span>${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}</td><td>${esc(x.decided_at ? day(x.decided_at) : DASH)}</td></tr>`; }).join('')}
+    </tbody></table></div></section>` : ''}`;
+  $('[data-askpay]', v)?.addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Sending request…';
+    const { error: er } = await sb.rpc('enc_request_payout', { p_partner: S.p.id });
+    if (er) { alertMsg({ message: friendly(er) }); b.disabled = false; b.textContent = 'Request payout'; return; }
+    delete S.cache.commissions; delete S.cache.payouts; alertMsg({ message: 'Payout requested. We’ll email you when it’s sent.' }); resellerCommissions();
+  });
   payoutBox(v);
   $('[data-export]', v).addEventListener('click', () => csv(`${S.p.slug || 'encirco'}-commission-statement.csv`, ['Date', 'Description', 'Amount (NGN)', 'Status', 'Paid on'],
     rows.map((x) => [x.created_at.slice(0, 10), x.description || 'Commission', Number(x.amount_ngn) || 0, (CSTATUS[x.status] || [x.status])[0], x.paid_at ? x.paid_at.slice(0, 10) : ''])));

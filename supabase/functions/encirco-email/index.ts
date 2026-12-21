@@ -406,19 +406,6 @@ export const T = {
       footnote(`Didn’t ask for this? Reply to this email or write to hello@encir.co and we’ll stop it.${o.scuml ? "" : " Registrations are filed by The Firm &amp; Exists Partners, CAC-accredited agent no. 4858701."}`).replace("padding:0 0 16px", "padding:0"),
     ] }) };
   },
-  referralInvite: (o: { customer: string; marketer: string; bank?: string; service: string; price?: number; time?: string; note?: string; url: string }): Mail => {
-    const subject = `${o.marketer} started your ${o.service.toLowerCase()} registration`;
-    const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
-    return { subject, html: layout({ subject, preheader: `Finish it online in a few minutes. Nothing is filed until you approve it.`, header: { label: "Registration", title: `Register your ${esc(o.service.toLowerCase())}`, subtitle: o.bank ? `Recommended by ${o.marketer}, ${o.bank}` : `Recommended by ${o.marketer}` }, blocks: [
-      p(`${hiLine(o.customer)} ${by} asked us to help you register your <b>${esc(o.service.toLowerCase())}</b> with the Corporate Affairs Commission. I’m Queen, I’ll guide you through it.`),
-      ...(o.note ? [p(`Their note: “${esc(o.note)}”`)] : []),
-      summary([["Registration", o.service], ["All-in price", o.price ? naira(o.price) : ""], ["Usually ready in", o.time || ""]]),
-      p("Create your Encirco account, add your details and documents, then check everything before you pay. Nothing is filed until you approve it."),
-      button("Start my registration", o.url),
-      queenSign(),
-      footnote("Not expecting this? You can ignore this email. Registrations are filed by The Firm & Exists Partners, CAC-accredited agent no. 4858701.").replace("padding:0 0 16px", "padding:0"),
-    ] }) };
-  },
   contactReply: (o: { name: string; topic: string }): Mail => {
     const subject = "We’ve got your message";
     return { subject, html: layout({ subject, preheader: "A member of the Encirco team will reply within one working day.", header: { label: "Message received", title: `Thanks, ${first(o.name) || "there"}`, subtitle: "We’ll reply within one working day." }, blocks: [
@@ -664,15 +651,6 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       jobs.push(send({ to: [r.email], from: QUEEN, tag: joined ? "marketer-welcome" : "marketer-reply", idempotencyKey: `marketer-reply-${r.id}`, ...(joined && code ? T.marketerWelcome({ full_name: r.full_name, code }) : T.marketerReply(r)) }));
       return Promise.all(jobs);
     }
-    case "referral_invite": {
-      const c = (e.context || {}) as Record<string, string>;
-      if (!c.to || !c.code) throw new Error("referral invite missing details");
-      const { data: pr } = await db.from("enc_filing_prices").select("service, total_ngn, typical_time").eq("slug", c.filing).maybeSingle();
-      const service = c.filing === "company" ? "Limited company" : c.filing === "scuml" ? "SCUML certificate" : "Business name";
-      const m = T.referralInvite({ customer: c.customer, marketer: c.marketer, bank: c.bank || undefined, service, price: pr?.total_ngn, time: pr?.typical_time, note: c.note || undefined,
-        url: `${SITE}/r/${encodeURIComponent(c.code)}?f=${encodeURIComponent(c.filing)}` });
-      return send({ to: [c.to], from: QUEEN, tag: "referral-invite", idempotencyKey: `referral-invite-${r.id}`, ...m });
-    }
     case "newsletter_welcome":
       return send({ to: [r.email], from: QUEEN, tag: "newsletter-welcome", idempotencyKey: `newsletter-${r.id}`, ...T.newsletter({ unsub: unsubUrl(r.unsub_token) }) });
     case "filing_submitted":
@@ -757,6 +735,20 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
     case "partner_application": {
       const m = T.partnerAlert({ title: `Partner application: ${r.company || "a company"}`, label: "Partner application", line: `${r.company || "Someone"} applied to become a ${r.kind || ""} partner. Approve or decline it in Partners & API.`, rows: [["Company", r.company || ""], ["Type", r.kind || ""], ["Work email", r.work_email || ""], ["Clients", String(r.clients ?? "")]], url: `${SITE}/dashboard/ops/partners/`, cta: "Review the application" });
       return Promise.all((await teamInboxes()).map((to) => send({ to: [to], reply_to: r.work_email ? [r.work_email] : undefined, tag: "partner-application", idempotencyKey: `partner-app-${r.id}-${to}`, ...m })));
+    }
+    case "payout_requested":
+    case "payout_decided": {
+      const { data: pt } = await db.from("enc_partners").select("name").eq("id", r.partner_id).maybeSingle();
+      const acct = `${r.account_name || ""}, ${r.bank || ""} ••••${String(r.account_number || "").slice(-4)}`;
+      if (e.type === "payout_requested") {
+        const m = T.partnerAlert({ title: `Payout request: ${naira(r.amount_ngn)} for ${pt?.name || "a partner"}`, label: "Payout request", line: `${pt?.name || "A partner"} asked for ${naira(r.amount_ngn)} commission. Pay it by transfer, then approve it in Partners & API.`, rows: [["Partner", pt?.name || ""], ["Amount", naira(r.amount_ngn)], ["Pay to", acct]], url: `${SITE}/dashboard/ops/partners/${r.partner_id}/`, cta: "Review the payout" });
+        return Promise.all((await teamInboxes()).map((to) => send({ to: [to], tag: "payout-request", idempotencyKey: `payout-req-${r.id}-${to}`, ...m })));
+      }
+      const paid = r.status === "paid";
+      const m = T.partnerAlert({ title: paid ? `Your ${naira(r.amount_ngn)} payout is on its way` : "Your payout request wasn’t approved", label: paid ? "Payout sent" : "Payout declined", line: paid ? `We’ve paid ${naira(r.amount_ngn)} commission to ${acct}. It usually lands within a few hours.` : `We didn’t approve the ${naira(r.amount_ngn)} payout${r.note ? `: ${r.note}` : "."} Your commission is still available to request again.`, rows: [["Amount", naira(r.amount_ngn)], ["Account", acct], ...(r.note ? [["Note", r.note] as [string, string]] : [])], url: `${SITE}/partners/commissions/`, cta: "Open Commissions" });
+      const { data: mem } = await db.from("enc_partner_members").select("user_id").eq("partner_id", r.partner_id);
+      const to = (await Promise.all((mem ?? []).map(async (x) => (await db.auth.admin.getUserById(x.user_id)).data?.user?.email))).filter(Boolean) as string[];
+      return Promise.all(to.map((x) => send({ to: [x], from: QUEEN, tag: "payout-decided", idempotencyKey: `payout-dec-${r.id}-${x}`, ...m })));
     }
     case "newsletter_send": {
       const { data: n, error } = await db.from("enc_newsletters").select("*").eq("id", r.id).single();
