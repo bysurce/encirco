@@ -632,10 +632,11 @@ function timeline(f, nc) {
   const filed = Boolean(f.registry_ref) || ['in_review', 'query', 'approved'].includes(f.status);
   return [
     [paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
-    [reserved ? 'done' : paid ? 'now' : 'wait', 'Name reserved', reserved ? `${n?.reserved_name || name}${n?.decided_at ? ', ' + dm(n.decided_at) : ''}` : 'Checked with CAC after payment'],
+    [f.data?.docs_checked || reserved ? 'done' : paid ? 'now' : 'wait', 'Documents checked', f.data?.docs_checked || reserved ? 'By Queen' : 'IDs, photos and signatures'],
+    [reserved ? 'done' : paid && f.data?.docs_checked ? 'now' : 'wait', 'Name reserved', reserved ? `${n?.reserved_name || name}${n?.decided_at ? ', ' + dm(n.decided_at) : ''}` : 'Checked with CAC after payment'],
     [filed ? 'done' : 'wait', 'Filed with CAC', f.registry_ref ? `Reference ${f.registry_ref}` : 'Queen files the documents'],
     [f.status === 'query' ? 'warn' : f.status === 'approved' ? 'done' : filed ? 'now' : 'wait', 'CAC review', f.status === 'query' ? 'A quick question, waiting for you' : f.status === 'approved' ? 'Approved' : `Usually ${price(f.filing_slug)?.typical_time || '2 to 5 working days'}`],
-    [f.status === 'approved' ? 'done' : 'wait', f.filing_slug === 'company' ? 'Certificate, CTC and TIN' : 'Certificate', f.status === 'approved' ? 'In your documents' : 'We send them here'],
+    [f.status === 'approved' ? 'done' : 'wait', 'Certificate and documents', f.status === 'approved' ? 'Certificate, TIN slip, status report and MEMART are in your Vault' : 'Certificate, TIN slip, status report and MEMART'],
   ];
 }
 

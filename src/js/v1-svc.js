@@ -115,7 +115,7 @@ const SCUML = {
   timeline: (f) => {
     const paid = f.payment_status === 'paid', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review' || f.registry_ref;
     return [[paid ? 'done' : 'now', paid ? 'Paid and submitted' : 'Payment requested', paid ? (f.paid_at ? dm(f.paid_at, true) : '') : `${N(f.amount_ngn)} · we start once it lands`],
-      [inr || ok || q ? 'done' : paid ? 'now' : 'wait', 'Documents checked', inr || ok || q ? 'By Queen' : 'Queen checks them first'],
+      [f.data?.docs_checked || inr || ok || q ? 'done' : paid ? 'now' : 'wait', 'Documents checked', f.data?.docs_checked || inr || ok || q ? 'By Queen' : 'Queen checks them first'],
       [q ? 'warn' : ok ? 'done' : inr ? 'now' : 'wait', 'In review', q ? 'Paused, waiting for you' : f.registry_ref ? `Reference ${f.registry_ref}. Usually 3 to 5 days` : 'Usually 3 to 5 days'],
       [ok ? 'done' : 'wait', 'Certificate issued', ok ? 'In your documents' : 'We keep a copy for you']];
   },
@@ -202,8 +202,8 @@ const TM = {
     return [[paid ? 'done' : 'now', paid ? 'Paid' : 'Payment requested', paid ? (f.paid_at ? dmy(f.paid_at) : '') : `${N(f.amount_ngn)} · we start once it lands`],
       [filed ? 'done' : paid ? 'now' : 'wait', 'Filed', f.registry_ref ? `Application ${f.registry_ref}` : 'After the registry search'],
       [ok ? 'done' : filed && f.data?.ack ? 'done' : filed ? 'now' : 'wait', 'Acknowledgement letter', 'Usually within 5 working days'],
-      [q ? 'warn' : ok ? 'done' : filed ? 'now' : 'wait', 'Examination', q ? 'A quick question, waiting for you' : 'Registry is checking the mark, 2 to 3 months'],
-      [ok ? 'done' : 'wait', 'Published in the Trademark Journal', '2 months for anyone to object'],
+      [q ? 'warn' : ok || f.data?.published ? 'done' : filed ? 'now' : 'wait', 'Examination', q ? 'A quick question, waiting for you' : 'Registry is checking the mark, 2 to 3 months'],
+      [ok || f.data?.published ? 'done' : f.data?.ack ? 'now' : 'wait', 'Published in the Trademark Journal', '2 months for anyone to object'],
       [ok ? 'done' : 'wait', 'Certificate', 'Valid 7 years, then renew']];
   },
   props: (f) => [['Mark', f.data?.mark || '—'], ['Type', f.data?.mark_type === 'logo' ? 'Logo' : 'Word mark'], ['Class', String(f.data?.classes?.[0] || '—')], ['Owner', f.data?.owner === 'me' ? 'You' : bizName(f)], ['Application no.', f.registry_ref || 'After filing'], ['Filed', f.submitted_at ? dmy(f.submitted_at) : '—']],

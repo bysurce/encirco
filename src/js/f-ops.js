@@ -305,7 +305,7 @@ async function caseView(id) {
   if (open(f)) acts.push(`<button class="b b-ghost b-sm" type="button" data-op="reject" style="color:var(--rd)">${W.opRej === f.id ? 'Click again to reject' : 'Reject'}</button>`);
   // Step by step: what the team does on this filing, in order. Each step done ticks the matching step for the customer.
   const reg = ['company', 'business-name'].includes(f.filing_slug);
-  const idsOk = D_.length > 0 && D_.filter((x) => ['nin', 'signature', 'photo', 'id', 'nin_slip', 'owner_id', 'cac', 'status', 'memart', 'tin_slip'].includes(x.kind)).every((x) => x.verified);
+  const idsOk = !!d.docs_checked || D_.length > 0 && D_.filter((x) => ['nin', 'signature', 'photo', 'id', 'nin_slip', 'owner_id', 'cac', 'status', 'memart', 'tin_slip'].includes(x.kind)).every((x) => x.verified);
   const nameDone = !!(d.reserved_name || NC?.status === 'reserved');
   const filedDone = !!f.registry_ref || ['in_review', 'query', 'approved'].includes(st);
   const nameForm = !NC ? `<p class="op-sub">The name check starts once payment clears.</p>` : NC.status === 'queried' ? `<p class="op-sub">Queried: ${esc(NC.reason || '')}. Waiting for the customer to pick another name.</p>` : `<div class="op-bar"><a class="b b-line b-sm" href="https://search.cac.gov.ng/home" target="_blank" rel="noopener">${di('external', 14)}Search the CAC register</a></div>
@@ -315,8 +315,12 @@ async function caseView(id) {
     ['Payment confirmed', 'Customer sees “Paid and submitted”', f.payment_status === 'paid', payAct || `<p class="op-sub">${f.payment_status === 'paid' ? `${money(f.amount_ngn || 0)} received` : 'Waiting for the customer to pay.'}</p>`],
     ['Documents checked', 'Customer sees “Documents checked”', idsOk, `<p class="op-sub">${D_.filter((x) => x.verified).length} of ${D_.length} verified. Open and verify each one under Documents below${people.length ? ', and make sure every person has a NIN slip, passport photo and signature' : ''}.</p>`],
     ...(reg ? [['Name reserved with CAC', 'Customer sees “Name reserved” and gets an email', nameDone, nameDone ? `<p class="op-sub">${esc(d.reserved_name || NC?.reserved_name || '')}${NC?.reservation_no ? ` · ${esc(NC.reservation_no)}` : ''}</p>` : nameForm]] : []),
-    [`Filed with ${agency(f)}`, `Customer sees “Filed with ${agency(f)}”`, filedDone, filedDone ? `<p class="op-sub">${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : 'Filed'}</p>` : filedAct || `<p class="op-sub">Do the steps above first.</p>`],
-    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', 'Customer sees it’s done and gets the certificate', st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and document uploads (certificate, TIN slip, status report, MEMART) appear here.</p>`],
+    [`Filed with ${agency(f)}`, `Customer sees “${{ scuml: 'In review', trademark: 'Filed' }[f.filing_slug] || `Filed with ${agency(f)}`}”`, filedDone, filedDone ? `<p class="op-sub">${f.registry_ref ? `Reference ${esc(f.registry_ref)}` : 'Filed'}</p>` : filedAct || `<p class="op-sub">Do the steps above first.</p>`],
+    ...(f.filing_slug === 'trademark' ? [
+      ['Acknowledgement letter', 'Customer sees “Acknowledgement letter”', !!d.ack || st === 'approved', d.ack || st === 'approved' ? '<p class="op-sub">Received</p>' : filedDone ? '<button class="b b-blue b-sm" type="button" data-op="tmack">Mark acknowledgement received</button>' : '<p class="op-sub">After filing.</p>'],
+      ['Published in the Trademark Journal', 'Customer sees “Published in the Trademark Journal”', !!d.published || st === 'approved', d.published || st === 'approved' ? '<p class="op-sub">Published</p>' : d.ack ? '<button class="b b-blue b-sm" type="button" data-op="tmpub">Mark published</button>' : '<p class="op-sub">After the acknowledgement.</p>'],
+    ] : []),
+    [reg ? 'Approved, certificate uploaded' : 'Approved, certificate uploaded', `Customer sees “${{ scuml: 'Certificate issued', trademark: 'Certificate' }[f.filing_slug] || (reg ? 'Certificate and documents' : 'Done')}” and gets them in their Vault`, st === 'approved', st === 'approved' ? `<p class="op-sub">${f.rc_number ? esc(rcTxt(f.rc_number)) : 'Approved'}</p>` : approveAct || `<p class="op-sub">After you mark it filed, the ${f.filing_slug === 'company' ? 'RC' : f.filing_slug === 'business-name' ? 'BN' : 'reference'} number and document uploads (certificate, TIN slip, status report, MEMART) appear here.</p>`],
   ];
   const BA = d.bank_account?.want ? d.bank_account : null;
   const BANKN = { gtbank: 'GTBank', moniepoint: 'Moniepoint', sterling: 'Sterling', uba: 'UBA', premiumtrust: 'PremiumTrust' };
@@ -832,7 +836,17 @@ document.addEventListener('click', async (e) => {
   if (a === 'fqre') { W.opFqRe = b.dataset.id; return rerender(); }
   if (a === 'resume' && f) return run(async () => { await upd(f, { status: 'in_review' }, 'Query resolved · back to review'); await event(f, 'review', 'Back in review', 'Your filing agent is checking your answer.'); }, 'Back in review.');
   if (a === 'reject' && f) { if (W.opRej !== f.id) { W.opRej = f.id; return rerender(); } W.opRej = null; return run(async () => { await upd(f, { status: 'rejected' }, 'Rejected'); await event(f, 'rejected', `${agency(f)} didn’t accept this filing`, 'Your filing agent will explain what to do next.'); }, 'Rejected.'); }
-  if (a === 'verify') return run(async () => { const { error } = await sb.from('enc_documents').update({ verified: true }).eq('id', b.dataset.id); if (error) throw error; await audit('Verified a document', f); }, 'Verified.');
+  if (a === 'verify') return run(async () => {
+    const { error } = await sb.from('enc_documents').update({ verified: true }).eq('id', b.dataset.id); if (error) throw error; await audit('Verified a document', f);
+    // Once every document on the filing is verified, the customer's "Documents checked" step ticks.
+    const { count } = await sb.from('enc_documents').select('id', { count: 'exact', head: true }).eq('filing_id', f.id).eq('verified', false);
+    if (!count && !f.data?.docs_checked) { await upd(f, { data: { ...(f.data || {}), docs_checked: true } }); await event(f, 'docs_checked', 'Documents checked', 'Queen checked every document'); }
+  }, 'Verified.');
+  if (a === 'tmack' || a === 'tmpub') return run(async () => {
+    const key = a === 'tmack' ? 'ack' : 'published';
+    await upd(f, { data: { ...(f.data || {}), [key]: true } }, a === 'tmack' ? 'Acknowledgement letter received' : 'Published in the Trademark Journal');
+    await event(f, key, a === 'tmack' ? 'Acknowledgement letter received' : 'Published in the Trademark Journal', a === 'tmack' ? 'The registry acknowledged your application' : 'Two months for anyone to object');
+  }, 'Done. The customer can see it.');
   if (a === 'view') { const w = window.open('', '_blank'); try { const { data, error } = await sb.storage.from('enc-vault').createSignedUrl(b.dataset.path, 300); if (error) throw error; w.location = data.signedUrl; } catch (err) { w?.close(); C().toast(friendly(err)); } return; }
   if (a === 'kycok' || a === 'kycask') {
     const ids = b.dataset.ids.split(','), nm = b.dataset.name;
