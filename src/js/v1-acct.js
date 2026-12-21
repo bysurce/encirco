@@ -452,7 +452,7 @@ function partnerApply() {
     ${declined ? note('Info', `We could not approve ${esc(ap.company)} last time. You can apply again with more detail, or message us from Support.`) : ''}
     <p class="q">What kind of partner are you?</p><div class="k-stack" role="radiogroup">${PKINDS.map(([k, t, i, d]) => `<label class="k-ocard"><input type="radio" name="kind" value="${k}"${k === 'reseller' ? ' checked' : ''}>${ic(i, 22)}<span class="t"><b>${t}</b><small>${d}</small></span></label>`).join('')}</div>
     ${field('Company name', 'company', '', { attrs: 'required maxlength="120"', ph: 'Bolu & Co Chartered Accountants' })}
-    ${field('Work email', 'email', C.D.user?.email || '', { type: 'email', attrs: 'required maxlength="120"' })}
+    ${field('Email', 'email', C.D.user?.email || '', { type: 'email', attrs: 'required maxlength="120"' })}
     <div data-cl>${select('How many clients do you file for?', 'clients', CLIENTS, '10 to 50')}</div>
     <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}" data-link>Cancel</a><button class="k-btn brand md" type="submit">Send application</button></div><p class="k-err" role="alert" data-err></p></form>
     <aside class="cd2 hw1"><b>How it works</b>${[['You already have an Encirco account', 'Partners sign in with the same email and password'], ['Apply here', 'We check your company within 1 working day'], ['Switch from your menu', 'Open the Partner portal from the menu at the top left. Your own businesses stay in the app']].map(([t, d], i) => `<div class="hw1-r"><span class="n">${i + 1}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</aside></div>`,
@@ -464,7 +464,7 @@ function partnerApply() {
       e.preventDefault(); const er = f.querySelector('[data-err]');
       const company = f.company.value.trim(), email = f.email.value.trim();
       if (company.length < 2) return (er.textContent = 'Add your company name.');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return (er.textContent = 'Enter a valid work email.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return (er.textContent = 'Enter a valid email.');
       busy(f.querySelector('[type=submit]'), async () => {
         const { error } = await C.sb.rpc('enc_apply_partner', { p_kind: f.kind.value, p_company: company, p_email: email, p_clients: f.kind.value === 'reseller' ? f.clients.value : null });
         if (error) throw error;
