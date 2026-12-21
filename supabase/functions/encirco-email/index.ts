@@ -511,6 +511,11 @@ export const T = {
       button("Open the case", o.url),
     ] }) };
   },
+  // For the Encirco team: a new partner or a partner application.
+  partnerAlert: (o: { title: string; label: string; line: string; rows: [string, string][]; url: string; cta: string }): Mail => {
+    const subject = o.title;
+    return { subject, html: layout({ subject, preheader: o.line, header: { label: o.label, title: o.title }, blocks: [p(o.line), summary(o.rows), button(o.cta, o.url)] }) };
+  },
   filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string; url?: string; cta?: string }): Mail => {
     const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
     const what = o.service || "Your filing";
@@ -648,16 +653,13 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       return Promise.all(jobs);
     }
     case "marketer_application": {
-      const s = await settings();
-      const team = s.team_notify_email || s.contact_email;
-      const jobs = [];
+      const jobs: Promise<unknown>[] = [];
       const joined = r.status === "approved";
       let code = "";
       if (joined && r.partner_id) { const { data: pt } = await db.from("enc_partners").select("slug").eq("id", r.partner_id).maybeSingle(); code = pt?.slug || ""; }
-      if (team) {
+      if (!joined) {
         const m = T.marketerAlert(r);
-        if (joined) { m.subject = `New marketer joined: ${r.full_name} (${r.bank})`; m.html = m.html.replace("Someone wants to refer customers", "A new marketer joined").replace("Marketer application", "New marketer").replace("Review in the admin", "See them in the admin").replace("Approving them sets their commission, creates their referral link and emails them a sign-in for the Partner portal.", `They signed up on encir.co/refer and are live${code ? ` with encir.co/r/${code}` : ""}. Pause them from Partners & API if anything looks wrong.`); }
-        jobs.push(send({ to: [team], reply_to: [r.email], tag: "marketer-alert", idempotencyKey: `marketer-alert-${r.id}`, ...m }));
+        for (const to of await teamInboxes()) jobs.push(send({ to: [to], reply_to: [r.email], tag: "marketer-alert", idempotencyKey: `marketer-alert-${r.id}-${to}`, ...m }));
       }
       jobs.push(send({ to: [r.email], from: QUEEN, tag: joined ? "marketer-welcome" : "marketer-reply", idempotencyKey: `marketer-reply-${r.id}`, ...(joined && code ? T.marketerWelcome({ full_name: r.full_name, code }) : T.marketerReply(r)) }));
       return Promise.all(jobs);
@@ -739,6 +741,22 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
         if (team) jobs.push(send({ to: [team], tag: "query-answered-alert", idempotencyKey: `t${key}`, ...T.queryAnsweredAlert({ business: c.business, label: x.label, answer: x.message, url: `${SITE}/dashboard/ops/case/${r.id}/` }) }));
       }
       return Promise.all(jobs);
+    }
+    case "partner_joined": {
+      const KIND: Record<string, string> = { reseller: "Reseller / marketer", bank: "Bank", developer: "Developer" };
+      const rows: [string, string][] = [["Name", r.name || ""], ["Type", KIND[r.kind] || r.kind || ""], ["Contact", r.contact_email || ""], ["Status", r.status || ""]];
+      if (r.kind === "reseller") {
+        const { data: a } = await db.from("enc_marketer_applications").select("full_name, email, phone, bank, role, city, volume").eq("partner_id", r.id).maybeSingle();
+        if (a) rows.push(["Person", a.full_name || ""], ["Email", a.email || ""], ["Phone", a.phone || ""], ["Bank or company", a.bank || ""], ["Role", a.role || ""], ["City", a.city || ""], ["Expected filings", a.volume || ""]);
+        const { data: pt } = await db.from("enc_partners").select("slug").eq("id", r.id).maybeSingle();
+        if (pt?.slug) rows.push(["Referral link", `encir.co/r/${pt.slug}`]);
+      }
+      const m = T.partnerAlert({ title: `New partner: ${r.name || "a partner"}`, label: "New partner", line: `${r.name || "A new partner"} just joined Encirco as a ${(KIND[r.kind] || r.kind || "partner").toLowerCase()}.`, rows, url: `${SITE}/dashboard/ops/partners/${r.id}/`, cta: "Open in the admin" });
+      return Promise.all((await teamInboxes()).map((to) => send({ to: [to], tag: "partner-joined", idempotencyKey: `partner-joined-${r.id}-${to}`, ...m })));
+    }
+    case "partner_application": {
+      const m = T.partnerAlert({ title: `Partner application: ${r.company || "a company"}`, label: "Partner application", line: `${r.company || "Someone"} applied to become a ${r.kind || ""} partner. Approve or decline it in Partners & API.`, rows: [["Company", r.company || ""], ["Type", r.kind || ""], ["Work email", r.work_email || ""], ["Clients", String(r.clients ?? "")]], url: `${SITE}/dashboard/ops/partners/`, cta: "Review the application" });
+      return Promise.all((await teamInboxes()).map((to) => send({ to: [to], reply_to: r.work_email ? [r.work_email] : undefined, tag: "partner-application", idempotencyKey: `partner-app-${r.id}-${to}`, ...m })));
     }
     case "newsletter_send": {
       const { data: n, error } = await db.from("enc_newsletters").select("*").eq("id", r.id).single();

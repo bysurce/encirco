@@ -189,7 +189,8 @@ const KINDS = {
   },
   reseller: {
     label: 'Reseller', home: 'dashboard',
-    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'New filing', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'Branding', 'sparkle'], ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    // Marketers get the API, MCP, webhooks and wallet too, the same as developers.
+    nav: [['dashboard', 'Dashboard', 'home'], ['clients', 'Clients', 'users-blue'], ['new', 'New filing', 'plus'], ['commissions', 'Commissions', 'wallet'], ['branding', 'Branding', 'sparkle'], null, ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['wallet', 'Wallet', 'wallet'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
   developer: {
     label: 'Developer', home: 'overview',
