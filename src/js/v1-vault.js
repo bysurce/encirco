@@ -6,8 +6,8 @@ export function install(ctx) { C = ctx; C.ROUTES.vault = route; }
 
 const V = { docs: null, loading: false };
 const B = () => `${C.BASE}vault/`;
-const CERT = ['cert', 'certificate', 'status', 'memart', 'tin', 'scuml', 'trademark', 'share_cert', 'licence', 'permit'];
-const IDS = ['nin', 'photo', 'signature', 'id', 'passport', 'nin_slip', 'owner_id', 'tin_slip'];
+const CERT = ['cert', 'cac', 'tin_slip', 'certificate', 'status', 'memart', 'tin', 'scuml', 'trademark', 'share_cert', 'licence', 'permit'];
+const IDS = ['nin', 'photo', 'signature', 'id', 'passport', 'nin_slip', 'owner_id'];
 const TABS = [['all', 'All'], ['certs', 'Certificates'], ['ids', 'IDs'], ['filings', 'Filings']];
 const tabOf = (d) => (CERT.includes(d.kind) ? 'certs' : IDS.includes(d.kind) ? 'ids' : d.filing_id ? 'filings' : 'other');
 const ICON = { certs: 'Certificate', ids: 'ID card', filings: 'File text', other: 'File' };

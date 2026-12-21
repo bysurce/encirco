@@ -1101,3 +1101,4 @@ html[data-embed] .mo-sk{display:none!important}
 /* Vault list rows are buttons (they open the file) */
 .vt1 button.tr{width:100%;border:0;border-bottom:1px solid var(--border-subtle);background:none;font:inherit;text-align:left;cursor:pointer}
 .vt1 button.tr:last-child{border-bottom:0}.vt1 button.tr:hover{background:var(--bg-subtle)}.vt1 button.tr:focus-visible{outline:2px solid var(--border-focus,#0061fe);outline-offset:-2px}
+.vt1 button.tr>span{align-self:center}.vt1 button.tr .st2{height:100%;align-items:center}
