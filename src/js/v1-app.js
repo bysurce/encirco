@@ -472,7 +472,42 @@ async function pay(id, returnTo) {
   }
   if (data.paid) { await reload(); render(); return 'paid'; }
   if (EMBED) { window.top.location.href = data.url; return 'redirect'; }
+  // Paystack's own checkout opens over the page. Bank transfer and USSD on phones often never send people back to
+  // encir.co after paying, so we listen for Paystack's "paid" signal here and move on ourselves.
+  if (data.access_code) {
+    try {
+      await loadPaystack();
+      const next = `${ret}${ret.includes('?') ? '&' : '?'}reference=${encodeURIComponent(data.reference)}`;
+      return await new Promise((res) => {
+        new window.PaystackPop().resumeTransaction(data.access_code, {
+          onSuccess: () => { location.href = next; res('redirect'); },
+          onCancel: () => { watchPayment(id, data.reference); res('cancelled'); },
+          onError: () => { location.href = data.url; res('redirect'); },
+        });
+      });
+    } catch { /* fall back to the Paystack page */ }
+  }
   location.href = data.url; return 'redirect';
+}
+// Came back to Encirco by hand after paying (bank transfer, USSD)? Ask Paystack about recent unpaid checkouts.
+async function checkOpenPayments() {
+  const open = D.filings.filter((f) => f.payment_status === 'awaiting' && f.data?.paystack?.reference && Date.now() - new Date(f.data.paystack.started_at || 0) < 864e5).slice(0, 3);
+  let got = false;
+  for (const f of open) { const { data } = await sb.functions.invoke('paystack', { body: { action: 'verify', reference: f.data.paystack.reference } }); if (data?.status === 'paid') got = true; }
+  if (got) { toast('Payment received. Queen is on it.'); await reload(); render(); }
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D.user && !VIEW_AS) checkOpenPayments(); });
+let psLoad;
+const loadPaystack = () => psLoad || (psLoad = new Promise((ok, no) => { if (window.PaystackPop) return ok(); const s = document.createElement('script'); s.src = 'https://js.paystack.co/v2/inline.js'; s.onload = () => (window.PaystackPop ? ok() : no(new Error('no Paystack'))); s.onerror = () => { psLoad = null; no(new Error('Paystack did not load')); }; document.head.append(s); setTimeout(() => no(new Error('timeout')), 12000); }));
+// Closed the checkout (or paid by transfer and came back by hand)? Check with Paystack when the page is seen again.
+function watchPayment(id, reference) {
+  const check = async () => {
+    if (document.visibilityState !== 'visible') return;
+    const { data } = await sb.functions.invoke('paystack', { body: { action: 'verify', reference } });
+    if (data?.status === 'paid') { removeEventListener('visibilitychange', check); toast('Payment received. Queen is on it.'); await reload(); render(); }
+  };
+  addEventListener('visibilitychange', check);
+  setTimeout(check, 4000);
 }
 const payBox = (f) => (f && f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0
   ? `<div class="bnr info">${ic('Credit card', 20)}<span class="c"><b>Pay ${naira(f.amount_ngn)} to start</b><small>${D.payMode === 'test' ? 'Test mode: use a Paystack test card. No real money is taken.' : 'Card, bank transfer or USSD, secured by Paystack. Queen starts as soon as it is paid.'}</small></span><button class="k-btn brand md" type="button" data-pay="${f.id}">Pay ${naira(f.amount_ngn)}</button></div>` : '');
@@ -480,7 +515,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-pay]'); if (!b) return;
   e.preventDefault(); if (b.disabled) return;
   const t = b.textContent; b.disabled = true; b.textContent = 'Opening Paystack…';
-  pay(b.dataset.pay).catch((x) => { toast(x.message); b.disabled = false; b.textContent = t; });
+  pay(b.dataset.pay).then((r) => { if (r === 'cancelled') { b.disabled = false; b.textContent = t; toast('Payment not finished. You can pay any time from this page.'); } }).catch((x) => { toast(x.message); b.disabled = false; b.textContent = t; });
 });
 async function confirmPayment() {
   const q = new URLSearchParams(location.search), ref = q.get('reference') || q.get('trxref');
@@ -537,6 +572,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   reveal();
   if (VA) { if (!EMBED) { viewAsBar(D.profile.full_name || D.user.email, D.user.email); logViewAs(`Viewed the app as ${D.profile.full_name || D.user.email || VA}`, VA); } return; }
   confirmPayment();
+  checkOpenPayments();
   if (!EMBED) installChat(CTX);
   claimReferral();
 }());

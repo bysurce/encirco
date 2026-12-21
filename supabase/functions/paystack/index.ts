@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
       }, mode);
       await admin.from("enc_filings").update({ data: { ...(f.data || {}), paystack: { reference, started_at: new Date().toISOString() } } }).eq("id", f.id);
       await track(reference, "filing", mode, { filing_id: f.id, amount_ngn: Number(f.amount_ngn) });
-      return json(req, { url: tx.authorization_url, reference, mode });
+      return json(req, { url: tx.authorization_url, access_code: tx.access_code, reference, mode });
     }
     if (body.action === "wallet_init") {
       const pid = String(body.partner_id || "");
