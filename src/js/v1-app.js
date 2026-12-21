@@ -9,6 +9,12 @@ import { install as installSvc } from './v1-svc.js';
 import { install as installAcct } from './v1-acct.js';
 import { install as installMail } from './v1-mail.js';
 import { install as installChat } from './v1-chat.js';
+// Inside the Partner portal (a marketer registering a customer's business): same screens, without the app's own
+// sidebar, header and chat. Payment opens in the whole window and comes back to the portal.
+let EMBED = false;
+try { EMBED = window.top !== window.self && window.top.location.pathname.startsWith('/partners/'); } catch { /* other origin */ }
+if (EMBED) document.documentElement.dataset.embed = 'partner';
+
 const ROUTES = {};
 
 const BASE = '/dashboard/';
@@ -449,12 +455,16 @@ async function reload() {
 // ---------- Paystack: pay a filing by card, bank transfer or USSD ----------
 // The amount comes from the database; the filing is marked paid only after Paystack confirms the charge.
 async function pay(id, returnTo) {
-  const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'init', filing_id: id, return_to: returnTo || location.origin + location.pathname } });
+  const back = returnTo || location.origin + location.pathname;
+  // Embedded: Paystack returns to the portal, which reopens this screen inside it.
+  const ret = EMBED ? `${location.origin}/partners/new/?open=${encodeURIComponent(back.replace(location.origin, ''))}` : back;
+  const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'init', filing_id: id, return_to: ret } });
   if (error || data?.error) {
     let m = data?.error; try { m = m || (await error.context?.json?.())?.error; } catch (_) { /* keep */ }
     throw new Error(m || 'Payment could not start. Try again in a minute.');
   }
   if (data.paid) { await reload(); render(); return 'paid'; }
+  if (EMBED) { window.top.location.href = data.url; return 'redirect'; }
   location.href = data.url; return 'redirect';
 }
 const payBox = (f) => (f && f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0
@@ -508,7 +518,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   }
   reveal();
   confirmPayment();
-  installChat(CTX);
+  if (!EMBED) installChat(CTX);
   claimReferral();
 }());
 // Came through a marketer's link (encir.co/r/<code>)? Tie this account to them once, then forget the link.

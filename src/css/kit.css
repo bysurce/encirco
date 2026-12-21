@@ -1071,3 +1071,9 @@ body.inv1-only .ah1-bc{display:flex!important}
 .oa1-fine{font-size:13px;line-height:1.5;color:var(--text-tertiary);text-align:center}
 .oa1-fine a{color:var(--text-accent)}
 .si-badge.warn{background:var(--bg-warning-subtle)}.si-badge.warn .k-i{color:var(--text-warning)}
+
+/* Embedded in the Partner portal: the registration screens only */
+html[data-embed] .sb1,html[data-embed] .ah1,html[data-embed] .skip{display:none!important}
+html[data-embed] .ap1{display:block;min-height:0}
+html[data-embed] .mn1{margin:0;width:100%;max-width:none}
+html[data-embed] body{background:transparent}

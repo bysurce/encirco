@@ -336,3 +336,4 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .pp-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;color:var(--pp-t2)}
 .pp-dl{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:8px 0 0;font-size:13px}.pp-dl dt{color:var(--pp-t3)}.pp-dl dd{margin:0}
 .pp-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--pp-t1);color:var(--pp-surface);padding:10px 14px;border-radius:8px;font-size:13px;z-index:99;max-width:90vw}
+.pp-appframe{display:block;width:100%;height:calc(100vh - 120px);min-height:640px;border:0;border-radius:12px;background:var(--pp-surface)}

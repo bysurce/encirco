@@ -741,7 +741,7 @@ async function resellerClients() {
   const st = (x) => (x.payment_status !== 'paid' && x.status !== 'draft' ? ['Waiting for payment', 'warn'] : FSTAT(x));
   view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${APP_NEW}">${ic('plus', 14)}Register a business</a>`)}
     <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Register a business for a customer, or share your referral link. They show up here.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Business</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="/dashboard/registrations/${x.filing_id}/">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+      ${r.data.map((x) => { const [t, c] = st(x); const nm = esc(x.business || DASH); return `<tr><td>${esc(x.customer)}${x.mine ? '' : '<span class="sub">Signed up through your link</span>'}</td><td>${x.mine ? `<a href="${BASE}new/?open=${encodeURIComponent(`/dashboard/registrations/${x.filing_id}/`)}">${nm}</a>` : nm}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
     </tbody></table></div>`}</div>`;
 }
 // ======================================================================
@@ -760,10 +760,18 @@ async function api(path, opts = {}) {
 }
 const fileB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
 
-const APP_NEW = '/dashboard/registrations/new/?for=customer';
+const APP_NEW = `${BASE}new/`;
+// Marketers register customers' businesses with the very same screens customers use: the app's registration flow,
+// shown inside the portal (the app hides its own sidebar and header when it's embedded here).
 function resellerNew() {
-  // Marketers register businesses for customers with the same screens customers use, in the Encirco app.
-  location.href = APP_NEW;
+  const q = new URLSearchParams(location.search);
+  let open = q.get('open') || '';
+  if (!/^\/dashboard\/registrations\//.test(open)) open = '/dashboard/registrations/new/?for=customer';
+  const ref = q.get('reference') || q.get('trxref');
+  if (ref) open += `${open.includes('?') ? '&' : '?'}reference=${encodeURIComponent(ref)}`;
+  if (q.toString()) history.replaceState({}, '', `${BASE}new/`);
+  crumb([['Clients', `${BASE}clients/`], ['Register a business']]);
+  view().innerHTML = `<iframe class="pp-appframe" title="Register a business" src="${esc(open)}"></iframe>`;
 }
 
 async function fileFor(id) {
