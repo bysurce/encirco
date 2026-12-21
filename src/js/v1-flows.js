@@ -21,11 +21,12 @@ export async function payNow(B, id) {
 
 export function install(ctx) {
   C = ctx;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-dccode]')) { e.preventDefault(); e.target.closest('[data-dcbox]')?.querySelector('[data-dcapply]')?.click(); } });
   document.addEventListener('click', async (e) => {
     const ap = e.target.closest('[data-dcapply],[data-dcremove]'); if (!ap) return;
     e.preventDefault();
     const id = ap.dataset.dcapply || ap.dataset.dcremove, f = C.D.filings.find((x) => x.id === id); if (!f) return;
-    const box = ap.closest('details'), code = ap.dataset.dcapply ? (box?.querySelector('[data-dccode]')?.value || '').trim() : '';
+    const box = ap.closest('[data-dcbox]'), code = ap.dataset.dcapply ? (box?.querySelector('[data-dccode]')?.value || '').trim() : '';
     if (ap.dataset.dcapply && !code) { box.querySelector('[data-dcerr]').textContent = 'Enter a code.'; return; }
     ap.disabled = true;
     const { data, error } = await C.sb.rpc('enc_apply_discount', { p_filing: id, p_code: code || null });
@@ -174,7 +175,7 @@ export function codeRows(f, total, locked) {
   const c = f.data?.discount, off = codeOff(f, total);
   if (c) return `<div class="av2"><span style="color:var(--text-secondary)">Code ${esc(c.code)}${locked ? '' : ` <button type="button" class="k-btn ghost sm" data-dcremove="${f.id}">Remove</button>`}</span><span style="color:var(--text-success)">−${N(off)}</span></div>`;
   if (locked) return '';
-  return `<details class="dc1"><summary>Have a discount code?</summary><div class="dc1-r"><input class="k-in" data-dccode aria-label="Discount code" placeholder="CODE" maxlength="24" autocomplete="off"><button type="button" class="k-btn secondary md" data-dcapply="${f.id}">Apply</button></div><p class="k-err" role="alert" data-dcerr></p></details>`;
+  return `<div class="dc1" data-dcbox><label class="dc1-l" for="dc-${f.id}">Discount code</label><div class="dc1-r"><input class="k-in" id="dc-${f.id}" data-dccode placeholder="Enter a code" maxlength="24" autocomplete="off"><button type="button" class="k-btn secondary md" data-dcapply="${f.id}">Apply</button></div><p class="k-err" role="alert" data-dcerr></p></div>`;
 }
 
 // ---------- Delete a draft ----------

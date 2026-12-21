@@ -6,7 +6,7 @@ import { opsKit } from './f-ops.js';
 
 const { B, $, C, sb, esc, di, money, friendly, shell, view, head, kpi, tbl, td, audit, short, N, hasRole } = opsKit;
 
-const SERVICES = [['company', 'Limited company'], ['business-name', 'Business name'], ['scuml', 'SCUML'], ['trademark', 'Trademark'], ['annual-returns', 'Annual returns']];
+const SERVICES = [['company', 'Limited company'], ['business-name', 'Business name'], ['scuml', 'SCUML'], ['trademark', 'Trademark'], ['annual-returns', 'Annual returns'], ['plans', 'Plans (Growth, Scale)']];
 const off = (c) => (c.kind === 'percent' ? `${c.value}% off` : `${money(c.value)} off`);
 const live = (c) => c.active && (!c.ends_at || new Date(c.ends_at) > new Date()) && (!c.starts_at || new Date(c.starts_at) <= new Date());
 const pill = (c, used) => {

@@ -243,6 +243,8 @@ function checkout(slug) {
   const growth = slug === 'growth';
   const P = PRICE[slug], y = S.bill === 'y';
   const base = y ? P.y : P.m, vat = Math.round(base * VAT), total = base + vat;
+  if (S.promo === undefined) S.promo = S.profile?.onboarding?.promo || null;
+  const promoOff = S.promo ? (S.promo.kind === 'percent' ? Math.round(total * S.promo.value / 100) : Math.min(S.promo.value, total)) : 0;
   const name = growth ? 'Growth' : 'Scale';
   const ends = new Date(Date.now() + 14 * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const li = (t) => `<li>${ic('Check', 16)}${t}</li>`;
@@ -274,12 +276,13 @@ function checkout(slug) {
       ${bill('y', `${naira(P.y)} a year`, 'Billed yearly', `<span class="k-tag green">Save ${naira(P.m * 12 - P.y)}</span>`)}
       <div class="r"><span>${name}, ${y ? '12 months' : '1 month'}</span><b>${naira(base)}</b></div>
       <div class="r"><span>VAT 7.5%</span><b>${naira(vat)}</b></div>
+      ${promoOff ? `<div class="r"><span>Code ${esc(S.promo.code)} <button type="button" class="ob1-promo" data-promox style="display:inline;padding:0">Remove</button></span><b style="color:var(--text-success)">−${naira(promoOff)}</b></div>` : ''}
       <hr>
-      <div class="r tot"><span>Due today</span><span>${growth ? '₦0' : naira(total)}</span></div>
+      <div class="r tot"><span>Due today</span><span>${growth ? '₦0' : naira(total - promoOff)}</span></div>${growth && promoOff ? `<p class="ob1-lock" style="margin:0">After the trial: ${naira(total - promoOff)} ${y ? 'for the year' : 'a month'} with your code.</p>` : ''}
       <p class="ob1-get">What you get</p>
       <ul>${growth ? li('10% off every filing, starting today') + li('We file your annual returns by 30 Jun') + li('2 business emails, ready to set up') + li('Unlimited Compass')
     : li('20% off every filing, starting today') + li('Annual returns filed automatically') + li('20 business emails and 10 team members') + li('Reminders for every deadline')}</ul>
-      <button class="ob1-promo" type="button" data-promo>Add a promo code</button>
+      ${S.promo ? '' : `<div class="dc1-r" data-promobox><input class="k-in" data-promocode aria-label="Discount code" placeholder="Discount code" maxlength="24" autocomplete="off"><button class="k-btn secondary md" type="button" data-promo>Apply</button></div><p class="k-err" role="alert" data-promoerr></p>`}
     </aside>
   </div>`;
 }
@@ -448,7 +451,15 @@ function bindCheckout(slug) {
   $$('[data-bill]').forEach((b) => b.addEventListener('click', () => { S.bill = b.dataset.bill; again(); }));
   $$('[data-pay]').forEach((b) => b.addEventListener('click', () => { S.pay = b.dataset.pay; again(); }));
   $('[data-change]').addEventListener('click', () => go('plan'));
-  $('[data-promo]').addEventListener('click', () => toast('Promo codes arrive with card and bank payments.'));
+  $('[data-promo]')?.addEventListener('click', (ev) => busy(ev.currentTarget, async () => {
+    const code = ($('[data-promocode]')?.value || '').trim(), pe = $('[data-promoerr]');
+    if (!code) { pe.textContent = 'Enter a code.'; return; }
+    const { data, error } = await sb.rpc('enc_check_promo', { p_code: code, p_plan: slug });
+    if (error) { pe.textContent = friendly(error); return; }
+    S.promo = data; S.profile.onboarding = { ...(S.profile.onboarding || {}), promo: { ...data, plan: slug } }; toast(`Code ${data.code} applied.`); again();
+  }));
+  $('[data-promocode]')?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $('[data-promo]').click(); } });
+  $('[data-promox]')?.addEventListener('click', async () => { S.promo = null; await saveOnb({ promo: null }); again(); });
   $('[data-free]').addEventListener('click', (ev) => busy(ev.currentTarget, () => finish('starter')));
   const startTrial = async (plan) => {
     const { error } = await sb.rpc('enc_start_trial', { p_plan: plan });

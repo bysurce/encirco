@@ -248,9 +248,23 @@ function plans(standalone) {
   };
   return `<div class="st2-bar"><h2 class="h20">Choose a plan</h2><div class="k-seg" role="group" aria-label="Billing"><button type="button" aria-pressed="${!yearly}" data-bill="m">Monthly</button><button type="button" aria-pressed="${yearly}" data-bill="y">Yearly, save 15%</button></div></div>
     <div class="pl2-grid">${PLANS.map(card).join('')}</div>
-    ${note('Info', pl.slug === 'starter' ? 'Start with a 14-day free trial, no card needed. Plan payments go through Queen by bank transfer until card payments arrive.' : 'Moving down takes effect when your billing period ends. Moving up starts today and we credit what is left.')}`;
+    ${note('Info', pl.slug === 'starter' ? 'Start with a 14-day free trial, no card needed. Plan payments go through Queen by bank transfer until card payments arrive.' : 'Moving down takes effect when your billing period ends. Moving up starts today and we credit what is left.')}
+    ${(() => { const pr = C.D.profile?.onboarding?.promo; return `<div class="dc1" data-plpromo>${pr ? `<p class="lead" style="margin:0">Code <b>${esc(pr.code)}</b> saved: ${pr.kind === 'percent' ? `${esc(pr.value)}% off` : `${N(pr.value)} off`} your plan when billing starts. <button type="button" class="k-btn ghost sm" data-plpromox>Remove</button></p>` : `<label class="dc1-l" for="pl-code">Discount code for a plan</label><div class="dc1-r" style="max-width:420px"><input class="k-in" id="pl-code" data-plcode placeholder="Enter a code" maxlength="24" autocomplete="off"><button type="button" class="k-btn secondary md" data-plapply>Apply</button></div><p class="k-err" role="alert" data-plerr></p>`}</div>`; })()}`;
 }
 function bindBilling() {
+  document.querySelector('[data-plapply]')?.addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const code = (document.querySelector('[data-plcode]')?.value || '').trim(), er = document.querySelector('[data-plerr]');
+    if (!code) { er.textContent = 'Enter a code.'; return; }
+    const { data, error } = await C.sb.rpc('enc_check_promo', { p_code: code, p_plan: null });
+    if (error) { er.textContent = C.friendly(error); return; }
+    C.D.profile.onboarding = { ...(C.D.profile.onboarding || {}), promo: data }; C.toast(`Code ${data.code} saved.`); C.render();
+  }));
+  document.querySelector('[data-plcode]')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-plapply]').click(); } });
+  document.querySelector('[data-plpromox]')?.addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    const ob = { ...(C.D.profile.onboarding || {}) }; delete ob.promo;
+    const { error } = await C.sb.from('enc_profiles').update({ onboarding: ob }).eq('id', C.D.user.id); if (error) throw error;
+    C.D.profile.onboarding = ob; C.render();
+  }));
   document.querySelectorAll('[data-bill]').forEach((b) => b.addEventListener('click', () => C.nav(`${location.pathname}${b.dataset.bill === 'm' ? '?b=m' : ''}`)));
   document.querySelectorAll('[data-trial]').forEach((b) => b.addEventListener('click', () => busy(b, async () => {
     const { data, error } = await C.sb.rpc('enc_start_trial', { p_plan: b.dataset.trial }); if (error) throw error;
