@@ -28,6 +28,10 @@ body.pp{
 body.pp [hidden]{display:none !important}
 .pp-logo{filter:var(--pp-logo-filter)}
 .pp-boot{padding:40px;color:var(--pp-t2);font-size:13px;text-align:center}
+/* Loaders sit in the middle of the screen (boot) or of the content area (page loads). */
+.pp-boot{position:fixed;inset:0;z-index:30;display:grid;place-content:center;margin:0;padding:0}
+.pp-boot[hidden]{display:none}
+.pp-load{min-height:calc(100vh - 140px);min-height:calc(100dvh - 140px);display:grid;place-content:center;margin:0;padding:0!important}
 
 /* ---------- shared atoms ---------- */
 .pp-tag{display:inline-flex;align-items:center;background:var(--pp-inv);color:var(--pp-inv-t);font-weight:500;font-size:13px;line-height:18px;padding:2px 7px;border-radius:6px;white-space:nowrap}
