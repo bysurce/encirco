@@ -515,7 +515,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   // Directors invited to someone else's company can see it even before setting up their own Encirco.
   const dirBiz = (bz.data || []).filter((x) => x.owner_id && x.owner_id !== D.user.id);
   if (!D.profile.onboarded_at && !dirBiz.length) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
-  sb.from('enc_payment_config').select('mode').maybeSingle().then(({ data: m }) => { D.payMode = m?.mode || 'live'; render(); }, () => {});
+  sb.from('enc_payment_config').select('mode').maybeSingle().then(({ data: m }) => { D.payMode = m?.mode || 'live'; }, () => {});
   D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || []; D.access = acc.data || {};
   (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
   if (D.filings.length) {
