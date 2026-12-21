@@ -374,6 +374,32 @@ export const T = {
       signoff(),
     ] }) };
   },
+  // A registration a marketer filed for this customer: they never sign in, so every email stands on its own.
+  filingCustomer: (o: { status: string; submitted: boolean; customer?: string; marketer: string; bank?: string; service?: string; business?: string; rc?: string; certUrl?: string }): Mail => {
+    const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
+    const what = (o.service || "registration").toLowerCase();
+    const LINES: Record<string, [string, string, string]> = {
+      submitted: [`${o.marketer} is registering ${o.business || "your business"}`, "Registration started", `${by} has started registering <b>${esc(o.business || "your business")}</b> with the Corporate Affairs Commission through Encirco. You don’t need to do anything. I’ll email you at each step.`],
+      in_review: [`${o.business || "Your business"} is with the Corporate Affairs Commission`, "Filed with CAC", `Your ${esc(what)} for <b>${esc(o.business || "your business")}</b> has been filed with the Corporate Affairs Commission and is in review. This usually takes a few working days.`],
+      query: [`A quick question about ${o.business || "your registration"}`, "A quick question", `The Corporate Affairs Commission asked a question about <b>${esc(o.business || "your registration")}</b>. ${by} and I are sorting it out. If we need anything from you, ${esc(o.marketer.split(" ")[0])} will be in touch.`],
+      approved: [`${o.business || "Your business"} is registered`, "Registered", `Good news: <b>${esc(o.business || "your business")}</b> is now registered with the Corporate Affairs Commission${o.rc ? `, registration number <b>${esc(o.rc)}</b>` : ""}.`],
+      rejected: [`${o.business || "Your registration"} wasn’t accepted`, "Not accepted", `The Corporate Affairs Commission didn’t accept this registration. ${by} will talk you through what happens next.`],
+    };
+    const [subject, label, line] = LINES[o.status] || LINES.submitted;
+    const done = { submitted: 1, in_review: 2, query: 2, approved: 3, rejected: 2 }[o.status as "submitted"] ?? 1;
+    return { subject, html: layout({ subject, preheader: o.status === "approved" ? "Your certificate is ready." : `Registered for you by ${o.marketer}.`, header: {
+      label, title: subject, subtitle: [o.business, o.service].filter(Boolean).join(" · ") || undefined,
+      progress: o.status === "rejected" ? undefined : { steps: ["Started", "Filed with CAC", "Registered"], done },
+    }, blocks: [
+      p(hiLine(o.customer)),
+      p(line),
+      summary([["Business", o.business || ""], ["Registration", o.service || ""], ["Registered by", o.bank ? `${o.marketer}, ${o.bank}` : o.marketer], ...(o.rc ? [["Registration number", o.rc] as [string, string]] : [])]),
+      ...(o.status === "approved" && o.certUrl ? [button("Download your certificate", o.certUrl), footnote("This download link works for 30 days. Save the certificate somewhere safe; you’ll need it to open your business account.")] : []),
+      ...(o.status === "approved" && !o.certUrl ? [p(`${by} has your certificate and documents.`)] : []),
+      queenSign(),
+      footnote(`Didn’t ask for this registration? Reply to this email or write to hello@encir.co and we’ll stop it. Registrations are filed by The Firm &amp; Exists Partners, CAC-accredited agent no. 4858701.`).replace("padding:0 0 16px", "padding:0"),
+    ] }) };
+  },
   referralInvite: (o: { customer: string; marketer: string; bank?: string; service: string; price?: number; time?: string; note?: string; url: string }): Mail => {
     const subject = `${o.marketer} started your ${o.service.toLowerCase()} registration`;
     const by = `${esc(o.marketer)}${o.bank ? ` from ${esc(o.bank)}` : ""}`;
@@ -421,7 +447,7 @@ export const T = {
       queenSign(),
     ] }) };
   },
-  filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string }): Mail => {
+  filing: (o: { submitted: boolean; status: string; name?: string; service?: string; business?: string; total?: number; typical?: string; url?: string; cta?: string }): Mail => {
     const st = STATUS[o.status] || { label: o.status, line: "", title: `Filing ${o.status}` };
     const what = o.service || "Your filing";
     const subject = o.submitted ? `We’ve received your ${o.service || "filing"}` : `${what}: ${st.label}`;
@@ -435,7 +461,7 @@ export const T = {
       p(hiLine(o.name)),
       p(esc(st.line)),
       summary([["Filing", o.service || ""], ["Business", o.business || ""], ["Status", st.label], ...(o.submitted && o.total ? [["Total", naira(o.total)] as [string, string]] : []), ...(o.submitted && o.typical ? [["Usually takes", o.typical] as [string, string]] : [])]),
-      button(o.status === "approved" ? "Open your Vault" : "Track filing", `${SITE}/dashboard/`),
+      button(o.cta || (o.status === "approved" ? "Open your Vault" : "Track filing"), o.url || `${SITE}/dashboard/`),
       ...(o.submitted && o.total ? [footnote("The total is all in, including VAT. You don’t pay anything else for this filing.")] : [footnote("If there is a question about your filing, Queen sorts it out and tells you, usually without needing anything from you.")]),
       queenSign(),
     ] }) };
@@ -574,9 +600,21 @@ async function dbEvent(e: { type: string; record: any; context?: any }) {
       if (!c.email) return;
       // A draft becoming "submitted" is the submission email, not a status change.
       const submitted = e.type === "filing_submitted" || r.status === "submitted";
-      const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time });
+      const viaMarketer = Boolean(c.customer_email && c.marketer);
+      const m = T.filing({ submitted, status: r.status, name: c.full_name, service: c.service || r.filing_slug, business: c.business, total: r.amount_ngn || c.total_ngn, typical: c.typical_time,
+        ...(viaMarketer ? { url: `${SITE}/partners/clients/`, cta: "Open in the Partner portal" } : {}) });
       const jobs = [send({ to: [c.email], from: QUEEN, tag: submitted ? "filing-submitted" : "filing-status", idempotencyKey: `filing-${r.id}-${r.status}`, ...m })];
-      if (submitted) {
+      if (viaMarketer && c.customer_email.toLowerCase() !== String(c.email).toLowerCase()) {
+        // The customer only ever hears from us by email: started, each status, and the certificate.
+        let certUrl: string | undefined;
+        if (r.status === "approved") {
+          const { data: cert } = await db.from("enc_documents").select("path").eq("filing_id", r.id).in("kind", ["cert", "certificate"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+          if (cert?.path) certUrl = (await db.storage.from("enc-vault").createSignedUrl(cert.path, 30 * 864e2)).data?.signedUrl || undefined;
+        }
+        const cm = T.filingCustomer({ status: r.status, submitted, customer: c.customer_name, marketer: c.marketer, bank: c.bank || undefined, service: c.service, business: c.business, rc: r.rc_number || undefined, certUrl });
+        jobs.push(send({ to: [c.customer_email], reply_to: ["hello@encir.co"], from: QUEEN, tag: "customer-filing", idempotencyKey: `customer-filing-${r.id}-${r.status}`, ...cm }));
+      }
+      if (submitted && !viaMarketer) {
         // Introduce Queen once, with the customer's first filing.
         const { count } = await db.from("enc_filings").select("id", { count: "exact", head: true }).eq("owner_id", r.owner_id).neq("status", "draft");
         if ((count ?? 0) <= 1) {

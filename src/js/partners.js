@@ -413,7 +413,7 @@ async function route() {
   window.scrollTo(0, 0);
   const fn = {
     requests: arg ? () => bankDetail(arg) : bankList, opened: bankOpened, kyc: bankKyc, reports: () => soon('Reports', 'Monthly reports on requests and accounts opened aren’t ready yet. Use Export CSV on Requests in the meantime.'),
-    dashboard: resellerDash, clients: resellerClients, new: resellerNew, commissions: resellerCommissions, branding: resellerBranding,
+    dashboard: resellerDash, clients: resellerClients, new: arg ? () => fileFor(arg) : resellerNew, commissions: resellerCommissions, branding: resellerBranding,
     overview: devOverview, keys: devKeys, mcp: devMcp, webhooks: devWebhooks, wallet: devWallet,
     team, settings,
   }[page];
@@ -728,7 +728,7 @@ async function resellerDash() {
           <div class="pp-linkbox"><span class="pp-mono">${esc(refLink().replace(/^https?:\/\//, ''))}</span><button class="pp-copy" type="button" data-copy="${esc(refLink())}" aria-label="Copy link" title="Copy link">${ic('copy', 16)}</button></div>
           <p class="note" style="margin-top:10px">Straight to one registration:</p>
           ${Object.entries(FILING).map(([f, t]) => `<div class="pp-linkbox" style="margin-top:6px"><span>${t}</span><button class="pp-copy" type="button" data-copy="${esc(refLink(f))}" aria-label="Copy ${t} link" title="Copy ${t} link">${ic('copy', 16)}</button></div>`).join('')}
-          <a class="pp-sbtn line" href="${BASE}new/" style="margin-top:12px">${ic('plus', 14)}Start a registration for a customer</a></section>
+          <a class="pp-sbtn line" href="${BASE}new/" style="margin-top:12px">${ic('plus', 14)}Register a business for a customer</a></section>
         <section class="pp-box"><div class="hd"><h2>White-label portal</h2><button class="pp-toggle" type="button" role="switch" aria-checked="false" aria-label="Use my branding on client emails" disabled></button></div><p class="note">Your logo on client emails and the client portal. Not available yet, ask your Encirco contact.</p></section>
       </div>
     </div>`;
@@ -737,41 +737,194 @@ async function resellerDash() {
 async function resellerClients() {
   crumb([['Clients']]);
   loading();
-  const [r, h] = await Promise.all([referrals(), handoffs()]);
-  const inv = (h.data || []).filter((x) => x.kind === 'referral');
-  view().innerHTML = `${head('Clients', 'Customers who signed up through your link or a registration you started for them.', `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}Start a registration</a>`)}
-    <div class="pp-card">${r.error ? failed(r.error) : !r.data.length ? empty('users-blue', 'No customers yet', 'Share your referral link or start a registration for a customer. Their filings show up here once they sign up.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
-      ${r.data.map((x) => { const [t, c] = FSTAT(x); return `<tr><td>${esc(x.customer)}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
-    </tbody></table></div>`}</div>
-    ${inv.length ? `<section class="pp-box" style="margin-top:16px"><div class="hd"><h2>Registrations you started</h2></div><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Email</th><th>Sent</th></tr></thead><tbody>
-      ${inv.map((x) => `<tr><td>${esc(D(x).customer_name || x.summary || x.ref)}</td><td>${esc(FILING[D(x).filing] || '')}</td><td>${esc(D(x).customer_email || '')}</td><td>${esc(ago(x.created_at))}</td></tr>`).join('')}
-    </tbody></table></div><p class="note" style="margin-top:10px">They move to the list above once they sign up with the link we emailed them.</p></section>` : ''}`;
+  const [r, filed] = await Promise.all([referrals(), api('/incorporations?limit=100').then((x) => ({ data: x.data || [] }), (error) => ({ data: [], error }))]);
+  const mine = new Set(filed.data.map((x) => x.id));
+  const others = (r.data || []).filter((x) => !mine.has(x.filing_id));
+  view().innerHTML = `${head('Clients', 'Registrations you filed for customers, and customers who signed up through your link.', `<a class="pp-sbtn acc" href="${BASE}new/">${ic('plus', 14)}Register a business</a>`)}
+    <section class="pp-box"><div class="hd"><h2>Registrations you filed</h2></div>
+    ${filed.error ? failed(filed.error) : !filed.data.length ? empty('briefcase', 'Nothing filed yet', 'Register a business for a customer: you fill it in and pay, they get the updates and the certificate by email.') : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Business</th><th>Customer</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
+      ${filed.data.map((x) => { const [t, c] = x.status === 'submitted' && x.payment?.status !== 'paid' ? ['Waiting for your payment', 'warn'] : PST[x.status] || [x.status, '']; return `<tr data-href="${BASE}new/${x.id}/" style="cursor:pointer"><td><a href="${BASE}new/${x.id}/">${esc(x.names?.[0] || 'Draft')}</a></td><td>${esc(x.customer?.name || DASH)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.payment?.amount ? ngn(x.payment.amount) : DASH}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</section>
+    <section class="pp-box" style="margin-top:16px"><div class="hd"><h2>Signed up through your link</h2></div>
+    ${r.error ? failed(r.error) : !others.length ? `<p class="note">Customers who sign up with your referral link and register themselves show up here.</p>` : `<div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Customer</th><th>Registration</th><th>Status</th><th>Started</th><th class="r">Price</th></tr></thead><tbody>
+      ${others.map((x) => { const [t, c] = FSTAT(x); return `<tr><td>${esc(x.customer)}</td><td>${esc(x.filing)}</td><td><span class="pp-pill ${c}">${esc(t)}</span></td><td>${esc(day(x.created_at))}</td><td class="r">${x.amount_ngn ? ngn(x.amount_ngn) : DASH}</td></tr>`; }).join('')}
+    </tbody></table></div>`}</section>`;
 }
+// ======================================================================
+// Reseller · File for a customer. The marketer fills in everything (through the API, with their portal session),
+// pays by card or transfer, and the customer only gets emails. Business names and limited companies.
+// ======================================================================
+const STATES = ['Abia', 'Abuja (FCT)', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
+const stateOpts = (v) => `<option value="">Choose a state</option>${STATES.map((x) => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}`;
+const PST = { draft: ['Draft', 'warn'], submitted: ['Submitted', 'info'], filed: ['Filed with CAC', 'info'], action_required: ['Query from CAC', 'warn'], registered: ['Registered', 'ok'], rejected: ['Not accepted', 'bad'] };
+async function api(path, opts = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`/v1${path}`, { ...opts, headers: { Authorization: `Bearer ${session?.access_token || ''}`, 'encirco-partner': S.p.id, 'Content-Type': 'application/json', ...(opts.headers || {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(b?.error?.message || `Request failed (${r.status})`); e.problems = b?.error?.problems; throw e; }
+  return b;
+}
+const fileB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+
 function resellerNew() {
-  crumb([['Clients', `${BASE}clients/`], ['Start a registration']]);
+  crumb([['Clients', `${BASE}clients/`], ['Register a business']]);
   const v = view();
-  v.innerHTML = `${head('Start a registration', 'We email your customer a link from Queen. They add their own details and documents, check everything and pay. Nothing is filed until they approve it.')}
-    <section class="pp-box" style="max-width:620px"><form class="pp-fields" data-ref-form novalidate>
-      <label><span>What do they need?</span><select class="pp-in" name="filing" required>${Object.entries(FILING).map(([f, t]) => `<option value="${f}">${t}</option>`).join('')}</select></label>
-      <label><span>Customer’s full name</span><input class="pp-in" name="name" required minlength="2" maxlength="120" autocomplete="off"></label>
-      <label><span>Customer’s email</span><input class="pp-in" name="email" type="email" required maxlength="200" autocomplete="off"></label>
-      <label><span>Customer’s phone <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="phone" type="tel" maxlength="30" autocomplete="off"></label>
-      <label><span>Note to the customer <span class="pp-c3" style="font-weight:400">(optional)</span></span><textarea class="pp-in" name="note" rows="3" maxlength="500" placeholder="e.g. As we discussed at the branch, this is for your new current account."></textarea></label>
+  v.innerHTML = `${head('Register a business for a customer', 'You fill in everything and pay. Your customer gets an email at each step and their certificate when it’s done. They don’t need to sign in.')}
+    <section class="pp-box" style="max-width:640px"><form class="pp-fields" data-start novalidate>
+      <label><span>What are you registering?</span><select class="pp-in" name="type"><option value="business_name">Business name (₦40,000)</option><option value="company">Limited company (from ₦50,000)</option></select></label>
+      <label><span>Proposed name</span><input class="pp-in" name="n1" required maxlength="120" placeholder="e.g. Adebayo Foods"><span class="hint" data-ltd hidden>Company names must end with “Limited”.</span></label>
+      <label><span>Second choice <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="n2" maxlength="120"></label>
+      <label><span>Customer’s full name</span><input class="pp-in" name="cname" required minlength="2" maxlength="120" autocomplete="off"></label>
+      <label><span>Customer’s email</span><input class="pp-in" name="cemail" type="email" required maxlength="120" autocomplete="off"><span class="hint">They get updates and their certificate here.</span></label>
+      <label><span>Customer’s phone <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="cphone" type="tel" maxlength="20" autocomplete="off"></label>
+      <label style="flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" name="consent" required style="margin-top:2px"><span style="font-weight:400">The customer asked me to register this business for them, and gave me their details and documents to do it.</span></label>
       <p class="pp-msg"></p>
-      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Email the customer</button><a class="pp-sbtn ghost" href="${BASE}clients/">Cancel</a></div>
+      <div class="pp-row"><button class="pp-sbtn acc" type="submit">Start</button><a class="pp-sbtn ghost" href="${BASE}clients/">Cancel</a></div>
+      <p class="note" style="margin:6px 0 0">Need SCUML? Email ${DESK} for now; it’s coming to the portal soon.</p>
     </form></section>`;
-  const f = $('[data-ref-form]', v), msg = $('.pp-msg', f);
+  const f = $('[data-start]', v), msg = $('.pp-msg', f);
+  const ltd = () => { $('[data-ltd]', f).hidden = f.type.value !== 'company'; };
+  f.type.addEventListener('change', ltd);
   f.addEventListener('submit', async (e) => {
-    e.preventDefault();
+    e.preventDefault(); msg.className = 'pp-msg'; msg.textContent = '';
     if (!f.reportValidity()) return;
-    const x = Object.fromEntries(new FormData(f));
-    const btn = $('button[type=submit]', f); btn.disabled = true; msg.textContent = ''; msg.className = 'pp-msg';
-    const { error } = await sb.rpc('enc_referral_invite', { p_partner: S.p.id, p_name: x.name.trim(), p_email: x.email.trim(), p_phone: x.phone.trim(), p_filing: x.filing, p_note: x.note.trim() });
-    if (error) { btn.disabled = false; msg.className = 'pp-msg err'; msg.textContent = friendly(error); return; }
-    delete S.cache.handoffs;
-    f.innerHTML = `<p style="margin:0;font-size:14px;line-height:20px">Sent. ${esc(x.name.trim().split(' ')[0])} will get an email at ${esc(x.email.trim())} with a link to start their ${esc(FILING[x.filing].toLowerCase())} registration. They’re tied to you as soon as they sign up.</p><div class="pp-row"><a class="pp-sbtn acc" href="${BASE}new/">Start another</a><a class="pp-sbtn ghost" href="${BASE}clients/">See clients</a></div>`;
+    let names = [f.n1.value.trim(), f.n2.value.trim()].filter(Boolean);
+    if (f.type.value === 'company') names = names.map((n) => (/\b(limited|ltd\.?)\s*$/i.test(n) ? n : `${n} Limited`));
+    const b = $('button[type=submit]', f); b.disabled = true;
+    try {
+      const inc = await api('/incorporations', { method: 'POST', body: { type: f.type.value, names, consent: true, customer: { name: f.cname.value.trim(), email: f.cemail.value.trim(), phone: f.cphone.value.trim() } } });
+      delete S.cache.filed;
+      go(`${BASE}new/${inc.id}/`);
+    } catch (er) { b.disabled = false; msg.className = 'pp-msg err'; msg.textContent = er.message; }
   });
 }
+
+async function fileFor(id) {
+  crumb([['Clients', `${BASE}clients/`], ['Registration']]);
+  loading();
+  const q = new URLSearchParams(location.search);
+  if (q.get('reference')) {
+    // Back from Paystack: confirm the payment, then drop the reference from the address.
+    await sb.functions.invoke('paystack', { body: { action: 'verify', reference: q.get('reference') } }).catch(() => {});
+    history.replaceState({}, '', `${BASE}new/${id}/`);
+  }
+  let inc;
+  try { inc = await api(`/incorporations/${id}`); } catch (er) { view().innerHTML = `<div class="pp-card">${failed(er)}</div>`; return; }
+  const co = inc.type === 'company', b = inc.business || {}, addr = b.registered_address || {};
+  const [stT, stC] = PST[inc.status] || [inc.status, ''];
+  const title = inc.names?.[0] || 'Registration';
+  crumb([['Clients', `${BASE}clients/`], [title]]);
+  const v = view();
+  if (inc.status !== 'draft') {
+    const pay = inc.payment || {};
+    const unpaid = pay.status !== 'paid';
+    v.innerHTML = `${head(title, `<span class="pp-pill ${stC}">${esc(stT)}</span> ${co ? 'Limited company' : 'Business name'} for ${esc(inc.customer?.name || 'your customer')}`)}
+      <section class="pp-box" style="max-width:640px">
+        ${unpaid ? `<h2>Pay to start</h2><p class="note">${ngn(pay.amount)} all in. Queen starts as soon as it’s paid, and ${esc(inc.customer?.name?.split(' ')[0] || 'your customer')} gets an email that it’s started.</p><p class="pp-msg" data-paymsg></p><div class="pp-row"><button class="pp-sbtn acc" type="button" data-pay>Pay ${ngn(pay.amount)}</button></div>`
+          : `<h2>${inc.status === 'registered' ? 'Registered' : 'In progress'}</h2><p class="note">${inc.status === 'registered' ? `Registered${inc.registration?.rc_number ? `, number ${esc(inc.registration.rc_number)}` : ''}. ${esc(inc.customer?.name || 'Your customer')} has been emailed their certificate.` : `Paid ${day(pay.paid_at)}. We email ${esc(inc.customer?.email || 'your customer')} at every step.`}</p>`}
+        <dl class="pp-dl"><dt>Customer</dt><dd>${esc(inc.customer?.name || '')} · ${esc(inc.customer?.email || '')}</dd><dt>Names</dt><dd>${esc((inc.names || []).join(' / '))}</dd><dt>People</dt><dd>${esc((inc.people || []).map((x) => x.full_name).filter(Boolean).join(', ') || DASH)}</dd>${inc.open_queries ? `<dt>Queries</dt><dd>${inc.open_queries} open. Queen will contact you.</dd>` : ''}</dl>
+      </section>`;
+    const pb = $('[data-pay]', v);
+    pb?.addEventListener('click', async () => {
+      pb.disabled = true; const m = $('[data-paymsg]', v); m.textContent = '';
+      const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'init', filing_id: inc.id, return_to: `${location.origin}${BASE}new/${inc.id}/` } });
+      if (error || data?.error) { pb.disabled = false; m.className = 'pp-msg err'; m.textContent = data?.error || friendly(error); return; }
+      if (data?.paid) return fileFor(id);
+      location.href = data.url;
+    });
+    return;
+  }
+  const docOk = (p, k) => (p.documents || {})[k];
+  const person = (p) => `<div class="pp-person" data-pid="${esc(p.id)}"><div class="hd"><b>${esc(p.full_name || 'New person')}</b><span class="pp-c3">${esc((p.roles || []).join(' and ') || '')}${p.ownership_percent ? ` · ${p.ownership_percent}%` : ''}</span><span class="pp-pill ${p.details_status === 'complete' ? 'ok' : 'warn'}">${p.details_status === 'complete' ? 'Details complete' : 'Details missing'}</span><button class="pp-sbtn ghost" type="button" data-pdel="${esc(p.id)}">Remove</button></div>
+      <div class="pp-docs">${[['nin_slip', 'NIN slip'], ['signature', 'Signature'], ['passport_photo', 'Passport photo']].map(([k, t]) => `<label class="pp-doc${docOk(p, k) ? ' ok' : ''}">${ic(docOk(p, k) ? 'check' : 'upload', 14)}<span>${t}${docOk(p, k) ? ' · uploaded' : ''}</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" data-doc="${k}" data-person="${esc(p.id)}" hidden></label>`).join('')}</div></div>`;
+  v.innerHTML = `${head(title, `<span class="pp-pill ${stC}">${esc(stT)}</span> ${co ? 'Limited company' : 'Business name'} for ${esc(inc.customer?.name || '')} · ${esc(inc.customer?.email || '')}`)}
+    <div class="pp-file">
+    <section class="pp-box"><h2>1. The business</h2><form class="pp-fields" data-biz novalidate>
+      <label><span>Proposed names</span><input class="pp-in" name="n1" value="${esc(inc.names?.[0] || '')}" required maxlength="120"><input class="pp-in" name="n2" value="${esc(inc.names?.[1] || '')}" maxlength="120" placeholder="Second choice (optional)" style="margin-top:6px"></label>
+      <label><span>What does the business do?</span><input class="pp-in" name="nature" value="${esc(b.nature_of_business || '')}" required maxlength="160" placeholder="e.g. Food processing and packaging"></label>
+      <label><span>Describe it in a sentence or two</span><textarea class="pp-in" name="desc" rows="2" maxlength="500" required>${esc(b.description || '')}</textarea></label>
+      <label><span>Business address</span><input class="pp-in" name="street" value="${esc((addr.street || '').split(', ')[0])}" required maxlength="160" placeholder="House number and street"></label>
+      <div class="pp-two"><label><span>City</span><input class="pp-in" name="city" value="${esc(addr.city || '')}" required maxlength="60"></label><label><span>State</span><select class="pp-in" name="state" required>${stateOpts(addr.state || '')}</select></label></div>
+      <div class="pp-two"><label><span>Business email <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="bemail" value="${esc(b.email || inc.customer?.email || '')}" maxlength="120"></label><label><span>Business phone <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="bphone" value="${esc(b.phone || inc.customer?.phone || '')}" maxlength="20"></label></div>
+      ${co ? `<label><span>Share capital (₦)</span><input class="pp-in" name="capital" inputmode="numeric" value="${esc(inc.share_capital || 1000000)}"><span class="hint">₦1,000,000 is included. Each extra ₦1,000,000 adds ₦20,000.</span></label>` : ''}
+      <p class="pp-msg"></p><div class="pp-row"><button class="pp-sbtn acc" type="submit">Save business details</button></div></form></section>
+
+    <section class="pp-box"><h2>2. ${co ? 'Directors and shareholders' : 'Owner (proprietor)'}</h2>
+      <div data-people>${(inc.people || []).map(person).join('') || `<p class="note">${co ? 'Add at least one director and one shareholder. One person can be both.' : 'Add the person who owns the business.'}</p>`}</div>
+      <details class="pp-add"${(inc.people || []).length ? '' : ' open'}><summary class="pp-sbtn line">${ic('plus', 14)}Add a person</summary><form class="pp-fields" data-person novalidate style="margin-top:12px">
+        <div class="pp-two"><label><span>First name</span><input class="pp-in" name="first" required maxlength="60"></label><label><span>Last name</span><input class="pp-in" name="last" required maxlength="60"></label></div>
+        <div class="pp-two"><label><span>Other names <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="other" maxlength="60"></label><label><span>Date of birth</span><input class="pp-in" name="dob" type="date" required></label></div>
+        <div class="pp-two"><label><span>Gender</span><select class="pp-in" name="gender" required><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option></select></label><label><span>NIN</span><input class="pp-in" name="nin" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required placeholder="11 digits"></label></div>
+        <div class="pp-two"><label><span>Phone</span><input class="pp-in" name="phone" type="tel" required maxlength="20"></label><label><span>Email <span class="pp-c3" style="font-weight:400">(optional)</span></span><input class="pp-in" name="email" type="email" maxlength="120"></label></div>
+        <div class="pp-two"><label><span>Occupation</span><input class="pp-in" name="occupation" required maxlength="60"></label><label><span>State of origin</span><select class="pp-in" name="origin" required>${stateOpts('')}</select></label></div>
+        <div class="pp-two"><label><span>House number</span><input class="pp-in" name="house" required maxlength="20"></label><label><span>Street</span><input class="pp-in" name="street" required maxlength="120"></label></div>
+        <div class="pp-two"><label><span>City</span><input class="pp-in" name="city" required maxlength="60"></label><label><span>State</span><select class="pp-in" name="rstate" required>${stateOpts('')}</select></label></div>
+        ${co ? `<div class="pp-two"><label style="flex-direction:row;gap:14px;align-items:center"><span style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="dir" checked>Director</span><span style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="sh" checked>Shareholder</span></label><label><span>Ownership %</span><input class="pp-in" name="pct" inputmode="decimal" placeholder="e.g. 100"></label></div>` : ''}
+        <p class="pp-msg"></p><div class="pp-row"><button class="pp-sbtn acc" type="submit">Add person</button></div></form></details>
+    </section>
+
+    <section class="pp-box"><h2>3. Check and pay</h2><div data-ready><p class="note">Checking…</p></div></section>
+    </div>`;
+  const reload = () => fileFor(id);
+  const save = async (form, body) => {
+    const m = $('.pp-msg', form), btn = $('button[type=submit]', form); m.className = 'pp-msg'; m.textContent = ''; btn.disabled = true;
+    try { await api(`/incorporations/${id}`, { method: 'PATCH', body }); await reload(); } catch (er) { btn.disabled = false; m.className = 'pp-msg err'; m.textContent = er.message; }
+  };
+  $('[data-biz]', v).addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.currentTarget; if (!f.reportValidity()) return;
+    let names = [f.n1.value.trim(), f.n2.value.trim()].filter(Boolean);
+    if (co) names = names.map((n) => (/\b(limited|ltd\.?)\s*$/i.test(n) ? n : `${n} Limited`));
+    const body = { names, business: { nature_of_business: f.nature.value.trim(), description: f.desc.value.trim(), email: f.bemail.value.trim(), phone: f.bphone.value.trim(), registered_address: { street: f.street.value.trim(), city: f.city.value.trim(), state: f.state.value } } };
+    if (co) body.share_capital = Math.round(Number(String(f.capital.value).replace(/[^\d]/g, '')) || 1000000);
+    save(f, body);
+  });
+  $('[data-person]', v).addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.currentTarget; if (!f.reportValidity()) return;
+    const m = $('.pp-msg', f), btn = $('button[type=submit]', f); m.className = 'pp-msg'; m.textContent = ''; btn.disabled = true;
+    const roles = co ? [f.dir.checked ? 'director' : null, f.sh.checked ? 'shareholder' : null].filter(Boolean) : ['proprietor'];
+    if (!roles.length) { btn.disabled = false; m.className = 'pp-msg err'; m.textContent = 'Tick director, shareholder or both.'; return; }
+    const body = { roles, first_name: f.first.value.trim(), last_name: f.last.value.trim(), other_names: f.other.value.trim(), date_of_birth: f.dob.value, gender: f.gender.value, nin: f.nin.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), occupation: f.occupation.value.trim(), state_of_origin: f.origin.value, address: { house_number: f.house.value.trim(), street: f.street.value.trim(), city: f.city.value.trim(), state: f.rstate.value, country: 'Nigeria' } };
+    if (co && f.sh.checked) body.ownership_percent = Number(String(f.pct.value).replace(/[^\d.]/g, '')) || 0;
+    try { await api(`/incorporations/${id}/people`, { method: 'POST', body }); await reload(); } catch (er) { btn.disabled = false; m.className = 'pp-msg err'; m.textContent = er.message; }
+  });
+  $$('[data-pdel]', v).forEach((b2) => b2.addEventListener('click', async () => {
+    if (b2.dataset.sure !== '1') { b2.dataset.sure = '1'; b2.textContent = 'Remove?'; return; }
+    b2.disabled = true; try { await api(`/incorporations/${id}/people/${b2.dataset.pdel}`, { method: 'DELETE' }); await reload(); } catch (er) { b2.disabled = false; alertMsg(er); }
+  }));
+  $$('[data-doc]', v).forEach((inp) => inp.addEventListener('change', async () => {
+    const file = inp.files?.[0]; if (!file) return;
+    const lab = inp.closest('.pp-doc'); const t = $('span', lab); const was = t.textContent;
+    if (file.size > 10 * 1024 * 1024) { t.textContent = 'Too large (max 10 MB)'; return; }
+    t.textContent = 'Uploading…';
+    try { await api(`/incorporations/${id}/documents`, { method: 'POST', body: { type: inp.dataset.doc, person_id: inp.dataset.person, filename: file.name, content_type: file.type || 'application/pdf', data: await fileB64(file) } }); await reload(); }
+    catch (er) { t.textContent = was; alertMsg(er); }
+  }));
+  // Readiness and submit
+  const box = $('[data-ready]', v);
+  try {
+    const r = await api(`/incorporations/${id}/readiness`);
+    const missingDocs = (inc.people || []).filter((p) => !(p.documents?.nin_slip && p.documents?.signature && p.documents?.passport_photo)).map((p) => p.full_name || 'A person');
+    const probs = [...(r.problems || []).map((x) => x.message), ...missingDocs.map((n) => `Upload ${n}’s NIN slip, signature and passport photo.`)];
+    box.innerHTML = probs.length ? `<p class="note">Before you can submit:</p><ul class="pp-list">${probs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`
+      : `<p class="note">Everything’s in. Submit, then pay ${ngn(inc.payment?.amount)} all in. ${esc(inc.customer?.name?.split(' ')[0] || 'Your customer')} gets an email once it’s paid and started.</p><p class="pp-msg" data-submsg></p><div class="pp-row"><button class="pp-sbtn acc" type="button" data-submit>Submit and pay ${ngn(inc.payment?.amount)}</button><button class="pp-sbtn ghost" type="button" data-del>Delete draft</button></div>`;
+    if (probs.length) box.insertAdjacentHTML('beforeend', '<div class="pp-row"><button class="pp-sbtn ghost" type="button" data-del>Delete draft</button></div>');
+  } catch (er) { box.innerHTML = failed(er); }
+  $('[data-submit]', v)?.addEventListener('click', async (e) => {
+    const b2 = e.currentTarget, m = $('[data-submsg]', v); b2.disabled = true; m.textContent = '';
+    try {
+      await api(`/incorporations/${id}/submit`, { method: 'POST' });
+      const { data, error } = await sb.functions.invoke('paystack', { body: { action: 'init', filing_id: id, return_to: `${location.origin}${BASE}new/${id}/` } });
+      if (error || data?.error) throw new Error(data?.error || friendly(error));
+      if (data?.paid) return reload();
+      location.href = data.url;
+    } catch (er) { b2.disabled = false; m.className = 'pp-msg err'; m.textContent = `${er.message} You can pay from this page.`; }
+  });
+  $('[data-del]', v)?.addEventListener('click', async (e) => {
+    const b2 = e.currentTarget; if (b2.dataset.sure !== '1') { b2.dataset.sure = '1'; b2.textContent = 'Delete this draft?'; return; }
+    b2.disabled = true; try { await api(`/incorporations/${id}`, { method: 'DELETE' }); go(`${BASE}clients/`); } catch (er) { b2.disabled = false; alertMsg(er); }
+  });
+}
+function alertMsg(er) { const t = document.createElement('div'); t.className = 'pp-toast'; t.textContent = er.message || String(er); document.body.append(t); setTimeout(() => t.remove(), 4000); }
 function resellerBranding() {
   crumb([['Branding']]);
   view().innerHTML = `${head('Branding', 'Put your firm’s name and logo on what your clients see.')}

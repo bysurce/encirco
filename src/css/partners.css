@@ -321,3 +321,18 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .rj-links{display:flex;flex-direction:column;gap:6px}
 .rj-links button{display:flex;justify-content:space-between;align-items:center;width:100%;height:40px;padding:0 12px;border:1px solid var(--pp-border);border-radius:8px;background:var(--pp-surface);font:inherit;font-size:14px;color:var(--pp-t1);cursor:pointer}
 .rj-links button:hover{background:var(--pp-subtle)}.rj-links button small{color:var(--pp-t3);font-size:12px}
+/* File for a customer (reseller portal) */
+.pp-file{display:flex;flex-direction:column;gap:16px;max-width:760px}
+.pp-file h2,.pp-box>h2{margin:0;font-size:15px;line-height:20px;font-weight:500}
+.pp-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.pp-two{grid-template-columns:1fr}}
+.pp-person{border:1px solid var(--pp-border-s);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pp-person+.pp-person{margin-top:8px}
+.pp-person .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pp-person .hd b{font-weight:500}.pp-person .hd .pp-sbtn{margin-left:auto}
+.pp-docs{display:flex;gap:8px;flex-wrap:wrap}
+.pp-doc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px dashed var(--pp-border);border-radius:8px;font-size:13px;cursor:pointer;color:var(--pp-t2)}
+.pp-doc:hover{background:var(--pp-subtle)}.pp-doc.ok{border-style:solid;color:var(--pp-ok);background:var(--pp-ok-bg);border-color:transparent}
+.pp-add summary{list-style:none;cursor:pointer;width:max-content}.pp-add summary::-webkit-details-marker{display:none}
+.pp-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;color:var(--pp-t2)}
+.pp-dl{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;margin:8px 0 0;font-size:13px}.pp-dl dt{color:var(--pp-t3)}.pp-dl dd{margin:0}
+.pp-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--pp-t1);color:var(--pp-surface);padding:10px 14px;border-radius:8px;font-size:13px;z-index:99;max-width:90vw}
