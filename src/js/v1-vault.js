@@ -15,9 +15,10 @@ const ICON = { certs: 'Certificate', ids: 'ID card', filings: 'File text', other
 async function load() {
   if (V.loading) return; V.loading = true;
   try {
-    const { data, error } = await C.sb.from('enc_documents').select('id, name, kind, folder, path, mime, size_bytes, verified, person, business_id, filing_id, created_at').not('path', 'is', null).order('created_at', { ascending: false }).limit(500);
+    const { data, error } = await C.sb.from('enc_documents').select('id, owner_id, name, kind, folder, path, mime, size_bytes, verified, person, business_id, filing_id, created_at').not('path', 'is', null).order('created_at', { ascending: false }).limit(500);
     if (error) throw error;
-    V.docs = data || [];
+    const bz = new Set(C.D.biz.map((b) => b.id)), fz = new Set(C.D.filings.map((f) => f.id));
+    V.docs = (data || []).filter((d) => d.owner_id === C.D.user.id || bz.has(d.business_id) || fz.has(d.filing_id));
   } catch (e) { V.docs = V.docs || []; C.toast(C.friendly(e)); }
   V.loading = false; C.render();
 }

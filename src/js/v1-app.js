@@ -453,10 +453,10 @@ async function reload() {
   // Your own filings, plus the ones you filed for a customer as a marketer (those carry a partner too).
   // Filings a partner made through the API stay out of the app.
   const [{ data }, pm] = await Promise.all([
-    own(sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
+    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
     sb.from('enc_payment_config').select('mode').maybeSingle().then((r) => r, () => ({})),
   ]);
-  D.filings = data || [];
+  D.filings = (data || []).filter((x) => VIEW_AS || !x.owner_id || x.owner_id === D.user.id || D.dirF?.has(x.id));
   D.payMode = pm?.data?.mode || 'live';
   if (D.filings.length) { const { data: ev } = await sb.from('enc_filing_events').select('id, filing_id, kind, title, detail, actor, created_at').in('filing_id', D.filings.map((f) => f.id)).order('created_at', { ascending: false }).limit(40); D.events = ev || []; }
 }
@@ -549,15 +549,23 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installV
   // Someone invited to add their director details: show only that, whether or not they've set up Encirco themselves.
   const invM = location.pathname.match(/^\/dashboard\/director\/([0-9a-f-]{36})\/?$/);
   if (invM) return invitePage(CTX, invM[1]);
-  const [pr, bz, fs, pc, inv, acc, pinv] = await Promise.all([
+  const [pr, bz, fs, pc, inv, acc, pinv, dB, dF] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     own(sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').is('partner_id', null).order('created_at')),
-    own(sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
+    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
     VA ? { data: {} } : sb.rpc('enc_my_access'),
     VA ? { data: [] } : sb.rpc('enc_my_person_invites'),
+    VA ? { data: [] } : sb.rpc('enc_director_business_ids'),
+    VA ? { data: [] } : sb.rpc('enc_director_filing_ids'),
   ]);
+  // Staff accounts can read every business and filing; their own app shows only what is theirs (owned, or a director on).
+  if (!VA) {
+    const myB = new Set(dB?.data || []), myF = new Set(dF?.data || []); D.dirF = myF;
+    if (bz.data) bz.data = bz.data.filter((x) => x.owner_id === D.user.id || myB.has(x.id));
+    if (fs.data) fs.data = fs.data.filter((x) => !x.owner_id || x.owner_id === D.user.id || myF.has(x.id));
+  }
   D.profile = pr.data || {};
   D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
   // Directors invited to someone else's company can see it even before setting up their own Encirco.
