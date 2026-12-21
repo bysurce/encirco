@@ -1426,7 +1426,7 @@ function settings() {
     <div class="pp-cols"><div class="l">
       <section class="pp-box"><h2>Workspace</h2><dl class="pp-kv">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x || DASH)}</dd></div>`).join('')}</dl><p class="note">To change any of these, email ${DESK}.</p></section>
       <section class="pp-box"><h2>Your account</h2><dl class="pp-kv"><div><dt>Name</dt><dd>${esc(S.m.name || DASH)}</dd></div><div><dt>Email</dt><dd>${esc(S.user.email)}</dd></div><div><dt>Role</dt><dd>${esc(roleLabel(S.m))}</dd></div></dl>
-        <div class="pp-row"><a class="pp-sbtn line" href="/reset/">Change password</a><button class="pp-sbtn ghost" type="button" data-signout>Sign out</button></div></section>
+        <p class="pp-sub" style="margin:0 0 10px">You sign in with a code we email you, so there’s no password to manage.</p><div class="pp-row"><button class="pp-sbtn ghost" type="button" data-signout>Sign out</button></div></section>
     </div><div class="r w320">
     </div></div>`;
 }

@@ -66,6 +66,7 @@ function status(f) {
   if (f.status === 'approved') return ['green', 'Approved', s === 'bank-account' ? 'Active' : 'Certificate ready'];
   if (f.status === 'rejected') return ['red', 'Not accepted', 'Not accepted'];
   if (f.status === 'draft') return ['grey', 'Draft', 'Draft, not sent yet'];
+  if (f.payment_status !== 'paid' && f.status === 'submitted') return ['orange', 'Payment needed', 'Waiting for payment, we start once it lands'];
   if (s === 'scuml') return ['blue', 'In review', 'In review, usually 3 to 5 days'];
   if (s === 'trademark') return ['grey', 'Waiting', 'Registry review, 3–6 months'];
   if (s === 'bank-account') return ['blue', 'With the bank', 'Usually 1–2 days'];
