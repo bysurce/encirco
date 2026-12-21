@@ -106,9 +106,40 @@ function business() {
       ${field('Industry', 'industry', cur.industry || '', { attrs: 'maxlength="80"', ph: 'Fashion and retail' })}
       ${note('Info', `Need to change your legal name or address? <a href="${C.BASE}support/new/?topic=filing&amp;s=${encodeURIComponent('Change registered address')}" data-link>Ask us</a> and we will file it with the Corporate Affairs Commission.`)}`)}
       ${sec('Logo and brand', 'Used on invoices, your business profile and documents we prepare.', `<div class="ph1"><span class="lg1 s56" data-logo>${cur.logo_path ? '' : esc(C.initials(cur.name))}</span><span class="c"><b>${cur.logo_path ? esc(cur.logo_path.split('/').pop().replace(/^\d+-/, '')) : 'No logo yet'}</b><small>Square, at least 400 px</small></span><label class="k-btn secondary md" style="cursor:pointer">${cur.logo_path ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/svg+xml" class="sr" data-logoup></label></div>`)}
-      <div class="acts1 st2-acts"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}" data-link>Cancel</a><button class="k-btn brand md" type="submit">Save changes</button></div></form>` : ''}`;
+      <div class="acts1 st2-acts"><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}" data-link>Cancel</a><button class="k-btn brand md" type="submit">Save changes</button></div></form>` : ''}
+    ${cur && cur.owner_id === C.D.user.id ? sec('Delete workspace', 'Removes this workspace, its drafts and the files uploaded for them. Completed filings and certificates stay on record.', `<div class="lr1-list"><div class="lr1"><span class="c"><b>Delete ${esc(cur.name)}</b><small>You can’t undo this. A filing in progress has to be closed first.</small></span><button type="button" class="k-btn secondary md" data-delbiz="${cur.id}">Delete workspace</button></div></div>`) : ''}`;
+}
+// Delete a workspace: type its name to confirm, then the database checks nothing is in progress.
+function askDeleteBiz(btn) {
+  const b = C.D.biz.find((x) => x.id === btn.dataset.delbiz); if (!b) return;
+  document.querySelector('.db1-bd')?.remove();
+  const bd = document.createElement('div'); bd.className = 'qn1-bd db1-bd';
+  bd.innerHTML = `<div class="qn1" role="dialog" aria-modal="true" aria-labelledby="db1-h"><span class="lt1-ic">${C.ic('Trash', 22)}</span><h2 id="db1-h">Delete ${esc(b.name)}?</h2>
+    <p>Its drafts and the files uploaded for them are removed. Completed filings and certificates stay on record. This can’t be undone.</p>
+    <label class="k-field"><span>Type <b>${esc(b.name)}</b> to confirm</span><span class="k-box"><input data-dbname autocomplete="off"></span></label><p class="k-err" role="alert" data-dberr></p>
+    <div class="lt1-b"><button type="button" class="k-btn secondary md" data-db="keep">Keep it</button><button type="button" class="k-btn brand md" data-db="go" disabled>Delete workspace</button></div></div>`;
+  const go = bd.querySelector('[data-db=go]'), inp = bd.querySelector('[data-dbname]');
+  const close = () => { bd.remove(); document.removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  inp.addEventListener('input', () => { go.disabled = inp.value.trim().toLowerCase() !== b.name.trim().toLowerCase(); });
+  bd.addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-db]')?.dataset.db;
+    if (e.target === bd || a === 'keep') return close();
+    if (a !== 'go') return;
+    go.disabled = true; go.textContent = 'Deleting…';
+    const { data: paths, error } = await C.sb.rpc('enc_delete_business', { p_business: b.id });
+    if (error) { bd.querySelector('[data-dberr]').textContent = C.friendly(error); go.disabled = false; go.textContent = 'Delete workspace'; return; }
+    if (paths?.length) await C.sb.storage.from('enc-vault').remove(paths);
+    C.D.biz = C.D.biz.filter((x) => x.id !== b.id);
+    C.D.filings = C.D.filings.filter((x) => !(x.business_id === b.id && x.status === 'draft'));
+    if (C.store.get('enc-biz') === b.id && C.D.biz[0]) C.store.set('enc-biz', C.D.biz[0].id);
+    close(); C.toast(`${b.name} deleted.`); C.nav(C.BASE);
+  });
+  document.addEventListener('keydown', key);
+  document.body.append(bd); inp.focus();
 }
 function bindBusiness() {
+  document.querySelector('[data-delbiz]')?.addEventListener('click', (e) => askDeleteBiz(e.currentTarget));
   const cur = C.curBiz(); const f = document.querySelector('[data-bz]'); if (!f || !cur) return;
   if (cur.logo_path) signedUrl(cur.logo_path).then((u) => { const el = f.querySelector('[data-logo]'); if (u && el) el.innerHTML = `<img src="${esc(u)}" alt="">`; });
   const upd = async (row) => { const { error } = await C.sb.from('enc_businesses').update(row).eq('id', cur.id); if (error) throw error; Object.assign(cur, row); };
