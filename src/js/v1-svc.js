@@ -3,6 +3,7 @@
 // submitted, record page (shared with Registrations), reply to a query, certificate.
 // The trademark "search" step explains the registry search our agent runs; it never shows invented results.
 import { CLASSES as TM_CLASSES } from './f-tm-data.js';
+import { NG_STATES } from './v1-people.js';
 import { codeOff, codeRows, delBtn, marketer, forCustomer, inPortal, customerBlock, readCustomer, checkCustomer, record, submitted, reply, loadExtra, saveFiling, createFiling, docRow, dt, dm, dmy, N, ic, esc, field, area, select, note, steps, summary, withPlan, hand, actions, bindCommon, payNow } from './v1-flows.js';
 
 let C;
@@ -54,7 +55,8 @@ const SCUML = {
       const i = d.info || {}, b = custMode(f) ? null : C.D.biz.find((x) => x.id === (d.business_id || C.curBiz()?.id)) || C.curBiz();
       const addr = i.address || (b?.address && typeof b.address === 'object' ? [b.address.street, b.address.city, b.address.state].filter(Boolean).join(', ') : b?.address) || '';
       const common = `${field('Company TIN (Tax Identification Number)', 'tin', i.tin || b?.tin || '', { attrs: 'required maxlength="20" inputmode="numeric"', ph: '12345678-0001' })}
-        ${field('Company address', 'address', addr, { attrs: 'required maxlength="200"', ph: '12 Allen Avenue, Ikeja, Lagos' })}
+        ${field('Company address', 'address', addr, { attrs: 'required maxlength="200"', ph: '12 Allen Avenue, Ikeja' })}
+        ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], i.state || (custMode(f) ? '' : b?.state) || '')}
         ${field('Nature of business', 'activity', i.activity || b?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}`;
       if (custMode(f)) return scumlCustomerDetails(d, common);
       return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}</label>`).join('')}</div>${common}</div>` };
@@ -76,7 +78,7 @@ const SCUML = {
     const t = (k) => String(fd.get(k) || '').trim();
     if (step === 'details') {
       if (fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: t('cb_name'), number: t('cb_no').toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; }
-      d.info = { ...(d.info || {}), tin: t('tin'), address: t('address'), activity: t('activity'), category: sectorOf(t('activity')) || 'Other' };
+      d.info = { ...(d.info || {}), tin: t('tin'), address: t('address'), state: t('state'), activity: t('activity'), category: sectorOf(t('activity')) || 'Other' };
       if (!d.customer) d.business_id = fd.get('biz') || d.business_id;
     }
     if (step === 'director') d.director = { name: t('dr_name'), nin: t('dr_nin').replace(/\D/g, ''), bvn: t('dr_bvn').replace(/\D/g, ''), email: t('dr_email'), phone: t('dr_phone'), bank: t('dr_bank'), account: t('dr_acct').replace(/\D/g, ''), account_name: t('dr_acct_name') };
@@ -87,6 +89,7 @@ const SCUML = {
       if (d.customer) { const m = checkCustomer(d.customer); if (m) return m; if ((d.cust_business?.name || '').length < 2) return 'Enter the registered business name.'; if (!d.cust_business?.number) return 'Enter the RC or BN number.'; }
       if (!d.info?.tin) return 'Enter the company TIN.';
       if (!d.info?.address) return 'Enter the company address.';
+      if (!d.info?.state) return 'Choose the state.';
       if (!d.info?.activity) return 'Say what the business does.';
     }
     if (step === 'director') {
@@ -147,7 +150,7 @@ const mask = (v, n = 4) => (v ? `•••• ${String(v).slice(-n)}` : '—');
 function scumlRows(d, f) {
   const cb = d.cust_business, i = d.info || {}, r = d.director || {};
   return [['Business', bizName(f)], ...(cb ? [['Type', cb.kind === 'business-name' ? 'Business name' : 'Limited company'], [cb.kind === 'business-name' ? 'BN number' : 'RC number', cb.number || '—']] : []),
-    ['Company TIN', i.tin || '—'], ['Company address', i.address || '—'], ['Nature of business', i.activity || '—'],
+    ['Company TIN', i.tin || '—'], ['Company address', [i.address, i.state].filter(Boolean).join(', ') || '—'], ['Nature of business', i.activity || '—'],
     ['Director', r.name || '—'], ['Director’s NIN', mask(r.nin)], ['Director’s BVN', mask(r.bvn)],
     ['Director’s bank account', r.account ? `${r.bank || ''} ${mask(r.account)}, ${r.account_name || ''}`.trim() : '—'], ['Director’s email', r.email || '—'], ['Director’s phone', r.phone || '—']];
 }
@@ -174,21 +177,22 @@ const TM = {
       <p class="lead">If we find a mark that would likely block yours, we stop before filing and you can change the name, protect a logo instead, or talk it through with a trademark agent. You don’t pay twice.</p>
       ${note('Info', 'The search covers the public register. It is not legal advice.')}</div>` }),
     owner: (d) => ({ title: 'Owner and details', body: `<div class="cd2"><p class="q">Who owns the trademark?</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="owner" value="business"${d.owner !== 'me' ? ' checked' : ''}>${ic('Building', 18)}${esc(C.curBiz()?.name || 'My business')}</label><label class="k-tile"><input type="radio" name="owner" value="me"${d.owner === 'me' ? ' checked' : ''}>${ic('User', 18)}Me, personally</label></div>
-      ${field('Address on the certificate', 'address', d.address || '', { ph: '12 Allen Avenue, Ikeja, Lagos', attrs: 'required maxlength="200"' })}
+      ${field('Address on the certificate', 'address', d.address || '', { ph: '12 Allen Avenue, Ikeja', attrs: 'required maxlength="200"' })}
+      ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], d.state || C.curBiz()?.state || '')}
       ${field('Goods you sell under this name', 'goods', d.goods || clsName(d.classes?.[0]), { attrs: 'required maxlength="200"' })}
       ${docRow('Logo (optional)', (C.docsCache || []).some((x) => x.kind === 'logo') ? 'Uploaded' : 'PNG or JPG, black and white is best', (C.docsCache || []).some((x) => x.kind === 'logo'), '<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/png,image/jpeg" data-up="logo|Trademark logo"></label>')}
       ${docRow('Power of attorney', 'We prepare it, you sign it before we file', false, '<span class="k-pill grey">Prepared by us</span>')}</div>` }),
   },
   collect: (step, fd, d) => {
     if (step === 'mark') { d.mark_type = fd.get('mark_type') || 'word'; d.mark = String(fd.get('mark') || '').trim(); d.classes = fd.getAll('cls').map(Number).filter((n) => n >= 1 && n <= 45); if (!d.classes.length) d.classes = []; }
-    if (step === 'owner') { d.owner = fd.get('owner') || 'business'; d.address = String(fd.get('address') || '').trim(); d.goods = String(fd.get('goods') || '').trim(); }
+    if (step === 'owner') { d.owner = fd.get('owner') || 'business'; d.address = String(fd.get('address') || '').trim(); d.state = String(fd.get('state') || ''); d.goods = String(fd.get('goods') || '').trim(); }
     return d;
   },
-  check: (step, d) => (step === 'mark' && !d.mark ? 'Enter the name to protect.' : step === 'mark' && !d.classes?.length ? 'Pick at least one class.' : step === 'owner' && !d.address ? 'Add the address for the certificate.' : ''),
+  check: (step, d) => (step === 'mark' && !d.mark ? 'Enter the name to protect.' : step === 'mark' && !d.classes?.length ? 'Pick at least one class.' : step === 'owner' && !d.address ? 'Add the address for the certificate.' : step === 'owner' && !d.state ? 'Choose the state.' : ''),
   review: (d) => [['Mark', `${d.mark} (${d.mark_type === 'logo' ? 'logo' : 'word mark'})`], ['Class', `${d.classes?.[0]}, ${d.goods || clsName(d.classes?.[0])}`], ['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address', d.address || '—']],
   sections: (d) => [
     { title: 'Your mark', step: 'mark', rows: [['Mark', d.mark || '—'], ['Type', d.mark_type === 'logo' ? 'Logo' : 'Word mark'], ['Classes', (d.classes || []).map((c) => `Class ${c}, ${clsName(c).split(',')[0].toLowerCase()}`).join('; ') || '—']] },
-    { title: 'Owner and details', step: 'owner', rows: [['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address on the certificate', d.address || '—'], ['Goods sold under this name', d.goods || clsName(d.classes?.[0])]] },
+    { title: 'Owner and details', step: 'owner', rows: [['Owner', d.owner === 'me' ? (C.D.profile.full_name || 'You') : C.curBiz()?.name || 'Your business'], ['Address on the certificate', [d.address, d.state].filter(Boolean).join(', ') || '—'], ['Goods sold under this name', d.goods || clsName(d.classes?.[0])]] },
   ],
   filesStep: 'owner',
   reviewNote: ['Clock', 'Registration takes 12 to 18 months. You can use the TM symbol from the day we file.'], payLabel: (p) => `Pay ${N(p.total_ngn)} and file`,

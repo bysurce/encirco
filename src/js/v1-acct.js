@@ -1,6 +1,7 @@
 // V1 · 08 Settings (Figma 412:297): Profile, Business, Team (+ invite), Notifications, Plan and billing (+ change plan), Security,
 // Support (+ new request, request detail), Upgrade, and V1 · 09 Compass (Figma 413:305): Ask and Answer.
 // Everything reads and writes the account. Things that are not wired yet (card payments, 2-step codes) say so plainly.
+import { NG_STATES } from './v1-people.js';
 import { field, area, select, note, dt, dm, dmy, N, ic, esc, bindCommon } from './v1-flows.js';
 
 let C;
@@ -103,6 +104,7 @@ function business() {
     ${cur ? `<form data-bz novalidate class="st2-f">${sec('Business details', 'From your CAC records. Changes to the legal name or address need a new filing with the Corporate Affairs Commission.', `${field('Legal name', 'name', cur.name, { attrs: cur.registered ? 'disabled' : 'required maxlength="120"' })}
       <div class="f2">${field(cur.kind === 'business-name' ? 'BN number' : 'RC number', 'rc', cur.rc_number || '', { attrs: 'disabled', ph: 'After registration' })}${field('TIN', 'tin', cur.tin || '', { attrs: 'maxlength="20" inputmode="numeric"', ph: '24781190-0001' })}</div>
       ${field('Registered address', 'address', cur.address || '', { attrs: cur.registered && cur.address ? 'disabled' : 'maxlength="200"', ph: '14 Adeola Odeku St, Victoria Island, Lagos' })}
+      ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], cur.state || '')}
       ${field('Industry', 'industry', cur.industry || '', { attrs: 'maxlength="80"', ph: 'Fashion and retail' })}
       ${note('Info', `Need to change your legal name or address? <a href="${C.BASE}support/new/?topic=filing&amp;s=${encodeURIComponent('Change registered address')}" data-link>Ask us</a> and we will file it with the Corporate Affairs Commission.`)}`)}
       ${sec('Logo and brand', 'Used on invoices, your business profile and documents we prepare.', `<div class="ph1"><span class="lg1 s56" data-logo>${cur.logo_path ? '' : esc(C.initials(cur.name))}</span><span class="c"><b>${cur.logo_path ? esc(cur.logo_path.split('/').pop().replace(/^\d+-/, '')) : 'No logo yet'}</b><small>Square, at least 400 px</small></span><label class="k-btn secondary md" style="cursor:pointer">${cur.logo_path ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/svg+xml" class="sr" data-logoup></label></div>`)}
@@ -148,6 +150,7 @@ function bindBusiness() {
     e.preventDefault();
     const row = { tin: f.tin.value.trim() || null, industry: f.industry.value.trim() || null };
     if (!f.address.disabled) row.address = f.address.value.trim() || null;
+    row.state = f.state.value || null;
     if (!f.name.disabled) { if (!f.name.value.trim()) return C.toast('Add the business name.'); row.name = f.name.value.trim(); }
     busy(f.querySelector('[type=submit]'), async () => { await upd(row); C.toast('Saved.'); C.render(); });
   });
