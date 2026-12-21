@@ -114,7 +114,8 @@ async function afterSignIn() {
   let always = false;
   try { always = localStorage.getItem('enc-open-app') === '1'; } catch { /* storage off */ }
   if (!always) {
-    const { data } = await sb.rpc('enc_my_access').catch(() => ({ data: null }));
+    let data = null;
+    try { ({ data } = await sb.rpc('enc_my_access')); } catch { /* go to the app */ }
     S.access = data;
     if (data && (data.staff || data.partners?.length)) return go('choose');
   }
