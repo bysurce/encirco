@@ -1,0 +1,2 @@
+-- Invited people upload a passport photo too (kind 'photo').
+-- Applied live by rewriting enc_person_invite_doc: kind whitelist now ('nin','signature','photo','query'); name label 'passport photo'.

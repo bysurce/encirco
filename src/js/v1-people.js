@@ -155,7 +155,7 @@ export async function invitePage(C, id) {
     <h1>Add your details for ${esc(v.company)}</h1>
     <p class="lead">You’re on this registration as <b>${esc(role)}</b>. The Corporate Affairs Commission needs these details for everyone on it. Only you, ${esc(v.inviter)} and the Encirco team can see them.</p>
     <div class="cd2">${detailsFields(me, 'your')}</div>
-    <div class="cd2"><p class="q">ID and signature</p>${up('nin', 'NIN slip')}${up('signature', 'Signature')}${note('Info', 'Sign on white paper and take a clear photo. We use it on the incorporation forms.')}</div>
+    <div class="cd2"><p class="q">ID, photo and signature</p>${up('nin', 'NIN slip')}${up('photo', 'Passport photo')}${up('signature', 'Signature')}${note('Info', 'Use a recent passport photo on a plain white background. Sign on white paper and take a clear photo of it.')}</div>
     <label class="ck1"><input type="checkbox" name="agree" required>I confirm these details are correct and I agree to be named on this registration.</label>
     <div class="acts1"><span class="sp"></span><button class="k-btn brand md" type="submit">Submit my details</button></div><p class="k-err" role="alert" data-err></p>
   </form></div>`;
@@ -177,6 +177,7 @@ export async function invitePage(C, id) {
     e.preventDefault(); err('');
     const d = readDetails(fm); const m = checkDetails(d); if (m) return err(m);
     if (!have('nin')) return err('Upload your NIN slip.');
+    if (!have('photo')) return err('Upload your passport photo.');
     if (!have('signature')) return err('Upload your signature.');
     if (!fm.agree.checked) return err('Tick the box to confirm your details.');
     const b = fm.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Submitting…';

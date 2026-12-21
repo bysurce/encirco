@@ -221,8 +221,8 @@ const fullName = (f) => { const n = shortName(f.data || {}); if (!n) return f.ti
 const pname = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
 
 // ---------- Registrations ----------
-const RSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Directors and shareholders'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
-const BNSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Proprietors'], ['ids', 'IDs and signatures'], ['review', 'Review and pay']];
+const RSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Directors and shareholders'], ['ids', 'IDs, photos and signatures'], ['review', 'Review and pay']];
+const BNSTEPS = [['type', 'Type'], ['name', 'Name'], ['details', 'Business details'], ['people', 'Proprietors'], ['ids', 'IDs, photos and signatures'], ['review', 'Review and pay']];
 
 const REGCFG = {
   label: 'Registrations', role: 'Your agent at Encirco', regulator: 'the Corporate Affairs Commission',
@@ -363,16 +363,15 @@ function newFlow(B, f, step) {
       <div class="addr1" data-addrow>${co ? `<button class="addl" type="button" data-addp="director">${ic('Plus', 16)}Add a director</button><button class="addl" type="button" data-addp="shareholder">${ic('Plus', 16)}Add a shareholder</button>` : `<button class="addl" type="button" data-addp="proprietor">${ic('Plus', 16)}Add a proprietor</button>`}</div>
       ${co ? secBlock(d.secretary, ds) : ''}
       ${co ? witnessBlock(d.witness) : ''}
-      ${note('User plus', 'Invite someone and they fill in their own details, NIN slip and signature. They only see their own information until they submit.')}</div>`);
+      ${note('User plus', 'Invite someone and they fill in their own details, NIN slip, passport photo and signature. They only see their own information until they submit.')}</div>`);
   }
   if (step === 'ids') {
     const ds = d.directors || [];
     if (f && C.docsFor !== f.id) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
     const have = (who, kind) => (C.docsCache || []).find((x) => x.person === who && x.kind === kind);
     const up = (who, kind, label) => { const doc = have(who, kind); return docRow(`${who}, ${label}`, doc ? `Uploaded ${dm(doc.created_at)}` : `Waiting for ${who.split(' ')[0]}`, Boolean(doc), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${esc(who)}|${kind}"></label>`); };
-    const waitRow = (p) => `<div class="dr1"><span class="ic">${ic('Mail', 18)}</span><span class="c"><b>${esc(pname(p))}</b><small>Invite sent to ${esc(p.email)}. They upload their own NIN slip and signature.</small></span><span class="k-pill orange">Invited</span></div>`;
-    return wrap('IDs and signatures', `<div class="cd2">${ds.map((p) => (p.invite?.status === 'invited' ? waitRow(p) : up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'signature', 'signature'))).join('') || '<p class="lead">Add the people on the last step first.</p>'}
-      ${docRow('Passport photos', 'Taken from the ID, no upload needed', true)}
+    const waitRow = (p) => `<div class="dr1"><span class="ic">${ic('Mail', 18)}</span><span class="c"><b>${esc(pname(p))}</b><small>Invite sent to ${esc(p.email)}. They upload their own NIN slip, passport photo and signature.</small></span><span class="k-pill orange">Invited</span></div>`;
+    return wrap('IDs, photos and signatures', `<div class="cd2">${ds.map((p) => (p.invite?.status === 'invited' ? waitRow(p) : up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'photo', 'passport photo') + up(pname(p), 'signature', 'signature'))).join('') || '<p class="lead">Add the people on the last step first.</p>'}
       ${note('Bell', 'You can pay now. We file once everyone has signed, and remind them every day.')}</div>`);
   }
   // review: everything they entered, section by section, with a way back to change each part.
@@ -382,6 +381,7 @@ function newFlow(B, f, step) {
   const sec = (title, step2, body) => `<section class="cd2 rv1"><div class="rv1-h"><b>${title}</b>${pay ? '' : `<a class="k-btn ghost sm" href="${href(step2)}" data-link>${ic('Edit', 14)}Edit</a>`}</div>${body}</section>`;
   const probs = [checkPeople(ds, co)].filter(Boolean);
   if (!d.address?.state) probs.push('Add the state of the registered address in Business details.');
+  ds.filter((p) => p.invite?.status !== 'invited').forEach((p) => { const miss = [['nin', 'NIN slip'], ['photo', 'passport photo'], ['signature', 'signature']].filter(([k]) => !(C.docsCache || []).some((x) => x.person === pname(p) && x.kind === k)).map(([, t]) => t); if (miss.length && C.docsFor === f?.id) probs.push(`Upload ${pname(p)}’s ${miss.join(', ').replace(/, ([^,]*)$/, ' and $1')} in IDs, photos and signatures.`); });
   if (co && (d.names || []).some((n) => !/\b(limited|ltd\.?)\s*$/i.test(String(n).trim()))) probs.push('The company name must end with “Limited”.');
   const waiting = ds.filter((p) => p.invite?.status === 'invited');
   return {
@@ -523,7 +523,7 @@ function bindFlow(B, f, step, S) {
       const [who, kind] = inp.dataset.up.split('|');
       const path = `${C.D.user.id}/${f.id}/${kind}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
       const { error } = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error;
-      const { data: doc, error: e2 } = await C.sb.from('enc_documents').insert({ owner_id: C.D.user.id, business_id: f.business_id, filing_id: f.id, folder: 'Registration', name: `${who}, ${kind === 'nin' ? 'NIN slip' : 'signature'}`, path, size_bytes: file.size, mime: file.type, kind, person: who }).select('*').single(); if (e2) throw e2;
+      const { data: doc, error: e2 } = await C.sb.from('enc_documents').insert({ owner_id: C.D.user.id, business_id: f.business_id, filing_id: f.id, folder: 'Registration', name: `${who}, ${kind === 'nin' ? 'NIN slip' : kind === 'photo' ? 'passport photo' : 'signature'}`, path, size_bytes: file.size, mime: file.type, kind, person: who }).select('*').single(); if (e2) throw e2;
       C.docsCache = [...(C.docsCache || []), doc]; C.render();
     })));
   }
@@ -578,7 +578,7 @@ function regSections(d, co, docs, sec, files = false) {
       ${waiting ? `<p class="rv1-w">${ic('Mail', 14)}Waiting for ${esc(p.first || 'them')} to add their details. Invite sent to ${esc(p.email)}.</p>` : `<div class="rv1-g">
         ${dt('Date of birth', esc(p.dob ? dmy(p.dob) : '—'))}${dt('Nationality', esc(p.nationality || '—'))}${p.origin ? dt('State or country of origin', esc(p.origin)) : ''}${p.gender ? dt('Gender', esc(p.gender)) : ''}${p.occupation ? dt('Occupation', esc(p.occupation)) : ''}
         ${dt('Phone', esc(p.phone || '—'))}${dt('Email', esc(p.email || '—'))}${dt('NIN', esc(mask(p.nin)))}${dt('Home address', esc(home(p) || '—'))}
-        ${dt('NIN slip', up(p, 'nin'))}${dt('Signature', up(p, 'signature'))}</div>`}</div>`;
+        ${dt('NIN slip', up(p, 'nin'))}${dt('Passport photo', up(p, 'photo'))}${dt('Signature', up(p, 'signature'))}</div>`}</div>`;
   };
   return `${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
       ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
