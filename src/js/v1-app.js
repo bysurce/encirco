@@ -2,7 +2,7 @@
 // Home (with plan banners from V1 · 01 10a–10c), Start something new, Notifications, Search (⌘K) and the business switcher.
 // Everything shown comes from the account: profile, businesses, filings and filing events.
 import { invitePage } from './v1-people.js';
-import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme } from './sb.js';
+import { sb, configured, friendly, esc, compass, aiHtml, setTheme, getTheme, VIEW_AS, viewAsBar, logViewAs, exitViewAs } from './sb.js';
 import { ic } from './v1-icons.js';
 import { install as installFlows } from './v1-flows.js';
 import { install as installSvc } from './v1-svc.js';
@@ -27,6 +27,8 @@ const initials = (s) => String(s || '?').trim().split(/\s+/).filter((w) => /[a-z
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const toast = (t) => { toastEl.textContent = t; toastEl.classList.remove('out'); toastEl.hidden = false; clearTimeout(toast.t); clearTimeout(toast.h); toast.t = setTimeout(() => { toastEl.classList.add('out'); toast.h = setTimeout(() => { toastEl.hidden = true; toastEl.classList.remove('out'); }, 220); }, 4200); };
 
+// Staff can read every row, so while viewing as someone, keep lists to that person's own rows.
+const own = (q) => (VIEW_AS?.kind === 'customer' ? q.eq('owner_id', VIEW_AS.id) : q);
 const D = { user: null, profile: null, biz: [], filings: [], events: [], prices: {}, invites: [] };
 const SERVICE = { company: 'Company registration', 'business-name': 'Business name', scuml: 'SCUML certificate', trademark: 'Trademark', 'annual-returns': 'Annual returns', 'change-of-directors': 'Change of directors', 'change-of-address': 'Change of registered address', 'share-capital': 'Increase share capital', 'bank-account': 'Business bank account' };
 const REG = ['company', 'business-name'];
@@ -450,7 +452,7 @@ async function reload() {
   // Your own filings, plus the ones you filed for a customer as a marketer (those carry a partner too).
   // Filings a partner made through the API stay out of the app.
   const [{ data }, pm] = await Promise.all([
-    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false }),
+    own(sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
     sb.from('enc_payment_config').select('mode').maybeSingle().then((r) => r, () => ({})),
   ]);
   D.filings = data || [];
@@ -498,23 +500,33 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return location.replace(`/login/?next=${encodeURIComponent(location.pathname)}`);
   D.user = session.user;
+  // Encirco staff viewing a customer's app, read-only (opened from the admin console).
+  const VA = VIEW_AS?.kind === 'customer' ? VIEW_AS.id : null;
+  if (VA) {
+    const { data: isStaff } = await sb.rpc('enc_is_staff');
+    if (isStaff !== true) { exitViewAs(); return location.replace(BASE); }
+    D.viewer = session.user; D.user = { id: VA, email: '' };
+    const { data: who } = await sb.rpc('enc_admin_customers');
+    const u = (who || []).find((x) => x.user_id === VA);
+    D.user.email = u?.email || '';
+  }
   // Someone invited to add their director details: show only that, whether or not they've set up Encirco themselves.
   const invM = location.pathname.match(/^\/dashboard\/director\/([0-9a-f-]{36})\/?$/);
   if (invM) return invitePage(CTX, invM[1]);
   const [pr, bz, fs, pc, inv, acc, pinv] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
-    sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').is('partner_id', null).order('created_at'),
-    sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false }),
+    own(sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').is('partner_id', null).order('created_at')),
+    own(sb.from('enc_filings').select('id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
-    sb.rpc('enc_my_access'),
-    sb.rpc('enc_my_person_invites'),
+    VA ? { data: {} } : sb.rpc('enc_my_access'),
+    VA ? { data: [] } : sb.rpc('enc_my_person_invites'),
   ]);
   D.profile = pr.data || {};
   D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
   // Directors invited to someone else's company can see it even before setting up their own Encirco.
   const dirBiz = (bz.data || []).filter((x) => x.owner_id && x.owner_id !== D.user.id);
-  if (!D.profile.onboarded_at && !dirBiz.length) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
+  if (!VA && !D.profile.onboarded_at && !dirBiz.length) { if (D.personInvites.length) return location.replace(`/dashboard/director/${D.personInvites[0].id}/`); return location.replace('/signup/'); }
   sb.from('enc_payment_config').select('mode').maybeSingle().then(({ data: m }) => { D.payMode = m?.mode || 'live'; }, () => {});
   D.biz = bz.data || []; D.filings = fs.data || []; D.invites = inv.data || []; D.access = acc.data || {};
   (pc.data || []).forEach((p) => { D.prices[p.slug] = p; });
@@ -523,6 +535,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX);
     D.events = ev || [];
   }
   reveal();
+  if (VA) { if (!EMBED) { viewAsBar(D.profile.full_name || D.user.email, D.user.email); logViewAs(`Viewed the app as ${D.profile.full_name || D.user.email || VA}`, VA); } return; }
   confirmPayment();
   if (!EMBED) installChat(CTX);
   claimReferral();

@@ -12,6 +12,64 @@ try {
 } catch { /* storage off */ }
 export const sb = configured ? createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
 
+// ---------- View as (Encirco staff only) ----------
+// The admin console opens /dashboard/?view_as=<user id> or /partners/?view_as=<partner id> in a new tab. That tab
+// then shows the customer's app or the partner's portal exactly as they see it, read-only: nothing can be saved,
+// paid, sent or uploaded from it. The database still decides what staff can read. Each view is logged.
+const VA_KEYS = { customer: 'enc-view-as', partner: 'enc-view-partner' };
+export const VIEW_AS = (() => {
+  try {
+    const p = location.pathname;
+    const kind = p.startsWith('/partners/') ? 'partner' : p.startsWith('/dashboard/') && !p.startsWith('/dashboard/ops') ? 'customer' : '';
+    if (!kind) return null;
+    const q = new URLSearchParams(location.search), id = q.get('view_as');
+    if (id && /^[0-9a-f-]{36}$/.test(id)) {
+      sessionStorage.setItem(VA_KEYS[kind], JSON.stringify({ id }));
+      q.delete('view_as'); history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+    }
+    const v = JSON.parse(sessionStorage.getItem(VA_KEYS[kind]) || 'null');
+    return v?.id ? { kind, ...v } : null;
+  } catch { return null; }
+})();
+export function exitViewAs() { try { Object.values(VA_KEYS).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage off */ } }
+export function setViewAs(kind, v) { try { sessionStorage.setItem(VA_KEYS[kind], JSON.stringify(v)); } catch { /* storage off */ } }
+export const VIEW_ONLY = 'View only: you’re seeing this as Encirco staff, so nothing can be changed here.';
+// Reads that are safe to run while viewing as someone.
+const READ_RPC = new Set(['enc_is_staff', 'enc_partner_referrals', 'enc_wallet_balance', 'enc_oauth_my_apps', 'enc_admin_customers']);
+if (VIEW_AS && sb) {
+  const blocked = { data: null, error: { message: VIEW_ONLY, code: 'view_only' } };
+  // Any chain (.insert(...).select().single(), .update().eq()...) resolves to the same "view only" error.
+  const chain = () => new Proxy(function blockedChain() {}, { get: (_, k) => (k === 'then' ? (res, rej) => Promise.resolve(blocked).then(res, rej) : chain()), apply: () => chain() });
+  const from = sb.from.bind(sb);
+  sb.from = (t) => { const q = from(t); for (const m of ['insert', 'update', 'upsert', 'delete']) q[m] = () => chain(); return q; };
+  const rpc = sb.rpc.bind(sb);
+  sb.rpc = (n, a, o) => (READ_RPC.has(n) ? rpc(n, a, o) : chain());
+  Object.defineProperty(sb, 'functions', { configurable: true, value: { invoke: async () => blocked } });
+  const store = sb.storage;
+  Object.defineProperty(sb, 'storage', { configurable: true, value: { from: (b) => { const s = store.from(b); for (const m of ['upload', 'update', 'remove', 'move', 'copy']) s[m] = async () => blocked; return s; } } });
+}
+// The bar at the top of a "view as" tab.
+export function viewAsBar(name, extra = '') {
+  if (!VIEW_AS || document.querySelector('.va-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'va-bar'; bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span><b>Viewing as ${esc(name || 'this account')}</b> · read-only${extra ? ` · ${esc(extra)}` : ''}</span><button type="button">Exit</button>`;
+  bar.querySelector('button').addEventListener('click', () => { exitViewAs(); if (window.opener) window.close(); location.href = VIEW_AS.kind === 'partner' ? `/dashboard/ops/partners/${VIEW_AS.id}/` : `/dashboard/ops/customer/${VIEW_AS.id}/`; });
+  document.body.prepend(bar);
+  document.documentElement.classList.add('va-on');
+}
+// Log each view in the admin audit trail, once per tab.
+export async function logViewAs(what, target) {
+  try {
+    const k = `enc-va-logged-${target}`; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+    const { data: { user } } = await sb.auth.getUser();
+    const { data: st } = await sb.from('enc_staff').select('name').eq('user_id', user.id).maybeSingle();
+    // Writes are blocked in this tab, so log through the untouched client method.
+    await createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${(await sb.auth.getSession()).data.session?.access_token}` } } })
+      .from('enc_audit').insert({ actor: user.id, actor_kind: 'staff', actor_name: st?.name || user.email, action: what, ref: target });
+  } catch { /* logging must never break the view */ }
+}
+
 export function setMsg(el, text, kind = 'err') {
   el.className = `form-msg ${kind}`;
   el.textContent = text;

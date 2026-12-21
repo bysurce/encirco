@@ -1,7 +1,7 @@
 // Encirco Partners (Figma Flow 11, PP1–PP7): banks open account requests, resellers track
 // commission, developers manage API keys and webhooks. Every number and row comes from Supabase;
 // when there is nothing yet the page says so instead of showing sample data.
-import { sb, configured, friendly, esc } from './sb.js';
+import { sb, configured, friendly, esc, VIEW_AS, viewAsBar, logViewAs, exitViewAs, setViewAs } from './sb.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -212,6 +212,21 @@ async function start(session) {
     .eq('user_id', session.user.id);
   let rows = (data || []).filter((r) => r.enc_partners && KINDS[r.enc_partners.kind]);
   S.staff = false;
+  // Encirco staff viewing one partner's portal, read-only (opened from the admin console).
+  if (VIEW_AS?.kind === 'partner') {
+    const { data: isStaff } = await sb.rpc('enc_is_staff');
+    const { data: p } = isStaff === true ? await sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours').eq('id', VIEW_AS.id).maybeSingle() : { data: null };
+    if (!p || !KINDS[p.kind]) { exitViewAs(); S.starting = false; return location.replace('/partners/'); }
+    // Their filing screens open the app inside the portal: show it as the partner's owner sees it.
+    const { data: mem } = await sb.from('enc_partner_members').select('user_id, role').eq('partner_id', p.id).order('role', { ascending: false });
+    const ownerId = (mem || []).find((x) => x.role === 'owner')?.user_id || mem?.[0]?.user_id;
+    if (ownerId) setViewAs('customer', { id: ownerId });
+    S.staff = true; S.viewOnly = true; S.starting = false;
+    S.members = [{ partner_id: p.id, name: null, role: 'staff', staffRole: 'viewer', enc_partners: p }];
+    viewAsBar(p.name, KINDS[p.kind]?.label || p.kind);
+    logViewAs(`Viewed the partner portal as ${p.name}`, p.id);
+    return useWorkspace(S.members[0], false);
+  }
   if (!error && !rows.length) {
     // Encirco staff aren't partner members, but admins see everything: open any partner's workspace.
     // The database decides what they can read and change, not this screen.
@@ -394,6 +409,7 @@ function hideBoot() {
   bootEl.classList.add('out'); setTimeout(() => { bootEl.hidden = true; bootEl.classList.remove('out'); }, 300);
 }
 function pausedBanner() {
+  if (S.viewOnly) return `<div class="pp-banner">You’re viewing ${esc(S.p.name)}’s portal as Encirco staff, read-only. Nothing can be changed from here.</div>`;
   if (S.staff) return `<div class="pp-banner">You’re viewing ${esc(S.p.name)}’s workspace as Encirco staff. Changes you make here are recorded as yours.</div>`;
   if (S.p.status === 'paused') return '<div class="pp-banner">This workspace is paused. You can read past records; email hello@encir.co to switch it back on.</div>';
   return '';

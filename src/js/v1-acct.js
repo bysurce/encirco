@@ -282,7 +282,7 @@ function bindSecurity() {
 const RQ = { open: ['blue', 'Received'], in_progress: ['blue', 'In progress'], waiting: ['orange', 'Waiting on you'], solved: ['green', 'Solved'] };
 const POPULAR = ['How long does CAC registration take?', 'Do I need a SCUML certificate?', 'Which bank should I open my business account with?', 'When are my annual returns due?'];
 let REQS = null;
-async function loadReqs() { const { data } = await C.sb.from('enc_support_requests').select('*').order('updated_at', { ascending: false }).limit(50); REQS = data || []; C.render(); }
+async function loadReqs() { const { data } = await C.sb.from('enc_support_requests').select('*').eq('owner_id', C.D.user.id).order('updated_at', { ascending: false }).limit(50); REQS = data || []; C.render(); }
 function support(p) {
   const [a = ''] = p;
   if (a === 'new') return newRequest();
