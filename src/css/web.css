@@ -67,11 +67,12 @@ button.w-chip[aria-pressed="true"]{background:var(--color-bg-inverse);border-col
 .w-nav[data-menu] .w-burger span::after{top:0;transform:rotate(-45deg)}
 
 /* Mega menus */
-.w-menu{position:absolute;top:calc(100% - 4px);left:50%;transform:translate(-50%,6px);opacity:0;visibility:hidden;pointer-events:none;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:16px;box-shadow:0 1px 3px #0000000a,0 16px 40px #0000001a;overflow:hidden;transition:opacity .15s,transform .15s,visibility 0s .15s;width:max-content;max-width:calc(100vw - 32px)}
+.w-menu{position:absolute;top:calc(100% - 4px);left:50%;transform:translate(-50%,6px);opacity:0;visibility:hidden;pointer-events:none;background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:16px;box-shadow:0 1px 3px #0000000a,0 16px 40px #0000001a;overflow:hidden;transition:opacity .15s,transform .15s,visibility 0s .15s;width:950px;max-width:calc(100vw - 32px)}
 .w-dd[data-open] .w-menu{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0);transition:opacity .15s,transform .15s}
-.w-menu-b{display:flex;gap:24px;padding:20px}
-.w-menu-col{width:290px;display:flex;flex-direction:column;gap:2px}
-.w-menu-col.narrow{width:260px}
+.w-menu-b{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px;padding:20px}
+.w-menu-col{width:auto;display:flex;flex-direction:column;gap:2px}
+/* Every dropdown is the same width; its columns share the space equally. */
+.w-menu-b .w-feat{width:auto;height:100%;box-sizing:border-box}
 .w-menu-col .w-over{padding:0 0 8px}
 .w-mi{display:flex;gap:12px;padding:10px;border-radius:10px;align-items:flex-start;color:var(--color-text-primary)}
 .w-mi:hover{background:var(--color-bg-muted)}
