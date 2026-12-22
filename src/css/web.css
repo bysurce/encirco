@@ -895,3 +895,4 @@ body.w{background:#fff}
 body:has(.w-nav[data-menu]) .w-ai{display:none}
 @media (max-width:600px){.w-ai{bottom:calc(16px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.w-ai-ring::before,.w-ai-p,.w-ai-p .dots i{animation:none}.w-ai-ring{transition:none}}
+.w-ai-f input:focus,.w-ai-f input:focus-visible{outline:none!important;box-shadow:none!important}

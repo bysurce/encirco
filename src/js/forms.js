@@ -197,7 +197,7 @@ if (rateEls.length && ready) {
       log += `<p class="a">${link(data.text)}</p>`;
       paint(`<div class="acts"><a href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div>`);
       input.placeholder = 'Ask a follow-up...';
-    } catch (err) { log += `<p class="a">${escapeHtml(err.message)}</p>`; paint(); }
+    } catch (err) { log += `<p class="a">${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p>`; paint(); }
     finally { send.disabled = false; input.focus(); }
   });
 })();
