@@ -94,6 +94,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const AI_ERR = {
   signin: 'Sign in again to ask Compass.',
   limit: 'You’ve reached today’s Compass limit. It resets 24 hours after your first question.',
+  limit_free: 'You’ve used your 20 Compass questions this month on Free. Upgrade to Growth for unlimited questions at /dashboard/upgrade/, or message us and Queen will reply.',
   busy: 'Compass is busy right now. Try again in a minute.',
   key_rejected: 'Compass can’t connect to its AI provider right now. Message us and a filing agent will reply.',
   not_configured: 'Compass isn’t switched on yet. Message us and a filing agent will reply.',

@@ -458,7 +458,7 @@ function thread(q0) {
           hist.push({ role: 'user', content: q }, { role: 'assistant', content: r });
           ans.insertAdjacentHTML('afterend', hist.length === 2 ? action(q) : '');
           box.querySelector('[data-notnow-ac]')?.addEventListener('click', (e) => e.target.closest('.ac1').remove());
-        } catch (e) { ans.innerHTML = `<p class="k-err">${esc(e.message || 'Compass could not answer just now. Try again in a minute.')}</p>`; }
+        } catch (e) { ans.innerHTML = `<div class="k-err">${C.aiHtml(e.message || 'Compass could not answer just now. Try again in a minute.')}</div>`; }
       };
       C.compassThread = (q) => { document.querySelector('[data-ask]').q.value = ''; ask(q); };
       ask(q0);

@@ -13,7 +13,8 @@ import { shape, SYSTEM } from "./prompt.ts";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const admin = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const DAILY = Number(Deno.env.get("AI_DAILY_LIMIT") || 40);
+const DAILY = Number(Deno.env.get("AI_DAILY_LIMIT") || 200);
+const FREE_MONTHLY = Number(Deno.env.get("AI_FREE_MONTHLY") || 20);
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -131,9 +132,14 @@ Deno.serve(async (req) => {
   if (!q) return json({ error: "empty" }, 400);
   const mode = body.mode === "vault" ? "vault" : "ask";
 
-  const since = new Date(Date.now() - 864e5).toISOString();
+  // Free: 20 questions a month, as the pricing page says. Growth, Scale and trials: unlimited, with a daily fair-use cap.
+  const { data: prof } = await admin.from("enc_profiles").select("*").eq("id", uid).maybeSingle();
+  const onTrial = prof?.trial_ends_at && new Date(prof.trial_ends_at) > new Date();
+  const free = !prof?.plan || prof.plan === "starter" || (prof.trial_ends_at && !onTrial && prof.trial_used && !prof.paid);
+  const since = new Date(Date.now() - (free ? 30 : 1) * 864e5).toISOString();
   const { count } = await admin.from("enc_ai_usage").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("at", since);
-  if ((count ?? 0) >= DAILY) return json({ error: "limit", limit: DAILY }, 429);
+  if (free && (count ?? 0) >= FREE_MONTHLY) return json({ error: "limit_free", limit: FREE_MONTHLY }, 429);
+  if (!free && (count ?? 0) >= DAILY) return json({ error: "limit", limit: DAILY }, 429);
 
   const hist = (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
   while (hist.length && hist[0].role !== "user") hist.shift();
