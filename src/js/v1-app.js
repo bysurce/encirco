@@ -10,6 +10,7 @@ import { install as installAcct } from './v1-acct.js';
 import { install as installMail } from './v1-mail.js';
 import { install as installVault } from './v1-vault.js';
 import { install as installInv } from './v1-inv.js';
+import { install as installKyb } from './v1-kyb.js';
 import { install as installChat } from './v1-chat.js';
 // Inside the Partner portal (a marketer registering a customer's business): same screens, without the app's own
 // sidebar, header and chat. Payment opens in the whole window and comes back to the portal.
@@ -229,9 +230,17 @@ function checklist() {
   const b = curBiz(), mine = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
   const has = (slugs) => mine.filter((f) => slugs.includes(f.filing_slug) && f.status !== 'draft').sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
   const order = D.profile?.onboarding?.needs?.length ? [...D.profile.onboarding.needs, ...['register', 'email', 'trademark', 'scuml', 'bank'].filter((k) => !D.profile.onboarding.needs.includes(k))] : ['register', 'email', 'trademark', 'scuml', 'bank'];
-  const regDone = b?.registered || has(REG);
+  const regDone = has(REG) || b?.kyb_status === 'approved' || b?.status === 'registered';
   const items = {
-    register: () => { const f = has(REG); return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : b?.registered ? 'Already registered with CAC' : 'Business name or limited company with CAC', done: Boolean(regDone), href: f ? fHref(f) : `${BASE}registrations/new/` }; },
+    register: () => {
+      const f = has(REG);
+      // Registered before Encirco: bring its CAC documents in and get it verified (v1-kyb.js).
+      if (!f && b?.registered && !(b.status === 'registered' && !b.kyb_status)) {
+        const KS = { submitted: 'Queen is verifying it, usually within 1 working day', needs_info: 'Queen needs one more thing from you', rejected: 'Not verified yet, see what to fix', approved: 'Verified on Encirco' };
+        return { icon: 'Badge check', title: b.kyb_status === 'approved' ? `${bizName(b)} is verified` : `Verify ${bizName(b)}`, sub: KS[b.kyb_status] || 'Add its RC or BN number, directors and CAC documents', done: b.kyb_status === 'approved', href: b.kyb_status ? `${BASE}add-business/${b.id}/` : `${BASE}add-business/?biz=${b.id}` };
+      }
+      return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : 'Business name or limited company with CAC', done: Boolean(regDone), href: f ? fHref(f) : `${BASE}registrations/new/` };
+    },
     email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Gmail on your own domain, with Google Workspace', done: false, href: `${BASE}business-email/` }),
     trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? 'Filed, waiting on the registry' : 'Protect your business name and logo', done: Boolean(f), href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
     scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: Boolean(f), href: f ? fHref(f) : `${BASE}scuml/new/` }; },
@@ -279,6 +288,7 @@ function startNew() {
     <div class="nw-grid">
       ${card(`${BASE}registrations/new/?type=business-name`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
       ${card(`${BASE}registrations/new/?type=company`, 'Briefcase', 'Register a company', 'Limited company with the Corporate Affairs Commission. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
+      ${card(`${BASE}add-business/`, 'Badge check', 'Add a registered business', 'Already registered with the CAC? Bring it in with its documents.', 'Free')}
       ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
       ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
       ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
@@ -596,7 +606,7 @@ async function confirmPayment() {
 }
 const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml, pay, payBox,
   nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Queen replies in about 10 minutes' };
-installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installVault(CTX); installInv(CTX);
+installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installVault(CTX); installInv(CTX); installKyb(CTX);
 
 (async function boot() {
   if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }
@@ -618,7 +628,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installV
   if (invM) return invitePage(CTX, invM[1]);
   const [pr, bz, fs, pc, inv, acc, pinv, dB, dF] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
-    own(sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path').is('partner_id', null).order('created_at')),
+    own(sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path, kyb_status, kyb, kyb_note, kyb_submitted_at, kyb_reviewed_at').is('partner_id', null).order('created_at')),
     own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),

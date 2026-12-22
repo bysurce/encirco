@@ -106,7 +106,7 @@ async function records(token: string, uid: string, bizId?: string) {
   const u = createClient(URL_, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const [pr, bz, fl, dc, px, iv, cu] = await Promise.all([
     u.from("enc_profiles").select("full_name, plan, workspace_name").eq("id", uid).maybeSingle(),
-    u.from("enc_businesses").select("id, name, kind, rc_number, status, industry, state, registered, created_at").order("created_at").limit(20),
+    u.from("enc_businesses").select("id, name, kind, rc_number, status, industry, state, registered, created_at, kyb_status, kyb_note").order("created_at").limit(20),
     u.from("enc_filings").select("id, business_id, filing_slug, title, status, payment_status, amount_ngn, query_text, updated_at, rc_number, data").order("updated_at", { ascending: false }).limit(30),
     u.from("enc_documents").select("business_id, folder, name, kind, expires_on, created_at").order("created_at", { ascending: false }).limit(120),
     u.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true),

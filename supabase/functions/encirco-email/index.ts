@@ -13,6 +13,7 @@
 //  - Footer: Delaware address and two underlined links.
 import { bankMail } from "./bank.ts";
 import { invoiceMail } from "./invoice.ts";
+import { kybMail } from "./kyb.ts";
 import { authHeader, verifyHook, serviceKey, MAIL_KEY, MAIL_KEY_MISSING, HOOK_KEY } from "./http.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
@@ -333,6 +334,8 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       return bankMail(e, { db, send, T, SITE, QUEEN, teamInboxes });
     case "invoice":
       return invoiceMail(e, { send });
+    case "kyb":
+      return kybMail(e as { kind: string; record: unknown }, { db, send, T, SITE, QUEEN, teamInboxes });
     default:
       throw new Error(`Unknown event ${e.type}`);
   }

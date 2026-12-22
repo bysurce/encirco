@@ -60,7 +60,7 @@ const SCUML = {
         ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], i.state || (custMode(f) ? '' : b?.state) || '')}
         ${field('Nature of business', 'activity', i.activity || b?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}`;
       if (custMode(f)) return scumlCustomerDetails(d, common);
-      return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}</label>`).join('')}</div>${regBlock(d.cust_business || { name: b?.name || '', number: b?.rc_number || '', kind: b?.kind === 'business-name' ? 'business-name' : 'company' })}${common}</div>` };
+      return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}${C.bizReady && !C.bizReady(x) ? ' · being verified' : ''}</label>`).join('')}</div>${regBlock(d.cust_business || { name: b?.name || '', number: b?.rc_number || '', kind: b?.kind === 'business-name' ? 'business-name' : 'company' })}${common}</div>` };
     },
     director: (d) => {
       const r = d.director || {};
@@ -239,7 +239,7 @@ const BANK = {
   steps: [['bank', 'Bank'], ['signers', 'Signatories'], ['docs', 'Documents'], ['review', 'Review and submit']],
   view: {
     bank: (d) => ({ title: 'Open a business bank account', body: `<div class="cd2"><p class="q">Choose a bank</p><div class="k-stack">${BANKS.map(([k, t, s, img]) => `<label class="k-ocard"><input type="radio" name="bank" value="${k}"${(d.bank || 'gtbank') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>
-      ${select('Which business?', 'biz', C.D.biz.map((b) => [b.id, b.name]), d.business_id || C.curBiz()?.id)}
+      ${select('Which business?', 'biz', C.D.biz.map((b) => [b.id, `${b.name}${C.bizReady && !C.bizReady(b) ? ' (being verified)' : ''}`]), d.business_id || C.curBiz()?.id)}
       ${select('Account type', 'acct', ['Business current account', 'Business savings account', 'Domiciliary account (USD)'], d.account_type || 'Business current account')}</div>` }),
     signers: (d, f) => { const ss = signers(d, f); return { title: 'Who will sign on the account?', body: `<div class="cd2">${ss.map((p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name))}</span><span class="c"><b>${esc(p.name)}</b><small>${esc(p.role || 'Director')}</small></span>${p.bvn ? '<span class="k-pill green">BVN added</span>' : '<span class="k-pill grey">BVN needed</span>'}</div>${field(`BVN for ${esc(p.name)}`, `bvn_${i}`, p.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" autocomplete="off"' })}`).join('')}
       ${ss.length > 1 ? `<p class="q" style="font-size:14px">Signing rule</p><div class="k-tiles"><label class="k-tile"><input type="radio" name="rule" value="either"${d.rule !== 'both' ? ' checked' : ''}>${ic('User', 18)}Either can sign</label><label class="k-tile"><input type="radio" name="rule" value="both"${d.rule === 'both' ? ' checked' : ''}>${ic('Users', 18)}Both must sign</label></div>` : ''}
@@ -411,6 +411,9 @@ function bind(cfg, B, f, step) {
       await C.reload(); await payNow(B, f.id);
     });
     const d = cfg.collect(step, new FormData(fm), { ...(f?.data || {}) });
+    // A business brought to Encirco can't be used for filings until Queen has verified it (v1-kyb.js).
+    const nb = !d.customer && !d.cust_business && C.D.biz.find((x) => x.id === d.business_id);
+    if (nb && C.bizReady && !C.bizReady(nb)) return err(`${nb.name} is still being verified. You can start this once Queen has checked its CAC documents, usually within 1 working day.`);
     const m = cfg.check(step, d, f); if (m) return err(m);
     busy(async () => {
       let ff = f;

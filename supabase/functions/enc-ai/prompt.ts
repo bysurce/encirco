@@ -1,7 +1,7 @@
 // Compass's instructions and the summary of the customer's records it answers from.
 // Kept apart from index.ts (no Deno or network here) so the prompt can be built and checked locally.
 
-export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/invoices/ (invoices: who owes you, overdue, paid; open one at /dashboard/invoices/<id>/), /dashboard/invoices/new/ (create an invoice; there you can also describe it in a sentence and it fills in), /dashboard/invoices/customers/ (customers you invoice), /dashboard/invoices/settings/ (TIN, VAT and bank details printed on invoices), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
+export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/add-business/ (add a business that was registered before Encirco: RC or BN number, directors' NIN slips and photos, CAC documents; Queen verifies it, usually within 1 working day, and filings for it open after that), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/invoices/ (invoices: who owes you, overdue, paid; open one at /dashboard/invoices/<id>/), /dashboard/invoices/new/ (create an invoice; there you can also describe it in a sentence and it fills in), /dashboard/invoices/customers/ (customers you invoice), /dashboard/invoices/settings/ (TIN, VAT and bank details printed on invoices), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
 
 export const SLUG: Record<string, string> = {
   company: "Company registration (Ltd)", "business-name": "Business name registration", scuml: "SCUML certificate", trademark: "Trademark registration",
@@ -35,6 +35,10 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
     if (f.status === "query") attention.push(`${what}: the agency raised a query${f.query_text ? ` ("${String(f.query_text).slice(0, 300)}")` : ""}. Reply from /dashboard/notifications/ or open the filing in /dashboard/registrations/.`);
     else if (f.status === "draft" && f.payment_status === "unpaid") attention.push(`${what}: still a draft and not paid. Finish and pay from /dashboard/registrations/.`);
   }
+  for (const b of businesses) {
+    if (b.kyb_status === "needs_info") attention.push(`${b.name}: Queen needs more before verifying it (${b.kyb_note || "see the app"}). Fix it at /dashboard/add-business/${b.id}/.`);
+    else if (b.kyb_status === "draft") attention.push(`${b.name}: finish adding its details and CAC documents and send it for verification at /dashboard/add-business/${b.id}/.`);
+  }
   for (const d of documents) {
     const e = day(d.expires_on); if (!e) continue;
     const n = daysUntil(e, today);
@@ -67,6 +71,7 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
       registered_before_encirco: b.registered === true ? true : undefined,
       rc_or_bn: b.rc_number || undefined, industry: b.industry || undefined, state: b.state || undefined,
       added: day(b.created_at), focus: focus(b.id) || undefined,
+      verification: b.kyb_status ? ({ draft: "brought in, not sent for verification yet", submitted: "being verified by Queen; filings for it open once verified", needs_info: `Queen needs more before verifying it: ${b.kyb_note || "see the app"}`, approved: "verified", rejected: `not verified: ${b.kyb_note || ""}` } as Record<string, string>)[b.kyb_status as string] : undefined,
     })),
     filings: filings.map((f) => ({
       business: nameOf(f.business_id), service: SLUG[f.filing_slug as string] || f.title || f.filing_slug,

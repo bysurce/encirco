@@ -14,3 +14,4 @@ import './f-ops-p.js';
 import './f-ops-n.js';
 import './f-ops-d.js';
 import './f-ops-s.js';
+import './f-ops-b.js';

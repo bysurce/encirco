@@ -130,7 +130,7 @@ const ROLES = { admin: 'Admin', support: 'Support admin', content: 'Content admi
 const ROLE_PAGES = {
   support: ['', 'command', 'customers', 'signups', 'customer', 'insights', 'inbox', 'emails', 'newsletter'],
   content: ['', 'cms', 'newsletter'],
-  agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'customers', 'customer', 'handoffs', 'partners'],
+  agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'kyb', 'customers', 'customer', 'handoffs', 'partners'],
   finance: ['', 'command', 'payments', 'pricing', 'plans', 'discounts', 'customers', 'customer'],
 };
 const hasRole = (...r) => isAdmin() || r.includes(O.me?.role);
@@ -142,7 +142,7 @@ async function upd(f, patch, action) { const { data, error } = await sb.from('en
 // ---------- Chrome ----------
 const NAV = [
   [null, [['command', 'Command centre', 'spark'], ['', 'Overview', 'home']]],
-  ['Operations', [['queue', 'Filings queue', 'list', (o) => o.f.filter((f) => f.status === 'submitted' || f.status === 'in_review').length], ['workbench', 'Filing workbench', 'edit'], ['queries', 'Queries', 'alert', (o) => o.f.filter((f) => f.status === 'query').length], ['kyc', 'KYC reviews', 'shield', () => W.opKyc]]],
+  ['Operations', [['queue', 'Filings queue', 'list', (o) => o.f.filter((f) => f.status === 'submitted' || f.status === 'in_review').length], ['workbench', 'Filing workbench', 'edit'], ['queries', 'Queries', 'alert', (o) => o.f.filter((f) => f.status === 'query').length], ['kyc', 'KYC reviews', 'shield', () => W.opKyc], ['kyb', 'Business verifications', 'checkc', () => W.opKyb]]],
   ['Customers', [['customers', 'Customers', 'users'], ['signups', 'Sign-ups', 'plus'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', () => W.opInbox]]],
   ['Communications', [['emails', 'Emails', 'message'], ['newsletter', 'Newsletter', 'spark'], ['automations', 'Automations', 'refresh']]],
   ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],

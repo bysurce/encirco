@@ -254,13 +254,22 @@ function registrations(parts) {
   return record(B, f, b || 'overview', REGCFG);
 }
 
+const KYBP = { draft: ['grey', 'Draft'], submitted: ['blue', 'Verifying'], needs_info: ['orange', 'Needs you'], approved: ['green', 'Verified'], rejected: ['red', 'Not verified'] };
+function movedRows(moved, tab, q) {
+  return moved.filter((b) => (tab === 'all' || (tab === 'co' ? b.kind !== 'business_name' : b.kind === 'business_name')) && (!q || `${b.name} ${b.rc_number || ''}`.toLowerCase().includes(q))).map((b) => {
+    const co = b.kind !== 'business_name', [t, l] = KYBP[b.kyb_status] || KYBP.draft;
+    return `<a class="tr" role="row" href="${C.BASE}add-business/${b.id}/" data-link><span class="nm"><span class="k-ibox">${ic(co ? 'Building' : 'Briefcase', 18)}</span><span style="min-width:0"><b>${esc(b.name)}</b><small>${b.rc_number ? `${co ? 'RC' : 'BN'} ${esc(b.rc_number)}` : 'Number not added'} · brought to Encirco</small></span></span><span class="hm">${co ? 'Limited company' : 'Business name'}</span><span class="hm">${b.kyb_submitted_at ? dm(b.kyb_submitted_at) : '—'}</span><span class="st2"><span class="k-pill ${t}">${l}</span></span>${ic('Chevron right', 16)}</a>`;
+  }).join('');
+}
 function list(B) {
   const tab = new URLSearchParams(location.search).get('t') || 'all';
   const q = (new URLSearchParams(location.search).get('q') || '').toLowerCase();
   const all = C.D.filings.filter(isReg);
   const P = (s) => price(s)?.total_ngn;
-  if (!all.length) {
-    return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business</h1><p>A business name or a limited company. We check the name, prepare every form and file with the Corporate Affairs Commission for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}compass/?q=${encodeURIComponent('Should I register a business name or a limited company?')}" data-link>Compass</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, all in.</small>` : ''}</div></div>` };
+  // Businesses registered before Encirco and brought in (v1-kyb.js) show alongside, with their verification state.
+  const moved = C.D.biz.filter((b) => b.kyb_status);
+  if (!all.length && !moved.length) {
+    return { crumbs: [['Registrations']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Building', 32)}</span><h1>Register your business</h1><p>A business name or a limited company. We check the name, prepare every form and file with the Corporate Affairs Commission for you.</p><div class="row"><a class="k-btn brand md" href="${B}new/" data-link>New registration</a><a class="k-btn secondary md" href="${C.BASE}add-business/" data-link>Already registered? Add it</a></div>${P('company') ? `<small>Limited company from ${N(P('company'))}, all in.</small>` : ''}</div></div>` };
   }
   const rows = all.filter((f) => (tab === 'all' || (tab === 'co' ? f.filing_slug === 'company' : f.filing_slug === 'business-name')) && (!q || `${fullName(f)} ${f.rc_number || ''}`.toLowerCase().includes(q)));
   const sub = (f) => (f.data?.customer?.name ? `For ${esc(f.data.customer.name)} · ` : '') + (f.rc_number ? (f.filing_slug === 'company' ? `RC ${bare(f.rc_number)}` : `BN ${bare(f.rc_number)}`) : f.status === 'draft' ? 'Draft, not sent yet' : f.filing_slug === 'company' ? 'RC number pending' : f.filing_slug === 'business-name' ? 'BN number pending' : C.SERVICE[f.filing_slug]);
@@ -269,9 +278,9 @@ function list(B) {
   const tabs = [['all', 'All'], ['co', 'Companies'], ['bn', 'Business names']];
   return { crumbs: [['Registrations']], html: `<div class="ls1">
     <nav class="k-tabs" aria-label="Filter">${tabs.map(([k, t]) => `<a href="${B}${k === 'all' ? '' : `?t=${k}`}" data-link${k === tab ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-    <form class="k-tool" data-search role="search"><label class="k-search">${ic('Search', 16)}<input name="q" value="${esc(q)}" placeholder="Search registrations..." aria-label="Search registrations"></label><span class="sp"></span><a class="k-btn brand md" href="${B}new/" data-link>${ic('Plus', 18)}<span class="wd">New registration</span><span class="nr">New</span></a></form>
+    <form class="k-tool" data-search role="search"><label class="k-search">${ic('Search', 16)}<input name="q" value="${esc(q)}" placeholder="Search registrations..." aria-label="Search registrations"></label><span class="sp"></span><a class="k-btn secondary md" href="${C.BASE}add-business/" data-link>${ic('Badge check', 18)}<span class="wd">Add a registered business</span><span class="nr">Add existing</span></a><a class="k-btn brand md" href="${B}new/" data-link>${ic('Plus', 18)}<span class="wd">New registration</span><span class="nr">New</span></a></form>
     <div class="tb2" role="table"><div class="tr th" role="row"><span>Name</span><span class="hm">Type</span><span class="hm">Updated</span><span>Status</span><span></span></div>
-    ${rows.map((f) => `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(f.filing_slug === 'business-name' ? 'Briefcase' : 'Building', 18)}</span><span style="min-width:0"><b>${esc(fullName(f))}</b><small>${esc(sub(f))}</small></span></span><span class="hm">${typ(f)}</span><span class="hm">${upd(f)}</span><span class="st2">${C.pill(f)}${delBtn(f, B)}</span>${ic('Chevron right', 16)}</a>`).join('') || '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">No registrations match.</span></div>'}</div></div>`,
+    ${rows.map((f) => `<a class="tr" role="row" href="${B}${f.id}/" data-link><span class="nm"><span class="k-ibox">${ic(f.filing_slug === 'business-name' ? 'Briefcase' : 'Building', 18)}</span><span style="min-width:0"><b>${esc(fullName(f))}</b><small>${esc(sub(f))}</small></span></span><span class="hm">${typ(f)}</span><span class="hm">${upd(f)}</span><span class="st2">${C.pill(f)}${delBtn(f, B)}</span>${ic('Chevron right', 16)}</a>`).join('')}${movedRows(moved, tab, q)}${!rows.length && !movedRows(moved, tab, q) ? '<div class="tr"><span style="grid-column:1/-1;color:var(--text-secondary)">No registrations match.</span></div>' : ''}</div></div>`,
   bind: () => { const f = document.querySelector('[data-search]'); f?.addEventListener('submit', (e) => { e.preventDefault(); const v = f.q.value.trim(); C.nav(`${B}?${new URLSearchParams({ ...(tab !== 'all' ? { t: tab } : {}), ...(v ? { q: v } : {}) })}`); }); } };
 }
 
