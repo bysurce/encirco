@@ -901,7 +901,7 @@ body.w{background:#fff}
 .w-ai-p .m.me:not(:first-child){padding-right:0}
 .w-ai-p .m.me p{margin:0;max-width:85%;padding:8px 14px;border-radius:16px 16px 4px 16px;background:rgba(255,255,255,.1);color:#fff}
 .w-ai-p .m.ai p{margin:0 0 8px}.w-ai-p .m.ai p:last-child{margin-bottom:0}
-.w-ai-p .m.ai ul{margin:4px 0 8px;padding-left:18px}
+.w-ai-p .m.ai ul{margin:4px 0 8px;padding-left:18px;list-style:disc}.w-ai-p .m.ai li::marker{color:rgba(255,255,255,.45)}
 .w-ai-p .m.ai li{margin:2px 0}
 .w-ai-p .m.ai a.go{color:#8fc1ff;text-decoration:none;white-space:nowrap}.w-ai-p .m.ai a.go:hover{text-decoration:underline}
 .w-ai-p .m.err{color:#ffb4a8}
