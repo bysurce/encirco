@@ -74,15 +74,17 @@ async function call(p: { name: string; key: string }, model: string, system: str
   const text = p.name === "anthropic" ? (body.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("")
     : p.name === "openai" ? body.choices?.[0]?.message?.content || ""
     : (body.candidates?.[0]?.content?.parts || []).map((x: { text?: string }) => x.text || "").join("");
-  return String(text).trim();
+  const out = String(text).trim();
+  if (!out) console.error("enc-ai empty", model, JSON.stringify({ stop: body.stop_reason || body.choices?.[0]?.finish_reason || body.candidates?.[0]?.finishReason, types: (body.content || []).map((c: { type: string }) => c.type) }));
+  return out;
 }
 
 async function ask(p: { name: string; key: string }, system: string, msgs: Msg[]) {
   const pinned = Deno.env.get("AI_MODEL")?.trim();
   for (const m of pinned ? [pinned] : MODELS[p.name]) {
-    try { return await call(p, m, system, msgs); } catch (e) { if (!(e instanceof ModelMissing) || pinned) throw e; }
+    try { const t = await call(p, m, system, msgs); if (t || pinned) return t; } catch (e) { if (!(e instanceof ModelMissing) || pinned) throw e; }
   }
-  throw new Error("no_model");
+  return "";
 }
 
 // Live plans and published guides, so Compass quotes today's plan prices and can point to the right article.
