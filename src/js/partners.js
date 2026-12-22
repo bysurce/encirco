@@ -243,7 +243,7 @@ async function start(session) {
 function notLinked(error, staffNote) {
   bootEl.hidden = true; authEl.hidden = true; appEl.hidden = false;
   appEl.innerHTML = `<main class="pp-center"><div class="box">
-    <div class="pp-brand lg"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="98" height="22"><span class="pp-tag">Partners</span></div>
+    <div class="pp-brand lg"><img class="pp-logo" src="/assets/icons/logo.svg" alt="Encirco" width="98" height="22"><span class="pp-tag">Partners</span></div>
     <h1>No partner workspace yet</h1>
     <p>${staffNote ? esc(staffNote) : 'Partners use their normal Encirco account. Apply from your menu in the Encirco app; once we approve you, the Partner portal appears there.'}</p>
     <p class="pp-c3" style="font-size:13px">Signed in as ${esc(S.user?.email || '')}${error ? ' · We couldn’t check your access just now.' : ''}</p>
@@ -298,7 +298,7 @@ function shell() {
   const multi = S.members.length > 1;
   appEl.innerHTML = `
   <aside class="pp-side" aria-label="Partner navigation">
-    <div class="pp-brand sm"><a href="/" aria-label="Encirco home"><img class="pp-logo" src="/assets/icons/logo.svg" alt="encirco" width="76" height="17"></a><span class="pp-tag">Partners</span></div>
+    <div class="pp-brand sm"><a href="/" aria-label="Encirco home"><img class="pp-logo" src="/assets/icons/logo.svg" alt="Encirco" width="76" height="17"></a><span class="pp-tag">Partners</span></div>
     <div class="pp-org">
       <button class="pp-org-btn" type="button" data-org aria-haspopup="menu" aria-expanded="false">
         ${orgLogo(S.p)}<span class="pp-org-t"><b>${esc(S.p.name)}</b><span>${KINDS[S.p.kind].label} partner</span></span>${ic('chevron-down', 14)}

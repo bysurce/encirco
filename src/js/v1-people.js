@@ -139,7 +139,7 @@ export async function invitePage(C, id) {
   const view = document.querySelector('[data-view]');
   document.body.classList.add('inv1-only');
   const head = document.querySelector('[data-head]');
-  if (head) head.innerHTML = `<div class="ah1-bc"><a href="/" aria-label="Encirco"><img src="/assets/icons/logo.svg" alt="encirco" width="96" height="22"></a></div><div class="ah1-r"><button class="k-btn ghost sm" type="button" data-signout>Sign out</button></div>`;
+  if (head) head.innerHTML = `<div class="ah1-bc"><a href="/" aria-label="Encirco"><img src="/assets/icons/logo.svg" alt="Encirco" width="96" height="22"></a></div><div class="ah1-r"><button class="k-btn ghost sm" type="button" data-signout>Sign out</button></div>`;
   const { data, error } = await C.sb.rpc('enc_person_invite_view', { p_invite: id });
   if (error) { view.innerHTML = `<div class="ct1 inv1"><div class="ep1"><span class="bg">${ic('Warning circle', 32)}</span><b>We couldn’t open this invite</b><p>${esc(C.friendly(error))}</p><a class="k-btn secondary md" href="/dashboard/">Go to Encirco</a></div></div>`; return; }
   const v = data, me = v.me || {}, co = v.kind === 'company';

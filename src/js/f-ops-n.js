@@ -50,7 +50,7 @@ function bodyHtml(body) {
   }).join('');
 }
 const preview = (n) => `<small class="lb">${esc(n.subject || 'No subject yet')} · from Queen &lt;queen@encir.co&gt;</small>
-  <div class="opn-mail"><div class="hd"><img src="/assets/email/logo-black.png" alt="encirco"><span class="tag">Newsletter</span><h3>${esc(n.title || n.subject || 'Your title')}</h3>${n.preheader ? `<p class="sub">${esc(n.preheader)}</p>` : ''}<div class="rule"></div></div>
+  <div class="opn-mail"><div class="hd"><img src="/assets/email/logo-black.png" alt="Encirco"><span class="tag">Newsletter</span><h3>${esc(n.title || n.subject || 'Your title')}</h3>${n.preheader ? `<p class="sub">${esc(n.preheader)}</p>` : ''}<div class="rule"></div></div>
   <div class="bd">${bodyHtml(n.body) || '<p style="color:#9b9b9b">Your message shows here as you type.</p>'}<div class="sig"><img src="/assets/img/queen.jpg" alt=""><div><b style="font-weight:500">Queen</b><br><span>Your agent at Encirco. Just reply to this email.</span></div></div></div>
   <div class="ft">8 The Green, Suite R<br>Dover, DE 19901, United States<div style="padding-top:8px"><u>Unsubscribe</u> · <u>Update preferences</u></div></div></div>`;
 

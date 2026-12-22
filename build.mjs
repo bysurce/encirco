@@ -169,7 +169,7 @@ function emit(path, html, meta) {
 
 // Structured data (schema.org) for search engines and AI answers
 const ORG = {
-  '@type': 'Organization', '@id': SITE + '/#org', name: 'Encirco', alternateName: ['encir.co', 'Encirco Nigeria'], url: SITE + '/',
+  '@type': 'Organization', '@id': SITE + '/#org', name: 'Encirco', alternateName: ['Encirco Nigeria', 'Encirco app'], url: SITE + '/',
   description: 'Encirco helps people start and run a business in Nigeria: CAC company and business name registration, SCUML, trademarks, business bank accounts and business email, from one account.',
   parentOrganization: { '@type': 'Organization', name: 'Surce Inc.', legalName: 'Surce Inc.' },
   knowsAbout: ['CAC registration', 'Company registration in Nigeria', 'Business name registration', 'SCUML', 'Trademark registration in Nigeria', 'Annual returns'],
@@ -182,7 +182,7 @@ const faqLd = (page) => {
   return qs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }] : [];
 };
 function pageLd(url) {
-  if (url === '/') return [{ '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Encirco', alternateName: ['encir.co', 'Encirco Nigeria'], url: SITE + '/', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-NG' }] }, ...faqLd('home')];
+  if (url === '/') return [{ '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Encirco', alternateName: ['Encirco Nigeria', 'Encirco app'], url: SITE + '/', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-NG' }] }, ...faqLd('home')];
   if (url === '/pricing/') return faqLd('pricing');
   return [];
 }
