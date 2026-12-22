@@ -162,29 +162,48 @@ if (rateEls.length && ready) {
     }).catch(() => {});
 }
 
-// ---------- Ask Compass: the floating launcher on the website (answered by enc-site-ask) ----------
+// ---------- Ask Compass: Encirco's AI agent on the website (answered by enc-site-ask) ----------
+// Hover the pill to see what you can ask; tap a question or type your own. Every answer can also be taken
+// to another AI (ChatGPT, Claude, Perplexity, Google AI) with the question already filled in.
 (() => {
   if (!document.body.classList.contains('w') || document.querySelector('.w-ai')) return;
-  const SPARK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M15 2l.54 2.39a4.5 4.5 0 0 0 3.47 3.47L21.4 8.4l-2.39.54a4.5 4.5 0 0 0-3.47 3.47L15 14.8l-.54-2.39a4.5 4.5 0 0 0-3.47-3.47L8.6 8.4l2.39-.54a4.5 4.5 0 0 0 3.47-3.47z"/><path d="M7 13l.4 1.6a2.4 2.4 0 0 0 1.8 1.8L10.8 17l-1.6.4a2.4 2.4 0 0 0-1.8 1.8L7 20.8l-.4-1.6a2.4 2.4 0 0 0-1.8-1.8L3.2 17l1.6-.4a2.4 2.4 0 0 0 1.8-1.8z"/></svg>';
+  const SPARK = (s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.7 5.2a3 3 0 0 0 1.9 1.9l5.2 1.7-5.2 1.7a3 3 0 0 0-1.9 1.9L12 20.1l-1.7-5.2a3 3 0 0 0-1.9-1.9L3.2 11.3l5.2-1.7a3 3 0 0 0 1.9-1.9z"/></svg>`;
+  const QS = ['How do I register a business name?', 'Do I need SCUML for my business?', 'How much does a limited company cost?', 'Can you open a business bank account for me?'];
+  const ctx = (q) => `About Encirco (encir.co), the Nigerian service that registers businesses with CAC, handles SCUML, trademarks, bank accounts and business email: ${q}`;
+  const AIS = [['ChatGPT', (q) => `https://chatgpt.com/?q=${encodeURIComponent(ctx(q))}`], ['Claude', (q) => `https://claude.ai/new?q=${encodeURIComponent(ctx(q))}`], ['Perplexity', (q) => `https://www.perplexity.ai/search?q=${encodeURIComponent(ctx(q))}`], ['Google AI', (q) => `https://www.google.com/search?udm=50&q=${encodeURIComponent(ctx(q))}`]];
+  const aiLinks = (q) => AIS.map(([n, u]) => `<a href="${u(q)}" target="_blank" rel="noopener">${n}</a>`).join('');
   const box = document.createElement('div');
   box.className = 'w-ai fresh';
   box.innerHTML = `<div class="w-ai-p" aria-live="polite"></div>
-    <div class="w-ai-chips"><button type="button">How do I register a business?</button><button type="button">Do I need SCUML?</button><button type="button">How much does it cost?</button></div>
-    <div class="w-ai-ring"><form class="w-ai-f" role="search"><button type="button" class="w-ai-go" aria-label="Ask Compass" aria-expanded="false">${SPARK}</button><label class="sr" for="w-ai-q">Ask about Encirco</label><input id="w-ai-q" name="q" type="text" maxlength="500" autocomplete="off" placeholder="Ask about Encirco..." enterkeyhint="send"><button type="submit" class="w-ai-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div>`;
+    <div class="w-ai-pop" role="dialog" aria-label="Questions you can ask Compass">
+      <div class="hd"><span class="orb">${SPARK(14)}</span><span><b>Ask Compass</b><small>Encirco’s AI agent. Answers in seconds, free.</small></span></div>
+      <div class="qs">${QS.map((q) => `<button type="button">${escapeHtml(q)}<span aria-hidden="true">→</span></button>`).join('')}</div>
+      <div class="ais" data-ais><span>Or ask</span>${aiLinks('What does Encirco do and how much does it cost?')}</div>
+    </div>
+    <div class="w-ai-ring"><form class="w-ai-f" role="search"><button type="button" class="w-ai-go" aria-label="Ask Compass" aria-expanded="false"><span class="orb">${SPARK(15)}</span><span class="lbl">Ask Compass</span></button><label class="sr" for="w-ai-q">Ask about Encirco</label><input id="w-ai-q" name="q" type="text" maxlength="500" autocomplete="off" placeholder="Ask anything about starting your business..." enterkeyhint="send"><button type="submit" class="w-ai-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form></div>`;
   document.body.append(box);
-  const form = box.querySelector('form'), input = form.q, go = box.querySelector('.w-ai-go'), send = box.querySelector('.w-ai-send'), panel = box.querySelector('.w-ai-p');
-  let hist = [], log = '';
-  const open = (on) => { box.classList.toggle('open', on); go.setAttribute('aria-expanded', String(on)); if (on) setTimeout(() => input.focus(), 60); };
+  const form = box.querySelector('form'), input = form.q, go = box.querySelector('.w-ai-go'), send = box.querySelector('.w-ai-send'), panel = box.querySelector('.w-ai-p'), ring = box.querySelector('.w-ai-ring'), pop = box.querySelector('.w-ai-pop');
+  let hist = [], log = '', hideT;
+  const open = (on) => { box.classList.toggle('open', on); box.classList.remove('peek'); go.setAttribute('aria-expanded', String(on)); if (on) setTimeout(() => input.focus(), 80); };
+  // Hover (desktop): peek at the questions without opening
+  const peek = (on) => { clearTimeout(hideT); if (box.classList.contains('open')) return; if (on) box.classList.add('peek'); else hideT = setTimeout(() => box.classList.remove('peek'), 220); };
+  [ring, pop].forEach((el) => { el.addEventListener('mouseenter', () => peek(true)); el.addEventListener('mouseleave', () => peek(false)); });
+  go.addEventListener('focus', () => peek(true));
   go.addEventListener('click', () => open(!box.classList.contains('open')));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { open(false); go.focus(); } });
-  document.addEventListener('click', (e) => { if (!box.contains(e.target) && box.classList.contains('open') && !box.classList.contains('talk')) open(false); });
-  box.querySelectorAll('.w-ai-chips button').forEach((b) => b.addEventListener('click', () => { input.value = b.textContent; form.requestSubmit(); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (box.classList.contains('open') || box.classList.contains('peek'))) { open(false); go.focus(); } });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target) && !box.classList.contains('talk')) { open(false); box.classList.remove('peek'); } });
+  box.querySelectorAll('.w-ai-pop .qs button').forEach((b) => b.addEventListener('click', () => { open(true); input.value = b.firstChild.textContent; form.requestSubmit(); }));
   const link = (t) => escapeHtml(t).replace(/(^|\s)(\/[a-z0-9\-\/]+\/)/gi, (m, a, path) => `${a}<a href="${path}">${path}</a>`);
-  const paint = (tail = '') => { panel.innerHTML = `<div class="hd"><span>Compass · Encirco’s assistant</span><button type="button" data-ai-close>Close</button></div>${log}${tail}`; panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); open(false); }; panel.scrollTop = panel.scrollHeight; };
+  const NAME = { gemini: 'Gemini', anthropic: 'Claude', openai: 'GPT' };
+  const paint = (tail = '') => {
+    panel.innerHTML = `<div class="top"><span><span class="orb">${SPARK(12)}</span>Compass · Encirco’s AI agent</span><button type="button" data-ai-close>Close</button></div>${log}${tail}`;
+    panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; open(false); };
+    panel.scrollTop = panel.scrollHeight;
+  };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = input.value.trim(); if (!q || send.disabled) return;
-    box.classList.remove('fresh'); box.classList.add('talk');
+    box.classList.remove('fresh'); box.classList.add('open', 'talk');
     log += `<p class="q">${escapeHtml(q)}</p>`; input.value = ''; send.disabled = true;
     paint('<span class="dots" aria-label="Compass is thinking"><i></i><i></i><i></i></span>');
     try {
@@ -194,8 +213,8 @@ if (rateEls.length && ready) {
       if (res.status === 429) throw new Error('You’ve asked a lot in a short time. Sign up free to keep asking Compass, or try again in an hour.');
       if (!res.ok || !data.text) throw new Error('Compass couldn’t answer that just now. Try again in a minute.');
       hist = [...hist, { role: 'user', content: q }, { role: 'assistant', content: data.text }].slice(-4);
-      log += `<p class="a">${link(data.text)}</p>`;
-      paint(`<div class="acts"><a href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div>`);
+      log += `<p class="a">${link(data.text)}</p>${data.provider ? `<span class="via">Answered with ${NAME[data.provider] || data.provider}</span>` : ''}`;
+      paint(`<div class="acts"><a href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div><div class="ais"><span>Ask another AI</span>${aiLinks(q)}</div>`);
       input.placeholder = 'Ask a follow-up...';
     } catch (err) { log += `<p class="a">${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p>`; paint(); }
     finally { send.disabled = false; input.focus(); }

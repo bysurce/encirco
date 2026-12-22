@@ -13,12 +13,12 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "content-type": "application/json" } });
 
-function provider(): { name: string; key: string } | null {
-  for (const [name, env] of [["anthropic", "ANTHROPIC_API_KEY"], ["openai", "OPENAI_API_KEY"], ["gemini", "GEMINI_API_KEY"]]) {
-    const key = Deno.env.get(env)?.trim();
-    if (key) return { name, key };
-  }
-  return null;
+// Several AIs can be plugged in: every provider with a key set is used, in the order SITE_AI_ORDER gives
+// (default Gemini, then Claude, then GPT). If one is down or busy, the next one answers.
+const ENV: Record<string, string> = { gemini: "GEMINI_API_KEY", anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY" };
+function providers(): { name: string; key: string }[] {
+  const order = (Deno.env.get("SITE_AI_ORDER") || "gemini,anthropic,openai").split(",").map((x) => x.trim()).filter((x) => ENV[x]);
+  return order.map((name) => ({ name, key: Deno.env.get(ENV[name])?.trim() || "" })).filter((x) => x.key);
 }
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -80,8 +80,8 @@ async function ask(p: { name: string; key: string }, system: string, msgs: Msg[]
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const p = provider();
-  if (!p) return json({ error: "not_configured" }, 503);
+  const list = providers();
+  if (!list.length) return json({ error: "not_configured" }, 503);
   let body: { q?: string; history?: Msg[] };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const q = String(body.q || "").trim().slice(0, 500);
@@ -102,9 +102,13 @@ Deno.serve(async (req) => {
     const sys = SYSTEM("ask", data) + `
 
 This person is a visitor on the encir.co website and is NOT signed in, so you have no records for them: ignore the parts above about their records and needs_attention. Answer generally and briefly (under 90 words). Prices are all-in; never split out government fees. Say "the SCUML office", never EFCC. Encirco is owned by Surce Inc. Registrations are filed by The Firm & Exists Partners, CAC-accredited agent no. 4858701. When they want to start something, the next step is /signup/ (it takes 30 seconds). Plain text only.`;
-    const text = await ask(p, sys, [...hist, { role: "user", content: q }]);
+    let text = "", used = "", last: unknown = null;
+    for (const p of list) {
+      try { text = await ask(p, sys, [...hist, { role: "user", content: q }]); used = p.name; if (text) break; } catch (e) { last = e; console.error("enc-site-ask", p.name, String((e as Error).message || e)); }
+    }
+    if (!used) throw last || new Error("no_provider");
     await admin.from("enc_ai_public").insert({ ip_hash: ipHash });
-    return json({ text: text || "I couldn’t answer that. Try asking another way." });
+    return json({ text: text || "I couldn’t answer that. Try asking another way.", provider: used });
   } catch (e) {
     console.error("enc-site-ask", String((e as Error).message || e));
     return json({ error: "failed" }, 502);
