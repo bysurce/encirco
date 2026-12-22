@@ -392,6 +392,20 @@ function requestView(r) {
 
 // ====================== Compass ======================
 const SUGG = [['Building', 'Register a business name'], ['Shield', 'Do I need SCUML?'], ['Bank', 'Open a bank account'], ['Trademark', 'Protect my brand name'], ['Mail', 'Set up business email']];
+// Starter questions that fit where this customer is: what's open, what's registered, what's next.
+function sugg() {
+  const fs = C.D.filings || [], has = (s) => fs.some((f) => f.filing_slug === s && f.status !== 'draft');
+  const reg = fs.some((f) => ['company', 'business-name'].includes(f.filing_slug) && f.status === 'approved');
+  const open = fs.some((f) => !['approved', 'rejected', 'draft'].includes(f.status));
+  const out = [];
+  if (open) out.push(['Clock', 'Where are my filings up to?']);
+  if (reg) out.push(['Calendar', 'When are my annual returns due?'], ['Percent', 'Does my company pay tax under the 2026 rules?']);
+  if (!reg && !open) out.push(['Building', 'Business name or limited company?']);
+  if (!has('scuml')) out.push(['Shield', 'Do I need SCUML?']);
+  if (!has('bank-account')) out.push(['Bank', 'How do I open a business bank account?']);
+  if (!has('trademark')) out.push(['Trademark', 'How do I protect my brand name?']);
+  return out.slice(0, 5);
+}
 const RKEY = 'enc-compass-recent';
 const recent = () => { try { return JSON.parse(C.store.get(RKEY) || '[]'); } catch { return []; } };
 const remember = (q) => C.store.set(RKEY, JSON.stringify([{ q, at: Date.now() }, ...recent().filter((x) => x.q !== q)].slice(0, 8)));
@@ -411,7 +425,7 @@ function compassRoute() {
   const fn = C.first(C.D.profile?.full_name), R = recent();
   return { crumbs: [['Compass']], html: `<div class="cp1"><span class="okb" style="background:var(--bg-accent-subtle)">${ic('Sparkle', 24).replace('k-i', 'k-i" style="color:var(--icon-accent)')}</span><h1>What do you need help with${fn ? `, ${esc(fn)}` : ''}?</h1>
     ${composer('Ask about your business, a filing or a fee…', true)}
-    <div class="chips2">${SUGG.map(([i, t]) => `<a href="${C.BASE}compass/?q=${encodeURIComponent(t)}" data-link>${ic(i, 16)}${t}</a>`).join('')}</div>
+    <div class="chips2">${sugg().map(([i, t]) => `<a href="${C.BASE}compass/?q=${encodeURIComponent(t)}" data-link>${ic(i, 16)}${t}</a>`).join('')}</div>
     ${R.length ? `<div class="rc2"><p>Recent</p>${R.map((r) => `<a href="${C.BASE}compass/?q=${encodeURIComponent(r.q)}" data-link>${ic('Chat', 16)}<span>${esc(r.q)}</span><small>${esc(ago(new Date(r.at).toISOString()))}</small></a>`).join('')}</div>` : ''}</div>`, bind: bindAsk };
 }
 function bindAsk() {
@@ -440,7 +454,7 @@ function thread(q0) {
         box.scrollIntoView({ block: 'nearest' });
         try {
           const r = await C.compass({ q, history: hist, business_id: C.curBiz()?.id });
-          ans.innerHTML = C.aiHtml(r).replace(/href="\/dashboard\/new\/(scuml|trademark)\/"/g, (_, s) => `href="/dashboard/${s === 'scuml' ? 'scuml' : 'trademarks'}/new/"`);
+          ans.innerHTML = C.aiHtml(r);
           hist.push({ role: 'user', content: q }, { role: 'assistant', content: r });
           ans.insertAdjacentHTML('afterend', hist.length === 2 ? action(`${q} ${r}`) : '');
           box.querySelector('[data-notnow-ac]')?.addEventListener('click', (e) => e.target.closest('.ac1').remove());

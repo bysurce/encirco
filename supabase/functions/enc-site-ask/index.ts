@@ -94,21 +94,19 @@ Deno.serve(async (req) => {
     admin.from("enc_ai_public").select("id", { count: "exact", head: true }).gte("at", day),
   ]);
   if ((mine ?? 0) >= 10 || (all ?? 0) >= 600) return json({ error: "limit" }, 429);
-  const hist = (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-4).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
+  const hist = (Array.isArray(body.history) ? body.history : []).filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
   while (hist.length && hist[0].role !== "user") hist.shift();
   try {
     const { data: prices } = await admin.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true);
+    const [{ data: plans }, { data: posts }] = await Promise.all([
+      admin.from("enc_plans").select("name, price_label, price_monthly_ngn, price_yearly_ngn").eq("published", true).order("sort"),
+      admin.from("enc_posts").select("slug, title, seo_title").eq("published", true).order("published_at", { ascending: false }).limit(40),
+    ]);
     const data = shape({ profile: null, businesses: [], filings: [], documents: [], prices: prices || [] });
-    const sys = SYSTEM("ask", data) + `
+    const guides = (posts || []).map((x) => ({ title: String(x.seo_title || x.title), url: `/blog/${x.slug}/` }));
+    const sys = SYSTEM("ask", data, "", "", { plans: plans || [], guides }) + `
 
-About Encirco (use these facts; they are current):
-- What it does: registers Nigerian businesses with the Corporate Affairs Commission (business names and limited companies), SCUML certificates from the SCUML office, trademarks, business bank accounts with 20+ partner banks (GTBank, Moniepoint, Sterling, UBA, PremiumTrust and more), business email at your own domain, and annual returns. One account, and Queen, a real agent, files and keeps you posted.
-- Prices (all in, no hidden fees): business name ₦40,000 (1-3 days); limited company ₦50,000 with ₦1M share capital, each extra ₦1M of shares ₦20,000 (2-5 days); SCUML ₦55,000 (3-5 days). Plans: Free (pay per filing), Growth takes 10% off every filing and files annual returns, Scale takes 20% off. See /pricing/.
-- Referral programme (for bankers, account officers, relationship managers, marketers, accountants and business advisers in Nigeria): it's free to join at /refer/. You get a referral link and a Partner portal in about two minutes. You earn 20% commission on every business name, limited company and SCUML filing a customer you referred pays for. Customers pay the same price as everyone else. You can share your link, or register the business for your customer yourself in the Partner portal (the customer doesn't need to sign in; they get emails at each step and their certificate). Commission shows in your portal, becomes available when the filing is approved, and you request a payout to your bank account. Questions: hello@encir.co.
-- Compass AI is Encirco's assistant. Encirco is owned by Surce Inc. Registrations are filed by The Firm & Exists Partners, CAC-accredited agent no. 4858701.
-- Getting started: create a free account at /signup/ (30 seconds), or book a call at /call.
-
-This person is a visitor on the encir.co website and is NOT signed in, so you have no records for them: ignore the parts above about their records and needs_attention. Answer generally and briefly (under 90 words). Prices are all-in; never split out government fees. Say "the SCUML office", never EFCC. Encirco is owned by Surce Inc. Registrations are filed by The Firm & Exists Partners, CAC-accredited agent no. 4858701. When they want to start something, the next step is /signup/ (it takes 30 seconds); for referring and earning it is /refer/. Plain text only.`;
+This person is a visitor on the encir.co website and is NOT signed in, so you have no records for them: ignore the parts above about their records and needs_attention, and don't send them to /dashboard/ pages. Answer generally and briefly (under 90 words; up to 150 for steps). When they want to start something, the next step is /signup/ (it takes 30 seconds, free); for referring and earning it is /refer/; for prices /pricing/; to talk to someone, /call or hello@encir.co. A guide from the list is often the best next read. Plain text only.`;
     let text = "", used = "", last: unknown = null;
     for (const p of list) {
       try { text = await ask(p, sys, [...hist, { role: "user", content: q }]); used = p.name; if (text) break; } catch (e) { last = e; console.error("enc-site-ask", p.name, String((e as Error).message || e)); }

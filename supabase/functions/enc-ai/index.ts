@@ -85,6 +85,19 @@ async function ask(p: { name: string; key: string }, system: string, msgs: Msg[]
   throw new Error("no_model");
 }
 
+// Live plans and published guides, so Compass quotes today's plan prices and can point to the right article.
+let pubCache: { at: number; v: { plans: Record<string, unknown>[]; guides: { title: string; url: string }[] } } | null = null;
+async function publicContext() {
+  if (pubCache && Date.now() - pubCache.at < 10 * 60e3) return pubCache.v;
+  const [pl, po] = await Promise.all([
+    admin.from("enc_plans").select("name, price_label, price_monthly_ngn, price_yearly_ngn").eq("published", true).order("sort"),
+    admin.from("enc_posts").select("slug, title, seo_title").eq("published", true).order("published_at", { ascending: false }).limit(40),
+  ]);
+  const v = { plans: pl.data || [], guides: (po.data || []).map((x) => ({ title: String(x.seo_title || x.title), url: `/blog/${x.slug}/` })) };
+  pubCache = { at: Date.now(), v };
+  return v;
+}
+
 async function records(token: string, uid: string, bizId?: string) {
   const u = createClient(URL_, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const [pr, bz, fl, dc, px] = await Promise.all([
@@ -126,11 +139,12 @@ Deno.serve(async (req) => {
   // The question plus the last thing the user asked, so a follow-up like "and for a plc?" keeps its topic.
   const prev = [...hist].reverse().find((m) => m.role === "user")?.content || "";
   try {
-    const [data, law] = await Promise.all([
+    const [data, law, extra] = await Promise.all([
       records(token, uid, body.business_id),
       mode === "ask" ? camaContext(`${q} ${prev.slice(0, 300)}`) : Promise.resolve({ text: "", sections: [] as number[] }),
+      publicContext(),
     ]);
-    const text = await ask(p, SYSTEM(mode, data, law.text, SOURCE), msgs);
+    const text = await ask(p, SYSTEM(mode, data, law.text, SOURCE, extra), msgs);
     await admin.from("enc_ai_usage").insert({ user_id: uid, mode, provider: p.name });
     return json({ text: text || "I couldn’t come up with an answer to that. Try asking another way.", provider: p.name, cites: law.sections });
   } catch (e) {

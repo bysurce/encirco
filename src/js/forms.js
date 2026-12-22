@@ -193,11 +193,12 @@ if (rateEls.length && ready) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { open(false); go.focus(); } });
   document.addEventListener('click', (e) => { if (!box.contains(e.target) && !box.classList.contains('talk')) open(false); });
   // Answers: short paragraphs, "- " lines as a list, Encirco paths as small links
-  const LABEL = { '/signup/': 'Sign up', '/pricing/': 'See pricing', '/dashboard/': 'Open your dashboard', '/refer/': 'Refer and earn', '/call': 'Book a call' };
+  const LABEL = { '/signup/': 'Sign up', '/pricing/': 'See pricing', '/dashboard/': 'Open your dashboard', '/refer/': 'Refer and earn', '/call': 'Book a call', '/name-check/': 'Check a business name', '/docs/mcp/': 'Use Encirco from Claude or ChatGPT', '/bank-accounts/': 'Business bank accounts', '/trademarks/': 'Trademarks', '/scuml/': 'SCUML' };
+  const lab = (p) => LABEL[p] || (/^\/blog\/[\w-]+\/?$/.test(p) ? 'Read the guide' : p);
   const fmt = (t) => {
     const out = []; let list = [];
     const flush = () => { if (list.length) { out.push(`<ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul>`); list = []; } };
-    const inline = (x) => escapeHtml(x).replace(/(^|\s)(\/[a-z0-9\-\/]+\/?)(?=[\s.,!?)]|$)/gi, (m, sp, path) => `${sp}<a class="go" href="${path}">${LABEL[path] || path} <span aria-hidden="true">›</span></a>`);
+    const inline = (x) => escapeHtml(x).replace(/(^|\s)(\/[a-z0-9\-\/]+\/?)(?=[\s.,!?)]|$)/gi, (m, sp, path) => `${sp}<a class="go" href="${path}">${lab(path)} <span aria-hidden="true">›</span></a>`);
     String(t).split(/\n+/).forEach((line) => { const l = line.trim(); if (!l) return; if (/^[-•*]\s+/.test(l)) list.push(inline(l.replace(/^[-•*]\s+/, ''))); else { flush(); out.push(`<p>${inline(l)}</p>`); } });
     flush(); return out.join('');
   };

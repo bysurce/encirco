@@ -111,10 +111,14 @@ export async function compass({ mode = 'ask', q, history = [], business_id } = {
 }
 // Plain text from Compass → safe HTML: paragraphs, "- " lists, and /dashboard/… paths as in-app links.
 export function aiHtml(text) {
-  const NEW = { company: 'Register a company', 'business-name': 'Register a business name', scuml: 'Get a SCUML certificate', trademark: 'Register a trademark', 'annual-returns': 'File annual returns', 'change-of-directors': 'Change directors', 'change-of-address': 'Change your address', 'share-capital': 'Change share capital' };
-  const NAMES = { '': 'Dashboard', ask: 'AI mode', new: 'Start a filing', filings: 'Filings', invoices: 'Invoices', vault: 'Vault', 'vault/expiring': 'Expiring documents', settings: 'Settings', 'settings/billing': 'Billing', team: 'Team', people: 'People', compliance: 'Compliance', deadlines: 'Deadlines' };
-  const label = (p) => { const k = p.replace(/^\/dashboard\/?/, '').replace(/\/$/, ''); const m = k.match(/^new\/([\w-]+)/); if (m) return NEW[m[1]] || 'Start a filing'; return NAMES[k] || NAMES[k.split('/')[0]] || 'Open in Encirco'; };
-  const link = (s) => s.replace(/(^|[\s(])(\/dashboard\/[\w\-/]*)/g, (_, a, p) => `${a}<a href="${p.endsWith('/') ? p : p + '/'}" data-link>${label(p)}</a>`);
+  const NAMES = { '': 'Home', new: 'Start something new', registrations: 'Registrations', 'registrations/new': 'Start a registration', scuml: 'SCUML', 'scuml/new': 'Get a SCUML certificate', trademarks: 'Trademarks', 'trademarks/new': 'Register a trademark', 'bank-accounts': 'Bank accounts', 'bank-accounts/new': 'Open a business bank account', 'business-email': 'Business email', vault: 'Vault', notifications: 'Notifications', settings: 'Settings', 'settings/billing': 'Plan and billing', upgrade: 'Change plan', support: 'Get help', compass: 'Compass' };
+  const TYPE = { company: 'Register a company', 'business-name': 'Register a business name' };
+  const SITE = { '/pricing/': 'See pricing', '/name-check/': 'Check a business name', '/refer/': 'Refer and earn', '/docs/mcp/': 'Use Encirco from Claude or ChatGPT', '/signup/': 'Create your account', '/call': 'Book a call' };
+  const label = (p) => { const [path, qs] = p.split('?'); const k = path.replace(/^\/dashboard\/?/, '').replace(/\/$/, ''); const t = (qs || '').match(/type=([\w-]+)/); if (t && TYPE[t[1]]) return TYPE[t[1]]; return NAMES[k] || NAMES[k.split('/')[0]] || 'Open in Encirco'; };
+  const link = (s) => s
+    .replace(/(^|[\s(])(\/dashboard\/[\w\-/]*(?:\?[\w=&;-]+)?)/g, (_, a, p) => { const [path, qs] = p.split('?'); const h = (path.endsWith('/') ? path : path + '/') + (qs ? '?' + qs : ''); return `${a}<a href="${h}" data-link>${label(p)}</a>`; })
+    .replace(/(^|[\s(])(\/blog\/[\w-]+\/?)/g, (_, a, p) => `${a}<a href="${p.endsWith('/') ? p : p + '/'}" target="_blank" rel="noopener">Read the guide</a>`)
+    .replace(/(^|[\s(])(\/(?:pricing|name-check|refer|signup|docs\/mcp)\/|\/call)(?=[\s.,)]|$)/g, (_, a, p) => `${a}<a href="${p}" target="_blank" rel="noopener">${SITE[p]}</a>`);
   const out = []; let list = null;
   for (const raw of String(text).replace(/\*\*(.+?)\*\*/g, '$1').split('\n')) {
     const line = raw.trim();
