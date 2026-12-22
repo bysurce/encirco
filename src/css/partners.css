@@ -352,3 +352,5 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .va-bar button:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
 .pp-env a{padding:5px 12px;border-radius:7px;font-weight:500;font-size:13px;line-height:18px;color:var(--pp-t2)}
 .pp-env a[aria-checked="true"]{background:var(--pp-surface);color:var(--pp-t1);box-shadow:var(--pp-shadow)}
+/* Phones: the compact 26px buttons are too small to tap. */
+@media (max-width:760px){.pp-sbtn{height:36px;padding:0 12px;font-size:14px;border-radius:8px}}

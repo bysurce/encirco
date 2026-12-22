@@ -97,6 +97,7 @@ button.w-chip[aria-pressed="true"]{background:var(--color-bg-inverse);border-col
 @media (max-width:1080px){
   .w-nav-links,.w-nav-login{display:none}
   .w-burger{display:inline-flex}
+  .w-nav .w-btn{height:36px;padding:0 14px}
   .w-nav-right{margin-left:auto}
   .w-mnav{position:fixed;inset:72px 0 0;overflow:auto;background:var(--color-bg-canvas);padding:16px 16px 40px;flex-direction:column;gap:4px}
   .w-nav[data-menu] .w-mnav{display:flex}
