@@ -864,7 +864,7 @@ body.w{background:#fff}
    Open: a wide bar; answers appear in a card above it, with "ask another AI" links. */
 .w-ai{--ai-blue:#0061fe;position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none;font-family:inherit}
 .w-ai > *{pointer-events:auto}
-.w-ai-ring{position:relative;overflow:hidden;border-radius:999px;padding:1.5px;width:var(--w,164px);transition:width .4s cubic-bezier(.16,.84,.24,1),box-shadow .3s;box-shadow:0 12px 36px -10px rgba(0,97,254,.35),0 2px 6px rgba(17,17,17,.06)}
+.w-ai-ring{position:relative;overflow:hidden;border-radius:999px;padding:1.5px;width:var(--w,150px);transition:width .4s cubic-bezier(.16,.84,.24,1),box-shadow .3s;box-shadow:0 12px 36px -10px rgba(0,97,254,.35),0 2px 6px rgba(17,17,17,.06)}
 .w-ai-ring::before{content:"";position:absolute;top:50%;left:50%;width:max(220%,44rem);aspect-ratio:1;background:conic-gradient(from 0deg,#0061fe,#38bdf8,#7c3aed,#f472b6,#ffb020,#0061fe);transform:translate(-50%,-50%);animation:w-ai-spin 7s linear infinite}
 @keyframes w-ai-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .w-ai-ring:hover,.w-ai.open .w-ai-ring{box-shadow:0 16px 44px -10px rgba(0,97,254,.45),0 2px 6px rgba(17,17,17,.06)}
