@@ -1141,7 +1141,7 @@ html[data-embed] .mo-sk{display:none!important}
 .hv-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:8px 12px 4px}
 .hv-art{width:220px;height:96px;margin-bottom:14px}
 .hv-empty b{font-size:17px;font-weight:500;letter-spacing:-.01em}.hv-empty small{font-size:15px;color:var(--text-secondary);max-width:340px;margin-bottom:12px}
-.hv-chart{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;height:150px;align-items:end;padding:8px 0 0;border-bottom:1px solid var(--border-subtle)}
+.hv-chart{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;height:150px;align-items:end;padding:8px 0 0;border-bottom:1px solid var(--border-subtle)}
 .hv-bar{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
 .hv-bar span{width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--bg-muted);display:flex;justify-content:center;padding-top:6px;box-sizing:border-box}
 .hv-bar.on span{background:var(--bg-accent)}.hv-bar i{font-style:normal;font-size:12px;font-weight:500;color:#fff}

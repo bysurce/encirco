@@ -165,8 +165,9 @@ function deadlines(fs) {
 }
 function calPanel(fs) {
   const dl = deadlines(fs), now = new Date();
-  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
-  const head = `<div class="hd"><b>Compliance calendar</b><span>Next 6 months</span></div>`;
+  const span = dl.length ? Math.min(12, Math.max(6, (dl[0].due.getFullYear() - now.getFullYear()) * 12 + dl[0].due.getMonth() - now.getMonth() + 1)) : 6;
+  const months = Array.from({ length: span }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
+  const head = `<div class="hd"><b>Compliance calendar</b><span>Next ${span} months</span></div>`;
   if (!dl.length) return `<section class="cd1 hv">${head}${vizEmpty(ART_CAL, 'Never miss a CAC deadline', 'Annual returns and renewals show here once your business is registered.', btn('secondary', 'Register your business', `${BASE}new/`))}</section>`;
   const inWin = (d, m) => d.due.getFullYear() === m.getFullYear() && d.due.getMonth() === m.getMonth();
   const counts = months.map((m) => dl.filter((d) => inWin(d, m)).length), max = Math.max(1, ...counts);
