@@ -202,3 +202,7 @@ alter table public.enc_partners add column if not exists kyc_checked_at timestam
 
 -- Blog: categories 'startups' and 'trademarks' added (enc_posts_category_check); the 9 posts from the old
 -- encirco.vercel.app/blog were imported into enc_posts with their original slugs.
+-- Blog covers: public bucket enc-blog (covers/<slug>.jpg, copied from Freepik by the enc-blog-images function);
+-- enc_posts.cover_credit holds the photographer, shown as "Photo by … on Freepik" under the cover.
+insert into storage.buckets (id, name, public) values ('enc-blog', 'enc-blog', true) on conflict (id) do nothing;
+alter table public.enc_posts add column if not exists cover_credit text;

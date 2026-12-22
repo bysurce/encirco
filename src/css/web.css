@@ -306,6 +306,7 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
 .w-by .av{width:32px;height:32px;border-radius:50%;background:var(--color-bg-accent-faint);color:var(--color-text-accent);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500}
 .w-acover{padding:0 48px 48px}
 .w-acover img{width:100%;height:520px;object-fit:cover;border-radius:16px;display:block;background:var(--color-bg-muted)}
+.w-credit{margin:10px 2px 0;font-size:12px;line-height:16px;color:var(--color-text-tertiary,#9b9b9b)}.w-credit a{color:inherit;text-decoration:underline}
 .w-abody{padding:24px 48px 72px;display:flex;justify-content:center}
 .w-prose{width:680px;max-width:100%;font-size:17px;line-height:1.7;letter-spacing:-.1px}
 .w-prose>*{margin:0 0 20px}
