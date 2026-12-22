@@ -204,12 +204,8 @@ if (rateEls.length && ready) {
   const NAME = { gemini: 'Gemini', anthropic: 'Claude', openai: 'GPT' };
   const reset = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; input.placeholder = 'Ask about Encirco...'; };
   const paint = (tail = '', foot = '') => {
-    panel.innerHTML = `<header><span class="av">${SPARK(14)}</span><span class="tt"><b>Compass AI</b><small>Answers about Encirco, in seconds</small></span>
-        <button type="button" class="ic" data-ai-new aria-label="New chat" title="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button type="button" class="ic" data-ai-close aria-label="Close" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-      <div class="msgs">${log}${tail}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
+    panel.innerHTML = `<button type="button" class="x" data-ai-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="msgs">${log}${tail}${foot}</div>`;
     panel.querySelector('[data-ai-close]').onclick = () => { reset(); open(false); };
-    panel.querySelector('[data-ai-new]').onclick = () => { reset(); input.focus(); };
     const m = panel.querySelector('.msgs'); m.scrollTop = m.scrollHeight;
   };
   form.addEventListener('submit', async (e) => {
@@ -217,7 +213,7 @@ if (rateEls.length && ready) {
     const q = input.value.trim(); if (!q || send.disabled) return;
     box.classList.remove('fresh'); box.classList.add('open', 'talk');
     log += `<div class="m me"><p>${escapeHtml(q)}</p></div>`; input.value = ''; send.disabled = true;
-    paint('<div class="m ai think"><span class="av sm">' + SPARK(11) + '</span><span class="shimmer">Thinking…</span></div>');
+    paint('<div class="m ai think"><span class="shimmer">Thinking…</span></div>');
     try {
       if (!ready) throw new Error('Compass isn’t available right now. Try again in a minute.');
       const res = await fetch(`${cfg.url}/functions/v1/enc-site-ask`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify({ q, history: hist }) });
@@ -225,10 +221,10 @@ if (rateEls.length && ready) {
       if (res.status === 429) throw new Error('You’ve asked a lot in a short time. Sign up free to keep asking Compass, or try again in an hour.');
       if (!res.ok || !data.text) throw new Error('Compass couldn’t answer that just now. Try again in a minute.');
       hist = [...hist, { role: 'user', content: q }, { role: 'assistant', content: data.text }].slice(-4);
-      log += `<div class="m ai"><span class="av sm">${SPARK(11)}</span><div class="body">${fmt(data.text)}${data.provider ? `<span class="via">Answered with ${NAME[data.provider] || data.provider}</span>` : ''}</div></div>`;
-      paint('', `<div class="acts"><a class="pri" href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div><div class="ais"><span>Ask another AI</span>${aiLinks(q)}</div>`);
+      log += `<div class="m ai"><div class="body">${fmt(data.text)}</div></div>`;
+      paint('', /refer/.test(data.text) ? '' : `<a class="cta" href="${signedIn ? '/dashboard/' : '/signup/'}">${signedIn ? 'Open your dashboard' : 'Start your business'} <span aria-hidden="true">›</span></a>`);
       input.placeholder = 'Ask a follow-up...';
-    } catch (err) { log += `<div class="m ai err"><span class="av sm">${SPARK(11)}</span><div class="body"><p>${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p></div></div>`; paint(); }
+    } catch (err) { log += `<div class="m ai err"><div class="body"><p>${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p></div></div>`; paint(); }
     finally { send.disabled = false; input.focus(); }
   });
 })();
