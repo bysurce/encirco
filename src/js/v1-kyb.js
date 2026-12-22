@@ -1,7 +1,8 @@
 // V1 · Add a registered business (migration). For a business registered with the CAC before it came to Encirco:
 // the owner adds the RC or BN number, the directors or proprietors (NIN, NIN slip, passport photo, signature) and the
 // CAC documents (company: certificate, MEMART, TIN; business name: certificate and status report), then sends it for
-// review. Until Encirco approves it (enc_kyb_review), filings that act on the business stay closed; everything else
+// review. Until Encirco approves it (enc_kyb_review), the Vault, Invoices, Business email and filings that act on the
+// business stay closed (v1-app.js gate); Compass, support and new registrations still work.
 // in the app works. Database: supabase/migrations/20261222230000_business_kyb.sql.
 import { field, select, steps, actions, note, hand, ic, esc, dt, dm } from './v1-flows.js';
 import { NG_STATES } from './v1-people.js';
@@ -83,7 +84,7 @@ function checklist(b) {
 function business(b) {
   const k = b?.kyb || {};
   const co = isCo(b), opt = (v, t, s, on) => `<label class="k-ocard"><input type="radio" name="kind" value="${v}"${on ? ' checked' : ''}>${ic(v === 'company' ? 'Building' : 'Briefcase', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`;
-  const r = wrap(b || {}, 'business', b?.name ? `Bring ${esc(b.name)} to Encirco` : 'Add a registered business', 'Already registered with the Corporate Affairs Commission? Add it here. Once Queen verifies it, you can file annual returns, get SCUML, open a business bank account and more for it.', `
+  const r = wrap(b || {}, 'business', b?.name ? `Bring ${esc(b.name)} to Encirco` : 'Add a registered business', 'Already registered with the Corporate Affairs Commission? Add it here. Once Queen verifies it, you can use the Vault, Invoices and Business email, and file annual returns, get SCUML or open a business bank account for it.', `
     <div class="cd2"><p class="q">What is it?</p>
       ${opt('company', 'Limited company', 'Has an RC number, directors and a MEMART', co)}
       ${opt('business_name', 'Business name', 'Has a BN number, for sole traders and partnerships', !co)}</div>
@@ -270,8 +271,8 @@ function status(b) {
   const tl = [['done', 'Details and documents sent', b.kyb_submitted_at ? dm(b.kyb_submitted_at) : ''], [s === 'submitted' ? 'now' : 'done', 'Queen checks them with the CAC', s === 'submitted' ? 'Usually within 1 working day' : b.kyb_reviewed_at ? dm(b.kyb_reviewed_at) : ''], [s === 'approved' ? 'done' : s === 'submitted' ? 'wait' : 'warn', s === 'approved' ? 'Verified' : s === 'submitted' ? 'Verified, filings open' : s === 'needs_info' ? 'Waiting on you' : 'Not verified', '']];
   const tiles = s === 'approved'
     ? `<p class="rg-next">What most businesses do next</p><div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}vault/" data-link>${ic('Vault', 18)}See documents</a></div>`
-    : s === 'submitted' ? `<p class="rg-next">You can use these now</p><div class="nx1"><a class="k-tile" href="${C.BASE}invoices/" data-link>${ic('Invoice', 18)}Invoices</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a><a class="k-tile" href="${C.BASE}compass/" data-link>${ic('Sparkle', 18)}Compass</a></div>
-      ${note('Lock', `Annual returns, SCUML, bank accounts and changes for ${esc(b.name)} open once it’s verified.`)}` : '';
+    : s === 'submitted' ? `<p class="rg-next">While you wait</p><div class="nx1"><a class="k-tile" href="${C.BASE}compass/" data-link>${ic('Sparkle', 18)}Ask Compass</a><a class="k-tile" href="${C.BASE}support/" data-link>${ic('Chat', 18)}Talk to Queen</a></div>
+      ${note('Lock', `The Vault, Invoices, Business email, annual returns, SCUML, bank accounts and changes for ${esc(b.name)} open once it’s verified.`)}` : '';
   return {
     crumbs: [['Registrations', `${C.BASE}registrations/`], [b.name]],
     html: `<div class="fl1 wide rg1"><div class="fm1"><span class="okb${s === 'approved' ? '' : ' kb1-' + s}">${ic(head[0], 28)}</span><h1>${esc(head[1])}</h1><p class="kb1-sub">${esc(head[2])}</p>

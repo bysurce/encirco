@@ -44,6 +44,23 @@ function plan() {
   if (!p.plan || p.plan === 'starter' || (p.trial_ends_at && !onTrial && p.plan !== 'starter' && p.trial_used && !p.paid)) return { slug: 'starter', name: 'Free', trial: false };
   return { slug: p.plan, name: { growth: 'Growth', firms: 'Scale', enterprise: 'Enterprise' }[p.plan] || 'Growth', trial: Boolean(onTrial), ends: p.trial_ends_at ? new Date(p.trial_ends_at) : null };
 }
+// A business is verified when it was registered through Encirco (approved registration) or brought in and approved
+// by Queen (KYB). The Vault, Invoices and Business email are only for verified businesses.
+const verified = (b) => Boolean(b) && (b.status === 'registered' || b.kyb_status === 'approved' || D.filings.some((f) => f.business_id === b.id && REG.includes(f.filing_slug) && f.status === 'approved'));
+const GATED = { vault: ['Vault', 'Vault', 'Your certificates, CTCs and IDs, in one place'], invoices: ['Invoices', 'Invoice', 'Invoices your customers can open, with reminders'], 'business-email': ['Business email', 'Mail', 'Gmail on your own domain'] };
+// Someone who already paid for business email keeps access to it.
+const gateOpen = (a) => verified(curBiz()) || (a === 'business-email' && D.filings.some((f) => f.filing_slug === 'business-email' && f.status !== 'draft'));
+function locked(a) {
+  const [name, icon, what] = GATED[a], b = curBiz();
+  const reg = b && D.filings.filter((f) => f.business_id === b.id && REG.includes(f.filing_slug) && f.status !== 'draft').sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
+  const other = D.biz.find((x) => x.id !== b?.id && verified(x));
+  let title, sub, acts;
+  if (b?.kyb_status === 'submitted') { title = `${name} opens once ${b.name} is verified`; sub = 'Queen is checking its CAC documents, usually within 1 working day. We’ll email you as soon as it’s done.'; acts = btn('brand', 'See verification status', `${BASE}add-business/${b.id}/`); }
+  else if (b?.kyb_status) { title = `Finish verifying ${b.name}`; sub = b.kyb_status === 'needs_info' ? `Queen needs one more thing: ${b.kyb_note || 'see the details'}` : b.kyb_status === 'rejected' ? `We couldn’t verify it yet. ${b.kyb_note || ''}` : `Add its RC or BN number, directors and CAC documents, then send it for verification. ${name} opens once it’s verified.`; acts = btn('brand', b.kyb_status === 'draft' ? 'Continue' : 'Fix and resend', `${BASE}add-business/${b.id}/`); }
+  else if (reg) { title = `${name} opens once ${b.name} is registered`; sub = `${status(reg)[2]}. We’ll email you at every step.`; acts = btn('brand', 'See the registration', fHref(reg)); }
+  else { title = `Register ${b ? b.name : 'your business'} to use ${name}`; sub = `${name} is for registered businesses. Register it with the Corporate Affairs Commission through Encirco, or if it’s already registered, add its CAC documents and Queen will verify it.`; acts = `${btn('brand', 'Register it', `${BASE}registrations/new/`)}${btn('secondary', 'Already registered? Add it', `${BASE}add-business/${b ? `?biz=${b.id}` : ''}`)}`; }
+  return `<div class="ct1"><div class="lk1"><span class="bg">${ic(icon, 28)}</span><span class="lk">${ic('Lock', 14)}For verified businesses</span><h1>${esc(title)}</h1><p>${esc(sub)}</p><small>${esc(name)}: ${esc(what)}.</small><div class="row">${acts}</div>${other ? `<button type="button" class="k-btn ghost md" data-pickbiz="${other.id}">Switch to ${esc(other.name)}</button>` : ''}</div></div>`;
+}
 const curBiz = () => D.biz.find((b) => b.id === store.get('enc-biz')) || D.biz[0] || null;
 const bizName = (b = curBiz()) => b?.name || 'your business';
 
@@ -105,7 +122,7 @@ const NAV = [
 ];
 function drawSide(path) {
   const b = curBiz(), n = notes().filter((x) => x.unread).length, p = plan();
-  const item = ([h, t, i, badge]) => `<a class="nv1" href="${BASE}${h}" data-link${(h === '' ? path === '' : path.startsWith(h)) ? ' aria-current="page"' : ''}>${ic(i, 18)}${t}${badge === 'new' ? '<span class="bd new">New</span>' : badge === 'count' && n ? `<span class="bd">${n}</span>` : ''}</a>`;
+  const item = ([h, t, i, badge]) => `<a class="nv1" href="${BASE}${h}" data-link${(h === '' ? path === '' : path.startsWith(h)) ? ' aria-current="page"' : ''}>${ic(i, 18)}${t}${GATED[h.replace('/', '')] && !gateOpen(h.replace('/', '')) ? `<span class="bd lk" title="For verified businesses">${ic('Lock', 12)}</span>` : ''}${badge === 'new' ? '<span class="bd new">New</span>' : badge === 'count' && n ? `<span class="bd">${n}</span>` : ''}</a>`;
   side.innerHTML = `<div class="sb1-ws"><button type="button" data-switch aria-haspopup="menu" aria-expanded="false"><span class="sb1-lg">${b?.logo_url ? `<img src="${esc(b.logo_url)}" alt="">` : esc(initials(b?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(b?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button><button class="col" type="button" data-closeside aria-label="Close menu">${ic('Sidebar', 18)}</button></div>
     <button class="sb1-search" type="button" data-search>${ic('Search', 16)}Search<kbd>⌘K</kbd></button>
     <div class="gap10"></div>
@@ -444,12 +461,13 @@ function paint() {
   const [a = '', b = '', c = ''] = path.split('/');
   let html, crumbs;
   let after = null;
-  if (ROUTES[a]) { const r = ROUTES[a](path.split('/').filter(Boolean).slice(1)); html = r.html; crumbs = r.crumbs; after = r.bind; }
+  if (GATED[a] && D.user && !gateOpen(a)) { html = locked(a); crumbs = [[GATED[a][0]]]; }
+  else if (ROUTES[a]) { const r = ROUTES[a](path.split('/').filter(Boolean).slice(1)); html = r.html; crumbs = r.crumbs; after = r.bind; }
   else if (!a) { html = home(); crumbs = [['Home']]; }
   else if (a === 'new') { html = startNew(); crumbs = [['New']]; }
   else if (a === 'notifications') { html = notifications(b); crumbs = [['Notifications']]; }
   else if (SECTIONS[a]) { const f = D.filings.find((x) => x.id === b); html = section(a, b === 'new' ? (c ? 'new/' + c : 'new') : b || ''); crumbs = [[SECTIONS[a][0], f || b ? `${BASE}${a}/` : ''], ...(f ? [[D.biz.find((x) => x.id === f.business_id)?.name || SERVICE[f.filing_slug]]] : b === 'new' ? [['New']] : [])]; }
-  else if (a === 'business-email') { html = soon('Business email', 'Business email setup'); crumbs = [['Business email']]; }
+  else if (a === 'business-email' && !ROUTES[a]) { html = soon('Business email', 'Business email setup'); crumbs = [['Business email']]; }
   else if (a === 'compass') { html = compassView(); crumbs = [['Compass']]; }
   else if (a === 'settings') { html = settingsView(b); if (!b) after = loadApps; crumbs = b === 'billing' ? [['Settings', `${BASE}settings/`], ['Plan and billing']] : [['Settings']]; }
   else if (a === 'support') { html = supportView(); crumbs = [['Support']]; }
@@ -604,7 +622,7 @@ async function confirmPayment() {
   else if (data?.status === 'mismatch') toast('We got your payment and Queen is checking the amount.');
   else toast('We haven’t seen your payment yet. If you paid, it will show here in a few minutes.');
 }
-const CTX = { D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml, pay, payBox,
+const CTX = { bizVerified: verified, D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml, pay, payBox,
   nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Queen replies in about 10 minutes' };
 installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installVault(CTX); installInv(CTX); installKyb(CTX);
 

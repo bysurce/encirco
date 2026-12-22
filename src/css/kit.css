@@ -1356,3 +1356,15 @@ a.inv1-st{color:inherit;text-decoration:none}a.inv1-st:hover{box-shadow:inset 0 
 .okb.kb1-submitted .k-i,.okb.kb1-needs_info .k-i,.okb.kb1-rejected .k-i{color:currentColor}
 .fm1 .ppl{display:flex;align-items:center;gap:10px}.fm1 .ppl b{display:block;font-size:15px;font-weight:500}.fm1 .ppl small{font-size:14px;color:var(--text-secondary)}
 @media (max-width:900px){.kb1-2{grid-template-columns:1fr}}
+/* Locked product page (Vault, Invoices, Business email for businesses not yet registered or verified) */
+.lk1{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:96px 0 40px;max-width:560px;margin:0 auto}
+.lk1 .bg{width:64px;height:64px;border-radius:19.2px;background:var(--bg-muted);display:flex;align-items:center;justify-content:center}
+.lk1 .bg .k-i{width:28px;height:28px;color:var(--icon-primary)}
+.lk1 .lk{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r-full);background:var(--bg-muted);font-size:13px;color:var(--text-secondary)}
+.lk1 .lk .k-i{width:14px;height:14px;color:currentColor}
+.lk1 h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.lk1 p{font-size:15px;color:var(--text-secondary);line-height:1.5}
+.lk1 small{font-size:14px;color:var(--text-tertiary)}
+.lk1 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.nv1 .bd.lk{background:transparent;padding:0;display:inline-flex;color:var(--text-tertiary)}.nv1 .bd.lk .k-i{width:12px;height:12px;color:currentColor}
+@media (max-width:900px){.lk1{padding:48px 4px 32px}}
