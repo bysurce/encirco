@@ -791,19 +791,46 @@ function reply(B, f, cfg) {
   };
 }
 
+// Figma "Registered" (421:2732): the numbers, the certificate, the certified true copies, what to do next.
+const CERTK = ['cert', 'certificate'], CTCK = ['status', 'memart', 'tin'];
 function registered(B, f) {
   const name = fullName(f), co = f.filing_slug === 'company';
   const X = C.extra?.[f.id];
   if (!X) loadExtra(f).then((x) => { C.extra = { ...(C.extra || {}), [f.id]: x }; C.render(); });
   const docs = X?.docs || [];
+  const cert = docs.filter((d) => CERTK.includes(d.kind)).slice(-1)[0];
+  const ctc = CTCK.map((k) => docs.filter((d) => d.kind === k).slice(-1)[0]).filter(Boolean);
+  const outs = [cert, ...ctc].filter(Boolean);
+  const kb = (list) => { const n = list.reduce((a, d) => a + (d.size_bytes || 0), 0); return n ? `, ${Math.max(1, Math.round(n / 1024))} KB` : ''; };
+  const fmt = (d) => (/pdf/i.test(d.mime || d.path || '') ? 'PDF' : 'Image');
+  const label = { status: 'status report', memart: 'MEMART', tin: 'TIN slip' };
+  const row = (title, sub, attrs, ok) => `<button type="button" class="rg-doc" ${attrs}><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${ok ? ic('Check circle', 18, 'ok') : `<small class="rg-wait">Coming soon</small>`}</button>`;
+  const tinVal = f.data?.tin || '';
   return {
     crumbs: [['Registrations', B], [`${name} is registered`]],
-    html: `<div class="fl1 wide" style="padding-left:48px"><div class="fm1"><span class="okb">${ic('Certificate', 28)}</span><h1>${esc(name)} is registered</h1><div class="cd2">
-      <div>${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${bare(f.rc_number)}` : 'Queen adds it shortly'))}${f.data?.tin ? dt('TIN', esc(f.data.tin)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
-      ${docs.map((d) => `<div class="dr1"><span class="ic">${ic('File text', 18)}</span><span class="c"><b>${esc(String(d.name || '').replace(/\.(pdf|png|jpe?g|webp)$/i, ''))}</b><small>${esc(/pdf/i.test(d.mime || d.path || '') ? 'PDF' : ((String(d.path || '').match(/\.(png|jpe?g|webp)$/i) || [])[1] || 'File').toUpperCase().replace('JPEG', 'JPG'))}${d.size_bytes ? `, ${Math.max(1, Math.round(d.size_bytes / 1024))} KB` : ''}</small></span><button class="k-btn secondary md" type="button" data-open="${esc(d.path)}">Open</button></div>`).join('') || '<p class="lead">Your certificate and CAC documents appear here once Queen uploads them.</p>'}
-      ${f.data?.customer ? `<p class="lead">${esc(f.data.customer.name || 'Your customer')} has been emailed the certificate.${f.data?.bank_account?.want ? ' Queen is opening their business bank account next.' : ''}</p>` : `<p class="q" style="font-size:14px">What most businesses do next</p>
+    html: `<div class="fl1 wide rg1"><div class="fm1"><span class="okb">${ic('Certificate', 28)}</span><h1>${esc(name)} is registered</h1><div class="cd2 rg-card">
+      <div class="rg-dl">${dt(co ? 'RC number' : 'BN number', esc(f.rc_number ? `${co ? 'RC' : 'BN'} ${bare(f.rc_number)}` : 'Queen adds it shortly'))}${tinVal ? dt('TIN', esc(tinVal)) : ''}${dt('Registered', dmy(f.updated_at))}</div>
+      ${row(co ? 'Certificate of incorporation' : 'Certificate of registration', cert ? `${fmt(cert)}${kb([cert])}` : 'Queen uploads it as soon as the CAC issues it', cert ? `data-open="${esc(cert.path)}" data-oname="${esc(co ? 'Certificate of incorporation' : 'Certificate of registration')}"` : 'disabled', !!cert)}
+      ${row('Certified true copies (CTC)', ctc.length ? `${ctc.map((d) => label[d.kind]).join(', ').replace(/^./, (x) => x.toUpperCase())}${kb(ctc)}` : 'Status report, MEMART and TIN slip', ctc.length ? `data-link-docs` : 'disabled', ctc.length > 0)}
+      ${f.data?.customer ? `<p class="lead" style="margin:0">${esc(f.data.customer.name || 'Your customer')} has been emailed the certificate.${f.data?.bank_account?.want ? ' Queen is opening their business bank account next.' : ''}</p>` : `<p class="rg-next">What most businesses do next</p>
       <div class="nx1"><a class="k-tile" href="${C.BASE}bank-accounts/new/" data-link>${ic('Bank', 18)}Bank account</a><a class="k-tile" href="${C.BASE}scuml/new/" data-link>${ic('Shield', 18)}Get SCUML</a><a class="k-tile" href="${C.BASE}business-email/" data-link>${ic('Mail', 18)}Business email</a></div>`}</div>
-      <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a><a class="k-btn brand md" href="${B}${f.id}/documents/" data-link>See all documents</a></div></div><aside class="sd1">${hand()}</aside></div>`,
-    bind: () => document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || b.closest('.dr1,.rv1-p,[data-docrow]')?.querySelector('b')?.textContent || 'Document', b))),
+      <div class="acts1"><span class="sp"></span><a class="k-btn secondary md" href="${B}" data-link>Done</a>${outs.length ? `<button class="k-btn brand md" type="button" data-dlall>Download all documents</button>` : ''}</div></div><aside class="sd1">${hand()}</aside></div>`,
+    bind: () => {
+      document.querySelectorAll('.rg-doc[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname, b)));
+      document.querySelector('.rg-doc[data-link-docs]')?.addEventListener('click', () => C.nav(`${B}${f.id}/documents/`));
+      document.querySelector('[data-dlall]')?.addEventListener('click', async (e) => {
+        const b = e.currentTarget; b.disabled = true; const was = b.textContent; b.textContent = 'Preparing…';
+        try {
+          for (const d of outs) {
+            const nm = `${name} - ${CERTK.includes(d.kind) ? 'Certificate' : label[d.kind]}${(d.path.match(/\.[a-z0-9]+$/i) || ['.pdf'])[0]}`;
+            const { data, error } = await C.sb.storage.from('enc-vault').createSignedUrl(d.path, 120, { download: nm });
+            if (error) throw error;
+            const a = document.createElement('a'); a.href = data.signedUrl; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+            await new Promise((r) => setTimeout(r, 450));
+          }
+          C.toast(`${outs.length} document${outs.length > 1 ? 's' : ''} downloading.`);
+        } catch (err) { C.toast(C.friendly(err)); } finally { b.disabled = false; b.textContent = was; }
+      });
+    },
   };
 }

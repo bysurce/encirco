@@ -193,7 +193,6 @@ function home() {
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
-    ${perks ? `<div class="pk1">${perks}</div>` : ''}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
     <div class="hm-cols">
       <section class="cd1" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map(check).join('')}</section>
