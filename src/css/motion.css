@@ -229,4 +229,6 @@ body:has(.w-nav[data-menu]) .w-ann{display:none}
 .anim .w1-h1 .wd{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .02em .1em;margin:0 -.02em -.1em}
 .anim .w1-h1 .wd>span{display:inline-block;transition:transform 1s cubic-bezier(.16,.84,.24,1) var(--d,0ms),opacity .6s ease var(--d,0ms)}
 .anim.pre .w1-h1 .wd>span{transform:translateY(105%);opacity:0;transition:none}
+/* Until the script splits the headline into words, keep it hidden so it doesn't flash before playing in */
+.anim.pre .w1-hero h1:not([data-split]),.anim.pre .w-hero h1:not([data-split]){opacity:0}
 @media (prefers-reduced-motion:reduce){.anim .rv,.anim .w1-h1 .wd>span,.anim .ld,.anim .w-nav{transition:none!important;transform:none!important;opacity:1!important;filter:none!important}}
