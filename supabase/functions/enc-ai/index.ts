@@ -104,14 +104,16 @@ async function publicContext() {
 
 async function records(token: string, uid: string, bizId?: string) {
   const u = createClient(URL_, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-  const [pr, bz, fl, dc, px] = await Promise.all([
+  const [pr, bz, fl, dc, px, iv, cu] = await Promise.all([
     u.from("enc_profiles").select("full_name, plan, workspace_name").eq("id", uid).maybeSingle(),
     u.from("enc_businesses").select("id, name, kind, rc_number, status, industry, state, registered, created_at").order("created_at").limit(20),
     u.from("enc_filings").select("id, business_id, filing_slug, title, status, payment_status, amount_ngn, query_text, updated_at, rc_number, data").order("updated_at", { ascending: false }).limit(30),
     u.from("enc_documents").select("business_id, folder, name, kind, expires_on, created_at").order("created_at", { ascending: false }).limit(120),
     u.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true),
+    u.from("enc_invoices").select("id, number, customer_id, status, issue_date, due_date, items, vat_rate, wht_rate, paid_amount, paid_at").eq("owner_id", uid).neq("status", "draft").order("seq", { ascending: false }).limit(60),
+    u.from("enc_customers").select("id, name").eq("owner_id", uid).limit(500),
   ]);
-  return shape({ profile: pr.data, businesses: bz.data || [], filings: fl.data || [], documents: dc.data || [], prices: px.data || [] }, bizId);
+  return shape({ profile: pr.data, businesses: bz.data || [], filings: fl.data || [], documents: dc.data || [], prices: px.data || [], invoices: iv.data || [], customers: cu.data || [] }, bizId);
 }
 
 Deno.serve(async (req) => {

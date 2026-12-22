@@ -12,6 +12,7 @@
 //    a 36px pill accent button (14/20 regular), 13/18 grey footnote and a sign-off.
 //  - Footer: Delaware address and two underlined links.
 import { bankMail } from "./bank.ts";
+import { invoiceMail } from "./invoice.ts";
 import { authHeader, verifyHook, serviceKey, MAIL_KEY, MAIL_KEY_MISSING, HOOK_KEY } from "./http.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
@@ -330,6 +331,8 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
     case "bank_needs":
     case "bank_unrouted":
       return bankMail(e, { db, send, T, SITE, QUEEN, teamInboxes });
+    case "invoice":
+      return invoiceMail(e, { send });
     default:
       throw new Error(`Unknown event ${e.type}`);
   }

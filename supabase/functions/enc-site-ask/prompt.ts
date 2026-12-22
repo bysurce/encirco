@@ -1,7 +1,7 @@
 // Compass's instructions and the summary of the customer's records it answers from.
 // Kept apart from index.ts (no Deno or network here) so the prompt can be built and checked locally.
 
-export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
+export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/invoices/ (invoices: who owes you, overdue, paid; open one at /dashboard/invoices/<id>/), /dashboard/invoices/new/ (create an invoice; there you can also describe it in a sentence and it fills in), /dashboard/invoices/customers/ (customers you invoice), /dashboard/invoices/settings/ (TIN, VAT and bank details printed on invoices), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
 
 export const SLUG: Record<string, string> = {
   company: "Company registration (Ltd)", "business-name": "Business name registration", scuml: "SCUML certificate", trademark: "Trademark registration",
@@ -18,8 +18,8 @@ const day = (v: unknown) => (v ? String(v).slice(0, 10) : undefined);
 const daysUntil = (d: string, today: string) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
 
 /** Turns raw rows into the compact record Compass sees, with what needs attention worked out in code, not by the model. */
-export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: Row[]; documents: Row[]; prices: Row[] }, bizId?: string, today = new Date().toISOString().slice(0, 10)) {
-  const { profile, businesses, filings, documents, prices } = rows;
+export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: Row[]; documents: Row[]; prices: Row[]; invoices?: Row[]; customers?: Row[] }, bizId?: string, today = new Date().toISOString().slice(0, 10)) {
+  const { profile, businesses, filings, documents, prices, invoices = [], customers = [] } = rows;
   const nameOf = (id: unknown) => businesses.find((b) => b.id === id)?.name as string | undefined;
   const focus = (id: unknown) => !bizId || id === bizId || businesses.length === 1;
   const pick = (d: Row | null | undefined) => {
@@ -42,6 +42,23 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
     else if (n <= 60) attention.push(`"${d.name}"${nameOf(d.business_id) ? ` (${nameOf(d.business_id)})` : ""} expires on ${e}, in ${n} days.`);
   }
 
+  // Invoices: balances worked out here (same sums as the app), so "who owes me?" never relies on the model's arithmetic.
+  const custName = (id: unknown) => (customers.find((c) => c.id === id)?.name as string | undefined) || "a customer";
+  const inv = invoices.map((i) => {
+    const items = (i.items as Row[] | null) || [];
+    const sub = items.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price) || 0), 0);
+    const vat = sub * Number(i.vat_rate || 0) / 100, wht = sub * Number(i.wht_rate || 0) / 100;
+    const due = Math.round((sub + vat - wht) * 100) / 100, paid = Number(i.paid_amount || 0);
+    const balance = Math.max(0, Math.round((due - paid) * 100) / 100);
+    const dd = day(i.due_date) as string;
+    const late = i.status === "sent" && dd < today ? -daysUntil(dd, today) : 0;
+    const state = i.status === "sent" ? (late > 0 ? "overdue" : paid > 0 ? "part paid" : "sent, not paid yet") : i.status === "void" ? "cancelled" : String(i.status);
+    return { id: i.id, number: i.number, customer: custName(i.customer_id), status: state, total_ngn: Math.round((sub + vat) * 100) / 100, wht_ngn: wht || undefined, paid_ngn: paid || undefined, balance_ngn: i.status === "sent" ? balance : undefined, issued: day(i.issue_date), due: dd, days_late: late || undefined, paid_on: day(i.paid_at), link: `/dashboard/invoices/${i.id}/` };
+  });
+  const open = inv.filter((i) => i.balance_ngn !== undefined);
+  const overdue = open.filter((i) => i.days_late);
+  for (const i of overdue.sort((a, b) => (b.days_late || 0) - (a.days_late || 0)).slice(0, 5)) attention.push(`Invoice ${i.number} to ${i.customer}: ₦${Number(i.balance_ngn).toLocaleString("en-NG")} is ${i.days_late} days overdue. Send a reminder from ${i.link}.`);
+
   return {
     me: { name: profile?.full_name, workspace: profile?.workspace_name, plan: profile?.plan, today },
     businesses: businesses.map((b) => ({
@@ -59,6 +76,12 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
     })),
     documents: documents.map((d) => ({ business: nameOf(d.business_id), name: d.name, folder: d.folder, kind: d.kind, expires: day(d.expires_on) })),
     prices: prices.map((p) => ({ service: p.service, price_all_in_ngn: p.total_ngn, typical_time: p.typical_time })),
+    invoices: invoices.length ? {
+      outstanding_ngn: Math.round(open.reduce((s, i) => s + Number(i.balance_ngn), 0) * 100) / 100,
+      overdue_ngn: Math.round(overdue.reduce((s, i) => s + Number(i.balance_ngn), 0) * 100) / 100,
+      open_count: open.length, overdue_count: overdue.length,
+      list: inv.slice(0, 40),
+    } : "no invoices yet",
     needs_attention: attention,
   };
 }
@@ -85,6 +108,7 @@ export const PRODUCT = `How Encirco works (current; use these facts):
 - After approval the customer gets the certificate, the status report and the MEMART (for a company) plus the Tax ID, in the Vault, with certified true copies on request. "Download all documents" is on the registered business page.
 - Business bank account: free. Partner banks are Moniepoint, GTBank, Sterling, UBA and PremiumTrust. It can be requested during registration or later at /dashboard/bank-accounts/new/. The banker gets the registration details; BVN and proof of address are optional and never hold up the registration (we email for anything missing). The bank contacts the customer to open the account, often with no branch visit, usually within 1 to 2 days of approval.
 - Business email: Gmail on your own domain through Google Workspace, set up for you (domain and DNS included). Domain from ₦9,500 a year. Mailboxes are ₦4,500 a month on Free; Growth includes 2 and Scale 20.
+- Invoices (/dashboard/invoices/): create an invoice (or describe it in a sentence and it fills in), with VAT at 7.5% if VAT-registered and a 5% WHT note when the customer deducts withholding tax. Encirco emails it to the customer in the business's name with a link to view and print it; replies go to the business. Reminders go out by email 3 days before the due date, on the day and 7 days late. The owner records payments (part or full) and can email a receipt. Encirco doesn't collect the money and doesn't stamp invoices on the NRS e-invoicing system yet. "Who owes me?" is answered from invoices below.
 - Vault: every certificate, CTC, ID and filing document in one place, searchable, viewable in place and downloadable.
 - Notifications: every step of every filing, and anything waiting on the customer (for example an agency question).
 - Compass (you) answers from the customer's own records. Free includes 20 questions a month; Growth and Scale are unlimited.
