@@ -182,7 +182,8 @@ const faqLd = (page) => {
   return qs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }] : [];
 };
 function pageLd(url) {
-  if (url === '/') return [{ '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebSite', '@id': SITE + '/#site', name: 'Encirco', alternateName: ['Encirco Africa', 'Encirco Nigeria', 'Encirco app'], url: SITE + '/', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-NG' }] }, ...faqLd('home')];
+  // Site name in Google results: a standalone WebSite block on the home page (Google's site-name guidance).
+  if (url === '/') return [{ '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE + '/#site', name: 'Encirco', alternateName: ['Encirco Africa', 'Encirco Nigeria', 'Encirco app'], url: SITE + '/', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-NG' }, { '@context': 'https://schema.org', '@graph': [ORG] }, ...faqLd('home')];
   if (url === '/pricing/') return faqLd('pricing');
   return [];
 }
