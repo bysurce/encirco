@@ -456,7 +456,7 @@ function thread(q0) {
           const r = await C.compass({ q, history: hist, business_id: C.curBiz()?.id });
           ans.innerHTML = C.aiHtml(r);
           hist.push({ role: 'user', content: q }, { role: 'assistant', content: r });
-          ans.insertAdjacentHTML('afterend', hist.length === 2 ? action(`${q} ${r}`) : '');
+          ans.insertAdjacentHTML('afterend', hist.length === 2 ? action(q) : '');
           box.querySelector('[data-notnow-ac]')?.addEventListener('click', (e) => e.target.closest('.ac1').remove());
         } catch (e) { ans.innerHTML = `<p class="k-err">${esc(e.message || 'Compass could not answer just now. Try again in a minute.')}</p>`; }
       };

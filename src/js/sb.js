@@ -117,7 +117,7 @@ export function aiHtml(text) {
   const label = (p) => { const [path, qs] = p.split('?'); const k = path.replace(/^\/dashboard\/?/, '').replace(/\/$/, ''); const t = (qs || '').match(/type=([\w-]+)/); if (t && TYPE[t[1]]) return TYPE[t[1]]; return NAMES[k] || NAMES[k.split('/')[0]] || 'Open in Encirco'; };
   const link = (s) => s
     .replace(/(^|[\s(])(\/dashboard\/[\w\-/]*(?:\?[\w=&;-]+)?)/g, (_, a, p) => { const [path, qs] = p.split('?'); const h = (path.endsWith('/') ? path : path + '/') + (qs ? '?' + qs : ''); return `${a}<a href="${h}" data-link>${label(p)}</a>`; })
-    .replace(/(^|[\s(])(\/blog\/[\w-]+\/?)/g, (_, a, p) => `${a}<a href="${p.endsWith('/') ? p : p + '/'}" target="_blank" rel="noopener">Read the guide</a>`)
+    .replace(/(^|[\s(])(\/blog\/([\w-]+)\/?)/g, (_, a, p, slug) => `${a}<a href="/blog/${slug}/" target="_blank" rel="noopener">${slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\b(cac|scuml|ai|ltd|id|cama)\b/gi, (w) => w.toUpperCase()).replace(/\bnigeria\b/gi, 'Nigeria')}</a>`)
     .replace(/(^|[\s(])(\/(?:pricing|name-check|refer|signup|docs\/mcp)\/|\/call)(?=[\s.,)]|$)/g, (_, a, p) => `${a}<a href="${p}" target="_blank" rel="noopener">${SITE[p]}</a>`);
   const out = []; let list = null;
   for (const raw of String(text).replace(/\*\*(.+?)\*\*/g, '$1').split('\n')) {

@@ -35,13 +35,13 @@ async function call(p: { name: string; key: string }, model: string, system: str
     r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": p.key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 800, system, messages: msgs }),
+      body: JSON.stringify({ model, max_tokens: 3000, system, messages: msgs }),
     });
   } else if (p.name === "openai") {
     r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model, max_completion_tokens: 1000, messages: [{ role: "system", content: system }, ...msgs] }),
+      body: JSON.stringify({ model, max_completion_tokens: 4000, messages: [{ role: "system", content: system }, ...msgs] }),
     });
   } else {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -50,7 +50,7 @@ async function call(p: { name: string; key: string }, model: string, system: str
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: msgs.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
-        generationConfig: { maxOutputTokens: 1000 },
+        generationConfig: { maxOutputTokens: 3000 },
       }),
     });
   }
