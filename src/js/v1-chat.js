@@ -144,7 +144,10 @@ async function send(text) {
     try { a = await C.compass({ q, history: hist, business_id: C.curBiz()?.id }); }
     catch (e) { busy = false; msgs.push({ id: 'e' + Date.now(), sender: 'system', body: `${e.message || 'Compass couldn’t answer that.'} Tap “Talk to a person” and Queen will reply here.` }); draw(); return; }
     hist.push({ role: 'user', content: q }, { role: 'assistant', content: a }); hist = hist.slice(-8);
-    busy = false; await post('compass', a); draw();
+    busy = false;
+    // They asked for a person while Compass was still thinking: Queen has it now, so Compass stays quiet.
+    if (chat.status !== 'compass') { draw(); return; }
+    await post('compass', a); draw();
   } catch (e) { busy = false; draw(); C.toast(C.friendly(e)); }
 }
 async function handoff() {
