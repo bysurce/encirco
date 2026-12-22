@@ -370,7 +370,7 @@ function newFlow(B, f, step) {
     const ds = d.directors || [];
     if (f && C.docsFor !== f.id) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
     const have = (who, kind) => (C.docsCache || []).find((x) => x.person === who && x.kind === kind);
-    const up = (who, kind, label) => { const doc = have(who, kind); return docRow(`${who}, ${label}`, doc ? `Uploaded ${dm(doc.created_at)}` : `Waiting for ${who.split(' ')[0]}`, Boolean(doc), `<label class="k-btn secondary md" style="cursor:pointer">Upload<input type="file" accept="image/*,application/pdf" data-up="${esc(who)}|${kind}"></label>`); };
+    const up = (who, kind, label) => { const doc = have(who, kind); const inp = `<input type="file" accept="image/*,application/pdf" data-up="${esc(who)}|${kind}">`; return docRow(`${who}, ${label}`, doc ? `Uploaded ${dm(doc.created_at)}` : `Waiting for ${who.split(' ')[0]}`, false, doc ? `<span class="acts2">${ic('Check circle', 18, 'ok')}<button type="button" class="k-btn ghost sm" data-open="${esc(doc.path)}" data-oname="${esc(`${who}, ${label}`)}">Open</button><label class="k-btn ghost sm" style="cursor:pointer">Replace${inp}</label></span>` : `<label class="k-btn secondary md" style="cursor:pointer">Upload${inp}</label>`); };
     const waitRow = (p) => `<div class="dr1"><span class="ic">${ic('Mail', 18)}</span><span class="c"><b>${esc(pname(p))}</b><small>Invite sent to ${esc(p.email)}. They upload their own NIN slip, passport photo and signature.</small></span><span class="k-pill orange">Invited</span></div>`;
     return wrap('IDs, photos and signatures', `<div class="cd2">${ds.map((p) => (p.invite?.status === 'invited' ? waitRow(p) : up(pname(p), 'nin', 'NIN slip') + up(pname(p), 'photo', 'passport photo') + up(pname(p), 'signature', 'signature'))).join('') || '<p class="lead">Add the people on the last step first.</p>'}
       ${note('Bell', 'You can pay now. We file once everyone has signed, and remind them every day.')}</div>`);
@@ -520,6 +520,7 @@ function bindFlow(B, f, step, S) {
   fm.querySelector('[name=ba_bvn]')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11); });
   // uploads
   if (step === 'ids') {
+    fm.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || 'Document', b)));
     fm.querySelectorAll('[data-up]').forEach((inp) => inp.addEventListener('change', () => busy(async () => {
       const file = inp.files?.[0]; if (!file) return;
       if (file.size > 10 * 1024 * 1024) return err('Files up to 10 MB.');
@@ -527,7 +528,10 @@ function bindFlow(B, f, step, S) {
       const path = `${C.D.user.id}/${f.id}/${kind}-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
       const { error } = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error;
       const { data: doc, error: e2 } = await C.sb.from('enc_documents').insert({ owner_id: C.D.user.id, business_id: f.business_id, filing_id: f.id, folder: 'Registration', name: `${who}, ${kind === 'nin' ? 'NIN slip' : kind === 'photo' ? 'passport photo' : 'signature'}`, path, size_bytes: file.size, mime: file.type, kind, person: who }).select('*').single(); if (e2) throw e2;
-      C.docsCache = [...(C.docsCache || []), doc]; C.render();
+      // Replacing: the old file goes, so only the latest is sent.
+      const old = (C.docsCache || []).filter((x) => x.person === who && x.kind === kind && x.id !== doc.id);
+      for (const o of old) { await C.sb.from('enc_documents').delete().eq('id', o.id); if (o.path) await C.sb.storage.from('enc-vault').remove([o.path]); }
+      C.docsCache = [...(C.docsCache || []).filter((x) => !old.includes(x)), doc]; C.render();
     })));
   }
   fm.addEventListener('submit', (e) => {

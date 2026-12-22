@@ -9,7 +9,8 @@ export const $ = (s, el = document) => el.querySelector(s);
 export const onT = () => /\/dashboard\/t\//.test(location.pathname);
 export const repaint = (st) => (onT() ? ai.paint() : paint(st.step));
 export const bizOf = (st) => { const D = C().D; return D.businesses?.find((b) => b.id === (st.d.biz || st.f.business_id)) || D.biz || D.businesses?.find((b) => b.kind !== 'business_name') || null; };
-export const shortCo = (n) => title(String(n || '')).replace(/ Limited$/i, ' Ltd');
+// Title-case only names typed all in capitals (CAC style); keep the customer's own casing otherwise ("Ada QA Stores").
+export const shortCo = (n) => { const v = String(n || ''); return (v === v.toUpperCase() ? title(v) : v).replace(/ Limited$/i, ' Ltd'); };
 export const rcTxt = (rc) => (rc ? (/^[a-z]/i.test(rc) ? String(rc).toUpperCase() : `RC ${rc}`) : '');
 export const pctOf = (n, t) => (t ? Math.round((n / t) * 1000) / 10 : 0);
 export const num = (v) => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0;

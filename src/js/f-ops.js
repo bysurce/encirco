@@ -121,7 +121,7 @@ const sla = (slug) => { const t = price(slug).typical_time || ''; const n = Numb
 const start = (f) => f.paid_at || f.submitted_at || f.created_at;
 const open = (f) => ['submitted', 'in_review', 'query'].includes(f.status);
 const late = (f) => open(f) && days(start(f)) > sla(f.filing_slug);
-const cust = (f) => shortCo((f.businesses?.status !== 'registered' && f.data?.reserved_name) || f.businesses?.name || f.data?.reserved_name || f.title || 'Customer');
+const cust = (f) => (f.data?.customer?.name ? `${f.data.customer.name} · ${shortCo(f.data?.reserved_name || f.data?.names?.[0] || f.data?.cust_business?.name || f.title || '')}` : '') || shortCo((f.businesses?.status !== 'registered' && f.data?.reserved_name) || f.businesses?.name || f.data?.reserved_name || f.title || 'Customer');
 const staffName = (id) => O.staff.find((s) => s.user_id === id)?.name || '';
 const who = (id) => { const n = staffName(id); return `<span class="op-who"><span class="op-av">${n ? ini(n) : 'U'}</span>${esc(n || 'Unassigned')}</span>`; };
 const isAdmin = () => O.me?.role === 'admin';

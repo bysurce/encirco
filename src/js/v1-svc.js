@@ -60,7 +60,7 @@ const SCUML = {
         ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], i.state || (custMode(f) ? '' : b?.state) || '')}
         ${field('Nature of business', 'activity', i.activity || b?.industry || '', { ph: 'Trading and retail', attrs: 'required maxlength="160"' })}`;
       if (custMode(f)) return scumlCustomerDetails(d, common);
-      return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}</label>`).join('')}</div>${common}</div>` };
+      return { title: 'Business details', body: `<div class="cd2"><p class="q">Which business is this for?</p><div class="k-tiles">${C.D.biz.map((x) => `<label class="k-tile"><input type="radio" name="biz" value="${x.id}"${(d.business_id || C.curBiz()?.id) === x.id ? ' checked' : ''}>${ic('Building', 18)}${esc(x.name)}</label>`).join('')}</div>${regBlock(d.cust_business || { name: b?.name || '', number: b?.rc_number || '', kind: b?.kind === 'business-name' ? 'business-name' : 'company' })}${common}</div>` };
     },
     director: (d) => {
       const r = d.director || {};
@@ -78,7 +78,8 @@ const SCUML = {
   collect: (step, fd, d) => {
     const t = (k) => String(fd.get(k) || '').trim();
     if (step === 'details') {
-      if (fd.get('for') === 'customer') { d.customer = readCustomer(fd, d.customer); d.cust_business = { name: t('cb_name'), number: t('cb_no').toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' }; }
+      if (fd.get('for') === 'customer') d.customer = readCustomer(fd, d.customer);
+      if (fd.has('cb_name')) d.cust_business = { name: t('cb_name'), number: t('cb_no').toUpperCase(), kind: fd.get('cb_kind') === 'business-name' ? 'business-name' : 'company' };
       d.info = { ...(d.info || {}), tin: t('tin'), address: t('address'), state: t('state'), activity: t('activity'), category: sectorOf(t('activity')) || 'Other' };
       if (!d.customer) d.business_id = fd.get('biz') || d.business_id;
     }
@@ -87,7 +88,9 @@ const SCUML = {
   },
   check: (step, d, f) => {
     if (step === 'details') {
-      if (d.customer) { const m = checkCustomer(d.customer); if (m) return m; if ((d.cust_business?.name || '').length < 2) return 'Enter the registered business name.'; if (!d.cust_business?.number) return 'Enter the RC or BN number.'; }
+      if (d.customer) { const m = checkCustomer(d.customer); if (m) return m; }
+      if ((d.cust_business?.name || '').length < 2) return 'Enter the registered business name.';
+      if (!/\d{3,}/.test(d.cust_business?.number || '')) return 'Enter the RC or BN number from the CAC certificate.';
       if (!d.info?.tin) return 'Enter the company TIN.';
       if (!d.info?.address) return 'Enter the company address.';
       if (!d.info?.state) return 'Choose the state.';
@@ -124,13 +127,16 @@ const SCUML = {
 };
 
 
+// The business exactly as registered with the Corporate Affairs Commission: the SCUML office checks it against CAC.
+const regBlock = (cb = {}) => `${field('Registered business name', 'cb_name', cb.name || '', { attrs: 'required maxlength="160"', ph: 'Adebayo Foods Limited', hint: 'Exactly as it appears on the CAC certificate.' })}
+    ${select('Registered as', 'cb_kind', [['company', 'Limited company'], ['business-name', 'Business name']], cb.kind || 'company')}
+    ${field('RC or BN number', 'cb_no', cb.number || '', { attrs: 'required maxlength="20"', ph: 'RC 1234567 or BN 1234567' })}`;
+
 // SCUML for a marketer's customer: the customer's business details instead of picking one of the marketer's own.
 function scumlCustomerDetails(d, common) {
   const cb = d.cust_business || {};
   return { title: 'Business details', body: `${customerBlock(d.customer)}<div class="cd2"><p class="q">The customer’s business</p>
-    ${field('Registered business name', 'cb_name', cb.name || '', { attrs: 'required maxlength="160"', ph: 'Adebayo Foods Limited' })}
-    ${select('Registered as', 'cb_kind', [['company', 'Limited company'], ['business-name', 'Business name']], cb.kind || 'company')}
-    ${field('RC or BN number', 'cb_no', cb.number || '', { attrs: 'required maxlength="20"', ph: 'RC 1234567 or BN 1234567' })}
+    ${regBlock(cb)}
     ${common}</div>` };
 }
 const scumlCo = (d) => (d.cust_business ? d.cust_business.kind !== 'business-name' : (C.D.biz.find((b) => b.id === d.business_id)?.kind || 'company') !== 'business-name');
@@ -357,6 +363,12 @@ function flow(cfg, B, f, step) {
 function bind(cfg, B, f, step) {
   const fm = document.querySelector('[data-flow]'); if (!fm) return;
   bindCommon(fm);
+  // SCUML for your own business: picking a business fills in its registered name and number.
+  fm.querySelectorAll('[name=biz]').forEach((r) => r.addEventListener('change', () => {
+    const b = C.D.biz.find((x) => x.id === r.value); if (!b) return;
+    const n = fm.querySelector('[name=cb_name]'), no = fm.querySelector('[name=cb_no]'), k = fm.querySelector('[name=cb_kind]');
+    if (n) n.value = b.name || ''; if (no) no.value = b.rc_number || ''; if (k) k.value = b.kind === 'business-name' ? 'business-name' : 'company';
+  }));
   // Trademark classes: search, count and live price
   const box = fm.querySelector('[data-cls]');
   if (box) {
