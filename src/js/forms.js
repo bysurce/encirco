@@ -161,3 +161,28 @@ if (rateEls.length && ready) {
       if (pct > 0) rateEls.forEach((el) => { el.textContent = `${pct}% commission`; });
     }).catch(() => {});
 }
+
+// ---------- "Ask about Encirco": Compass answers visitors on the website (enc-site-ask) ----------
+document.querySelectorAll('[data-askbar]').forEach((box) => {
+  const form = box.querySelector('form'), input = form.q, btn = form.querySelector('button'), out = box.querySelector('[data-askout]');
+  let hist = [];
+  const show = (q, body) => { out.hidden = false; out.innerHTML = `<p class="q">${escapeHtml(q)}</p>${body}`; };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim(); if (!q || btn.disabled) return;
+    if (!ready) return show(q, '<p class="a">Compass isn’t available right now. Try again in a minute.</p>');
+    btn.disabled = true; show(q, '<span class="dots" aria-label="Compass is thinking"><i></i><i></i><i></i></span>');
+    try {
+      const res = await fetch(`${cfg.url}/functions/v1/enc-site-ask`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify({ q, history: hist }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error('You’ve asked a lot in a short time. Sign up free to keep asking Compass, or try again in an hour.');
+      if (!res.ok || !data.text) throw new Error('Compass couldn’t answer that just now. Try again in a minute.');
+      hist = [...hist, { role: 'user', content: q }, { role: 'assistant', content: data.text }].slice(-4);
+      const link = (t) => escapeHtml(t).replace(/(^|\s)(\/[a-z0-9\-\/]+\/)/gi, (m, s1, path) => `${s1}<a href="${path}">${path}</a>`);
+      show(q, `<p class="a">${link(data.text)}</p><div class="acts"><a class="w1-btn dark" href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass ›' : 'Start your business ›'}</a><a class="w1-btn white" href="/call" target="_blank" rel="noopener">Talk to a person ›</a></div>`);
+      input.value = ''; input.placeholder = 'Ask a follow-up...';
+    } catch (err) {
+      show(q, `<p class="a">${escapeHtml(err.message)}</p>`);
+    } finally { btn.disabled = false; }
+  });
+});
