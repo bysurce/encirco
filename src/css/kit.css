@@ -1232,3 +1232,31 @@ a.hm2-ck:hover .go{background:var(--bg-muted)}
 .hm2-c.ra .ra1 p{font-size:14px}.hm2-c.ra .ra1 small{font-size:12px}
 @media (max-width:1000px){.hm2{grid-template-columns:1fr}}
 @media (max-width:640px){.cc1{flex-wrap:wrap}.cc1 .c{flex-basis:calc(100% - 90px)}.ct1 .hm-title{flex-direction:column;align-items:flex-start;gap:16px}}
+
+/* Figma Kit / Sidebar + Kit / App header + Home (397:1145), exact sizes on desktop */
+@media (min-width:861px){
+.sb1{padding:14px 16px 16px;gap:2px;border-right-color:var(--border-default)}
+.sb1-ws{padding:4px 4px 12px;gap:10px}
+.sb1-ws b{font-size:14px;font-weight:600}
+.sb1-search{height:36px;font-size:14px;border-radius:6px}
+.sb1-grp{font-size:13px;padding:0 12px 6px}
+.nv1{height:auto;min-height:0;padding:6px 10px;gap:8px;font-size:14px;font-weight:500;line-height:normal;border-radius:8px}
+.nv1 .k-i{width:16px;height:16px}
+.nv1 .bd{line-height:16px}
+.ah1{height:48px;padding:0 20px;border-bottom-color:var(--border-subtle)}
+.ah1-bc{font-size:14px}
+.ah1-r{gap:12px}
+.ah1 .ib1{width:28px;height:28px}.ah1 .ib1 .k-i{width:16px;height:16px}
+.ah1 .av1{width:28px;height:28px;font-size:11px}
+.ct1.hm{padding:44px 40px 40px;max-width:1184px;gap:0}
+}
+.ct1.hm,.ct1.hm p,.ct1.hm b,.ct1.hm small{line-height:normal}
+.ct1.hm .hm-title{margin:0;align-items:flex-end}
+.ct1.hm .hm-title h1{margin-top:6px;font-size:24px;font-weight:600;letter-spacing:-.02em}
+.ct1.hm .cc1{margin-top:24px}
+.ct1.hm .bn1{margin-top:16px}
+.ct1.hm .st1{margin-top:28px;gap:16px}
+.ct1.hm .hm2{margin-top:20px}
+.ct1.hm .pi1{margin-top:16px}
+.ct1.hm .k-stat b{line-height:normal}
+.hm2-c .ra1{gap:12px}.hm2-c .ra1 small{margin-top:3px}

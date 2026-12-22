@@ -243,7 +243,7 @@ function checklist() {
 function home() {
   const p = plan(), pr = D.profile || {}, b = curBiz();
   const fs = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
-  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dn = new Date(), today = `${dn.toLocaleDateString('en-GB', { weekday: 'long' })}, ${dn.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
   const q = fs.find((f) => f.status === 'query' && !store.get('enc-notnow-' + f.id));
   let top = '';
   if (!VIEW_AS && !store.get('enc-hide-claude')) top = `<div class="cc1" data-bnkey="claude"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28"><div class="c"><b>Connect Claude to Encirco</b><small>Check names, start filings and track your registrations from Claude. You approve every payment.</small></div><a class="k-btn brand cc1-b" href="/docs/mcp/#claude" target="_blank" rel="noopener">Connect Claude</a><button type="button" class="bn-x" data-bnx aria-label="Dismiss">${ic('Close', 18)}</button></div>`;
@@ -254,7 +254,7 @@ function home() {
   const items = checklist(), done = items.filter((i) => i.done).length;
   const up = fs.filter(OPEN).slice(0, 3);
   const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
-  return `<div class="ct1">
+  return `<div class="ct1 hm">
     <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts"><button class="k-btn ghost hm-b" type="button" data-feedback>${ic('Message', 16)}Share feedback</button><a class="k-btn brand hm-b" href="${BASE}new/" data-link>${ic('Plus', 16)}New registration</a></div></div>
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
