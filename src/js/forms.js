@@ -192,19 +192,32 @@ if (rateEls.length && ready) {
   go.addEventListener('click', () => open(!box.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { open(false); go.focus(); } });
   document.addEventListener('click', (e) => { if (!box.contains(e.target) && !box.classList.contains('talk')) open(false); });
-  const link = (t) => escapeHtml(t).replace(/(^|\s)(\/[a-z0-9\-\/]+\/)/gi, (m, a, path) => `${a}<a href="${path}">${path}</a>`);
+  // Answers: short paragraphs, "- " lines as a list, Encirco paths as small links
+  const LABEL = { '/signup/': 'Sign up', '/pricing/': 'See pricing', '/dashboard/': 'Open your dashboard', '/refer/': 'Refer and earn', '/call': 'Book a call' };
+  const fmt = (t) => {
+    const out = []; let list = [];
+    const flush = () => { if (list.length) { out.push(`<ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul>`); list = []; } };
+    const inline = (x) => escapeHtml(x).replace(/(^|\s)(\/[a-z0-9\-\/]+\/?)(?=[\s.,!?)]|$)/gi, (m, sp, path) => `${sp}<a class="go" href="${path}">${LABEL[path] || path} <span aria-hidden="true">›</span></a>`);
+    String(t).split(/\n+/).forEach((line) => { const l = line.trim(); if (!l) return; if (/^[-•*]\s+/.test(l)) list.push(inline(l.replace(/^[-•*]\s+/, ''))); else { flush(); out.push(`<p>${inline(l)}</p>`); } });
+    flush(); return out.join('');
+  };
   const NAME = { gemini: 'Gemini', anthropic: 'Claude', openai: 'GPT' };
-  const paint = (tail = '') => {
-    panel.innerHTML = `<div class="top"><span><span class="orb">${SPARK(12)}</span>Compass AI</span><button type="button" data-ai-close>Close</button></div>${log}${tail}`;
-    panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; input.placeholder = 'Ask about Encirco...'; open(false); };
-    panel.scrollTop = panel.scrollHeight;
+  const reset = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; input.placeholder = 'Ask about Encirco...'; };
+  const paint = (tail = '', foot = '') => {
+    panel.innerHTML = `<header><span class="av">${SPARK(14)}</span><span class="tt"><b>Compass AI</b><small>Answers about Encirco, in seconds</small></span>
+        <button type="button" class="ic" data-ai-new aria-label="New chat" title="New chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="ic" data-ai-close aria-label="Close" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="msgs">${log}${tail}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
+    panel.querySelector('[data-ai-close]').onclick = () => { reset(); open(false); };
+    panel.querySelector('[data-ai-new]').onclick = () => { reset(); input.focus(); };
+    const m = panel.querySelector('.msgs'); m.scrollTop = m.scrollHeight;
   };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const q = input.value.trim(); if (!q || send.disabled) return;
     box.classList.remove('fresh'); box.classList.add('open', 'talk');
-    log += `<p class="q">${escapeHtml(q)}</p>`; input.value = ''; send.disabled = true;
-    paint('<span class="dots" aria-label="Compass is thinking"><i></i><i></i><i></i></span>');
+    log += `<div class="m me"><p>${escapeHtml(q)}</p></div>`; input.value = ''; send.disabled = true;
+    paint('<div class="m ai think"><span class="av sm">' + SPARK(11) + '</span><span class="shimmer">Thinking…</span></div>');
     try {
       if (!ready) throw new Error('Compass isn’t available right now. Try again in a minute.');
       const res = await fetch(`${cfg.url}/functions/v1/enc-site-ask`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify({ q, history: hist }) });
@@ -212,10 +225,10 @@ if (rateEls.length && ready) {
       if (res.status === 429) throw new Error('You’ve asked a lot in a short time. Sign up free to keep asking Compass, or try again in an hour.');
       if (!res.ok || !data.text) throw new Error('Compass couldn’t answer that just now. Try again in a minute.');
       hist = [...hist, { role: 'user', content: q }, { role: 'assistant', content: data.text }].slice(-4);
-      log += `<p class="a">${link(data.text)}</p>${data.provider ? `<span class="via">Answered with ${NAME[data.provider] || data.provider}</span>` : ''}`;
-      paint(`<div class="acts"><a href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div><div class="ais"><span>Ask another AI</span>${aiLinks(q)}</div>`);
+      log += `<div class="m ai"><span class="av sm">${SPARK(11)}</span><div class="body">${fmt(data.text)}${data.provider ? `<span class="via">Answered with ${NAME[data.provider] || data.provider}</span>` : ''}</div></div>`;
+      paint('', `<div class="acts"><a class="pri" href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div><div class="ais"><span>Ask another AI</span>${aiLinks(q)}</div>`);
       input.placeholder = 'Ask a follow-up...';
-    } catch (err) { log += `<p class="a">${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p>`; paint(); }
+    } catch (err) { log += `<div class="m ai err"><span class="av sm">${SPARK(11)}</span><div class="body"><p>${escapeHtml(err instanceof TypeError ? 'We couldn’t reach Compass. Check your connection and try again.' : err.message)}</p></div></div>`; paint(); }
     finally { send.disabled = false; input.focus(); }
   });
 })();
