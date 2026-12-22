@@ -49,7 +49,7 @@ async function settings(): Promise<Record<string, string>> {
 // The address part of the configured sender, so the welcome email can use a different name.
 const senderAddress = (from: string) => (from.match(/<([^>]+)>/)?.[1] || from).trim();
 
-async function send(msg: { to: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string; from?: string }) {
+async function send(msg: { to: string[]; cc?: string[]; subject: string; html: string; reply_to?: string[]; tag: string; idempotencyKey?: string; fromName?: string; from?: string }) {
   const [key, s] = await Promise.all([secret(MAIL_KEY), settings()]);
   if (!key) throw new Error(MAIL_KEY_MISSING);
   const from = s.email_from || "Encirco <hello@encir.co>";
@@ -63,6 +63,7 @@ async function send(msg: { to: string[]; subject: string; html: string; reply_to
     body: JSON.stringify({
       from: msg.from || (msg.fromName ? `${msg.fromName} <${senderAddress(from)}>` : from),
       to: msg.to,
+      ...(msg.cc?.length ? { cc: msg.cc } : {}),
       subject: msg.subject,
       html: msg.html,
       text: textOf(msg.html),

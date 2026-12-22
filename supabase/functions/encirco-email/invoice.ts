@@ -9,7 +9,7 @@ const clean = (s: unknown) => String(s || "").replace(/[<>"\r\n]/g, "").trim().s
 // "SWEET CRUMBS BAKERY LIMITED" → "Sweet Crumbs Bakery Ltd", as on the invoice itself.
 const co = (n: unknown) => { const v = String(n || ""); return (v && v === v.toUpperCase() ? v.toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase()) : v).replace(/ Limited$/i, " Ltd"); };
 
-export function invoiceMailBody(e: { kind: string; doc: any; message?: string; when?: string }): Mail & { seller: string; reply?: string } {
+export function invoiceMailBody(e: { kind: string; doc: any; message?: string; when?: string; subject?: string; note?: string; id?: string }): Mail & { seller: string; reply?: string } {
   const d = e.doc || {}, inv = d.invoice || {}, t = inv.totals || {}, c = d.customer || {}, s = d.seller || {}, b = d.business || {};
   const seller = clean(co(b.name) || d.owner?.workspace || d.owner?.name || "Your supplier");
   const who = String(c.attn || c.name || "").trim().split(/[ ,]/)[0];
@@ -20,6 +20,18 @@ export function invoiceMailBody(e: { kind: string; doc: any; message?: string; w
   const hi = p(who ? `Hi ${esc(who)},` : "Hello,");
   const foot = footnote(`${esc(seller)} sent this through Encirco. Reply to this email to reach ${esc(seller)} directly.`);
   let subject: string, label: string, title: string, line: string, rows: [string, string][], cta: string;
+  if (e.kind === "claimed") {
+    // To the seller: their customer says they've paid. Nothing is recorded until the seller checks their bank.
+    const owe = t.balance ?? t.due;
+    subject = `${clean(c.name) || "Your customer"} says they’ve paid ${no}`;
+    const html = layout({ subject, preheader: `Check your bank for ${ng(owe)}, then record the payment.`, header: { label: "Payment sent", title: `${ng(owe)} on its way`, subtitle: clean(c.name) },
+      blocks: [p(`${esc(clean(c.name) || "Your customer")} tapped “I’ve sent the money” on invoice ${esc(no)}. Check your ${esc(s.bank || "bank")} account for a transfer with ${esc(no)} in the note.`),
+        ...(e.note ? [p(`Their note: “${esc(String(e.note).slice(0, 200))}”`)] : []),
+        summary([["Invoice", no], ["Customer", clean(c.name)], ["Balance due", ng(owe)], ...(s.account_no ? [["Paid to", `${s.bank || ""} ${s.account_no}`.trim()] as [string, string]] : [])]),
+        button("Record the payment", `${SITE}/dashboard/invoices/${encodeURIComponent(e.id || inv.id || "")}/?pay=1`),
+        footnote("Encirco doesn’t hold or move the money. The invoice stays unpaid until you record the payment.")] });
+    return { subject, html, seller: "Encirco" };
+  }
   if (e.kind === "receipt") {
     subject = `Receipt for ${no} from ${seller}`; label = "Receipt"; title = `Thank you, ${ng(t.paid)} received`;
     line = `${seller} has received your payment of ${ng(t.paid)} for ${no}.${Number(t.balance) > 0 ? ` ${ng(t.balance)} is still outstanding.` : " This invoice is now fully paid."}`;
@@ -37,7 +49,10 @@ export function invoiceMailBody(e: { kind: string; doc: any; message?: string; w
     line = late ? `A friendly reminder that ${no} was due on ${day(inv.due_date)} and is still unpaid. If you’ve already paid, please reply with the reference so ${seller} can match it.` : `A friendly reminder that ${no} is ${due ? "due today" : `due on ${day(inv.due_date)}`}. If you’ve already paid, thank you, and you can ignore this email.`;
     rows = [["Invoice", no], ["Due", day(inv.due_date)], ["Balance due", ng(t.balance || t.due)], ...pay]; cta = "View invoice";
   }
-  const html = layout({ subject, preheader: line, header: { label, title, subtitle: seller }, blocks: [hi, ...note, p(esc(line)), summary(rows), button(cta, url), foot] });
+  // A message written in the Send invoice box replaces the greeting and opening line.
+  if (e.kind === "send" && e.subject) subject = clean(e.subject).slice(0, 160) || subject;
+  const body = e.kind === "send" && e.message ? note : [hi, ...note, p(esc(line))];
+  const html = layout({ subject, preheader: line, header: { label, title, subtitle: seller }, blocks: [...body, summary(rows), button(cta, url), foot] });
   return { subject, html, seller, reply: s.email || undefined };
 }
 
@@ -47,5 +62,7 @@ export async function invoiceMail(e: any, x: { send: (m: any) => Promise<unknown
   const m = invoiceMailBody(e);
   const inv = e.doc?.invoice || {};
   const stamp = e.kind === "auto_reminder" ? `${e.when}-${new Date().toISOString().slice(0, 10)}` : String(Date.now()).slice(0, -4);
-  return x.send({ to: [to], subject: m.subject, html: m.html, fromName: `${m.seller} via Encirco`, reply_to: m.reply ? [m.reply] : undefined, tag: `invoice-${e.kind}`, idempotencyKey: `invoice-${inv.id}-${e.kind}-${stamp}` });
+  const cc = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e.cc || "")) && String(e.cc).toLowerCase() !== to ? [String(e.cc).toLowerCase()] : undefined;
+  if (e.kind === "claimed") return x.send({ to: [to], subject: m.subject, html: m.html, tag: "invoice-claimed", idempotencyKey: `invoice-${inv.id}-claimed-${String(Date.now()).slice(0, -5)}` });
+  return x.send({ to: [to], cc, subject: m.subject, html: m.html, fromName: `${m.seller} via Encirco`, reply_to: m.reply ? [m.reply] : undefined, tag: `invoice-${e.kind}`, idempotencyKey: `invoice-${inv.id}-${e.kind}-${stamp}` });
 }
