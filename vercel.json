@@ -177,5 +177,40 @@
       "source": "/partners/:path+/",
       "destination": "/partners/"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "encircov2.vercel.app"
+        }
+      ],
+      "destination": "https://encir.co/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "encirco-mu.vercel.app"
+        }
+      ],
+      "destination": "https://encir.co/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.encir.co"
+        }
+      ],
+      "destination": "https://encir.co/:path*",
+      "permanent": true
+    }
   ]
 }
