@@ -863,23 +863,34 @@ body.w{background:#fff}
    colour ring at the bottom centre; hover or tap and it widens into a dark "Ask about Encirco..." bar. ---------- */
 .w-ai{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none}
 .w-ai > *{pointer-events:auto}
-.w-ai-ring{position:relative;overflow:hidden;border-radius:999px;padding:2px;width:52px;transition:width .3s cubic-bezier(0,0,.2,1);box-shadow:0 25px 50px -12px rgba(0,0,0,.25)}
-.w-ai-ring::before{content:"";position:absolute;top:50%;left:50%;width:max(200%,40rem);aspect-ratio:1;background:conic-gradient(#007cff,#7c3aed,#00a860,#ff8a00,#ff4429,#007cff);transform:translate(-50%,-50%);animation:w-ai-spin 6s linear infinite}
+.w-ai-ring{position:relative;overflow:hidden;border-radius:999px;padding:2px;width:52px;transition:width .55s cubic-bezier(.22,1,.36,1),box-shadow .4s ease;box-shadow:0 25px 50px -12px rgba(0,0,0,.25);will-change:width}
+.w-ai-ring::before{content:"";position:absolute;top:50%;left:50%;width:max(200%,40rem);aspect-ratio:1;background:conic-gradient(#007cff,#7c3aed,#00a860,#ff8a00,#ff4429,#007cff);transform:translate(-50%,-50%);animation:w-ai-spin 6s linear infinite;will-change:transform}
 @keyframes w-ai-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-.w-ai.open .w-ai-ring{width:min(36rem,calc(100vw - 2rem))}
-.w-ai-f{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;height:48px;border-radius:999px;background:#151a1e;color:#fff;overflow:hidden}
-.w-ai.open .w-ai-f{justify-content:flex-start}
-.w-ai-go{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.8);cursor:pointer}
+.w-ai.open .w-ai-ring{width:min(36rem,calc(100vw - 2rem));box-shadow:0 30px 60px -14px rgba(0,0,0,.3)}
+.w-ai-f{position:relative;z-index:1;display:flex;align-items:center;height:48px;border-radius:999px;background:#151a1e;color:#fff;overflow:hidden}
+.w-ai-go{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.8);cursor:pointer;transition:transform .5s cubic-bezier(.22,1,.36,1),color .3s}
+.w-ai-go svg{transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.w-ai.open .w-ai-go svg{transform:rotate(-12deg) scale(.92)}
+.w-ai-ring:hover .w-ai-go{color:#fff}
 .w-ai-go:focus-visible,.w-ai-send:focus-visible{outline:2px solid #4d9bff;outline-offset:-4px}
-.w-ai-f input{flex:1;min-width:0;height:44px;border:0;background:transparent;color:#fff;font:inherit;font-size:14px;display:none}
+/* The input and send button are always there; they fade and slide in once the bar has widened */
+.w-ai-f input{flex:1;min-width:0;width:0;height:44px;border:0;background:transparent;color:#fff;font:inherit;font-size:14px;opacity:0;transform:translateX(-8px);pointer-events:none;transition:opacity .2s ease,transform .3s ease}
+.w-ai.open .w-ai-f input{opacity:1;transform:none;pointer-events:auto;transition:opacity .35s ease .2s,transform .5s cubic-bezier(.22,1,.36,1) .2s}
 .w-ai-f input::placeholder{color:rgba(255,255,255,.5)}
 .w-ai-f input:focus,.w-ai-f input:focus-visible{outline:none!important;box-shadow:none!important}
-.w-ai-send{flex:none;width:36px;height:36px;margin-right:6px;border:0;border-radius:50%;background:#fff;color:#151a1e;display:none;place-items:center;cursor:pointer;transition:opacity .15s}
-.w-ai-send:disabled{opacity:.4;cursor:default}
-.w-ai.open .w-ai-f input{display:block}.w-ai.open .w-ai-send{display:grid}
+.w-ai-send{flex:none;width:36px;height:36px;margin-right:6px;border:0;border-radius:50%;background:#fff;color:#151a1e;display:grid;place-items:center;cursor:pointer;opacity:0;transform:scale(.5);pointer-events:none;transition:opacity .2s ease,transform .25s ease}
+.w-ai.open .w-ai-send{opacity:1;transform:none;pointer-events:auto;transition:opacity .3s ease .28s,transform .45s cubic-bezier(.34,1.56,.64,1) .28s}
+.w-ai-send:disabled{opacity:.4!important;cursor:default}
+/* Suggested questions: rise in one after another when the bar opens, until you start a conversation */
+.w-ai-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(36rem,calc(100vw - 2rem));pointer-events:none}
+.w-ai-chips button{height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:#151a1e;color:#fff;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 10px 24px -10px rgba(0,0,0,.45);opacity:0;transform:translateY(10px) scale(.96);transition:opacity .2s ease,transform .25s ease,background .15s}
+.w-ai-chips button:hover{background:#232a30}
+.w-ai.open.fresh .w-ai-chips{pointer-events:auto}
+.w-ai.open.fresh .w-ai-chips button{opacity:1;transform:none;transition:opacity .4s ease var(--d),transform .6s cubic-bezier(.22,1,.36,1) var(--d),background .15s}
+.w-ai.talk .w-ai-chips{display:none}
 .w-ai-p{display:none;width:min(36rem,calc(100vw - 2rem));max-height:min(52vh,460px);overflow:auto;border-radius:24px;background:#151a1e;color:#e7e9ea;padding:16px 18px;box-shadow:0 25px 50px -12px rgba(0,0,0,.35);font-size:14px;line-height:1.6}
-.w-ai.open.talk .w-ai-p{display:block;animation:w-ai-in .3s cubic-bezier(0,0,.2,1)}
-@keyframes w-ai-in{from{opacity:0;transform:translateY(8px)}}
+.w-ai.open.talk .w-ai-p{display:block;animation:w-ai-in .5s cubic-bezier(.22,1,.36,1)}
+@keyframes w-ai-in{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .w-ai-p .top{display:flex;align-items:center;justify-content:space-between;margin:-2px 0 10px;font-size:12px;color:rgba(255,255,255,.5)}
 .w-ai-p .top span{display:inline-flex;align-items:center;gap:8px}.w-ai-p .top .orb{display:grid;place-items:center;color:rgba(255,255,255,.8)}
 .w-ai-p .top button{border:0;background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font:inherit;font-size:12px;height:26px;padding:0 10px;border-radius:999px}
@@ -897,4 +908,4 @@ body.w{background:#fff}
 @keyframes w-ai-dot{50%{opacity:.2;transform:translateY(-2px)}}
 .w-ai .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 body:has(.w-nav[data-menu]) .w-ai{display:none}
-@media (prefers-reduced-motion:reduce){.w-ai-ring::before,.w-ai-p,.w-ai-p .dots i{animation:none}.w-ai-ring{transition:none}}
+@media (prefers-reduced-motion:reduce){.w-ai-ring::before,.w-ai-p,.w-ai-p .dots i{animation:none}.w-ai-ring,.w-ai-f input,.w-ai-send,.w-ai-chips button,.w-ai-go svg{transition:none!important}}

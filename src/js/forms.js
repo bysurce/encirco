@@ -174,6 +174,7 @@ if (rateEls.length && ready) {
   const box = document.createElement('div');
   box.className = 'w-ai fresh';
   box.innerHTML = `<div class="w-ai-p" aria-live="polite"></div>
+    <div class="w-ai-chips"><button type="button" style="--d:60ms">How do I start my business?</button><button type="button" style="--d:130ms">What can Encirco do for my business?</button><button type="button" style="--d:200ms">I want to earn by referring customers</button></div>
     <div class="w-ai-ring"><form class="w-ai-f" role="search"><button type="button" class="w-ai-go" aria-label="Ask Compass AI about Encirco" aria-expanded="false">${SPARK(20)}</button><label class="sr" for="w-ai-q">Ask about Encirco</label><input id="w-ai-q" name="q" type="text" maxlength="500" autocomplete="off" placeholder="Ask about Encirco..." enterkeyhint="send"><button type="submit" class="w-ai-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div>`;
   document.body.append(box);
   const form = box.querySelector('form'), input = form.q, go = box.querySelector('.w-ai-go'), send = box.querySelector('.w-ai-send'), panel = box.querySelector('.w-ai-p'), ring = box.querySelector('.w-ai-ring');
@@ -186,6 +187,8 @@ if (rateEls.length && ready) {
     ring.addEventListener('mouseleave', () => { hideT = setTimeout(() => { if (!input.value && !box.classList.contains('talk') && document.activeElement !== input) open(false); }, 600); });
     input.addEventListener('blur', () => { hideT = setTimeout(() => { if (!input.value && !box.classList.contains('talk') && !ring.matches(':hover')) open(false); }, 300); });
   }
+  box.querySelectorAll('.w-ai-chips button').forEach((b) => b.addEventListener('click', () => { clearTimeout(hideT); input.value = b.textContent; form.requestSubmit(); }));
+  [box.querySelector('.w-ai-chips')].forEach((el) => { el.addEventListener('mouseenter', () => clearTimeout(hideT)); el.addEventListener('mouseleave', () => { hideT = setTimeout(() => { if (!input.value && !box.classList.contains('talk') && document.activeElement !== input) open(false); }, 600); }); });
   go.addEventListener('click', () => open(!box.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { open(false); go.focus(); } });
   document.addEventListener('click', (e) => { if (!box.contains(e.target) && !box.classList.contains('talk')) open(false); });
@@ -193,7 +196,7 @@ if (rateEls.length && ready) {
   const NAME = { gemini: 'Gemini', anthropic: 'Claude', openai: 'GPT' };
   const paint = (tail = '') => {
     panel.innerHTML = `<div class="top"><span><span class="orb">${SPARK(12)}</span>Compass AI</span><button type="button" data-ai-close>Close</button></div>${log}${tail}`;
-    panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; open(false); };
+    panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); box.classList.add('fresh'); log = ''; hist = []; input.placeholder = 'Ask about Encirco...'; open(false); };
     panel.scrollTop = panel.scrollHeight;
   };
   form.addEventListener('submit', async (e) => {
