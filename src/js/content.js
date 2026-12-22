@@ -5,8 +5,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const naira = (n) => '₦' + Number(n).toLocaleString('en-NG');
 const ico = (name, size) => `<i class="i${size ? ' i-' + size : ''}" style="--i:url(/assets/icons/${name}.svg?v=3)" aria-hidden="true"></i>`;
 const CHECK = '<img class="icon" src="/assets/icons/check.svg" alt="">';
-const CATS = { guides: 'Guides', compliance: 'Compliance', tax: 'Tax', banking: 'Banking', product: 'Product', changelog: 'Changelog' };
-const CAT_ICON = { guides: 'book', compliance: 'shield', tax: 'invoice', banking: 'wallet', product: 'terminal', changelog: 'list' };
+const CATS = { startups: 'Startups', trademarks: 'Trademarks', guides: 'Guides', compliance: 'Compliance', tax: 'Tax', banking: 'Banking', product: 'Product', changelog: 'Changelog' };
+const CAT_ICON = { startups: 'rocket', trademarks: 'shield', guides: 'book', compliance: 'shield', tax: 'invoice', banking: 'wallet', product: 'terminal', changelog: 'list' };
 const catLabel = (c, extra = '') => `<span class="w-cat">${ico(CAT_ICON[c] || 'file', 15)}${esc(CATS[c] || c)}${extra}</span>`;
 const fmtDate = (d) => (d ? new Date(String(d).length > 10 ? d : d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const initials = (name) => String(name || '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();

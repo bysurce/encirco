@@ -199,3 +199,6 @@ alter table public.enc_partners add column if not exists kyc_checked_at timestam
 -- enc_bank_lead_data includes each director's NIN, BVN, date of birth, gender, nationality, occupation and home address.
 -- Live: enc_partner_bank_assigned (after update of banks) emails the partner when a bank is newly assigned to them
 -- (type bank_lead with context.assigned, handled in encirco-email/bank.ts).
+
+-- Blog: categories 'startups' and 'trademarks' added (enc_posts_category_check); the 9 posts from the old
+-- encirco.vercel.app/blog were imported into enc_posts with their original slugs.
