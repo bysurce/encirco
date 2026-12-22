@@ -197,3 +197,5 @@ alter table public.enc_partners add column if not exists kyc_checked_at timestam
 -- elsewhere and any bank on a partner without kyc_checked_at; enc_assign_bank(p_bank, p_partner) and
 -- enc_partner_kyc(p_partner, p_ok) are admin-only; enc_bank_lead routes to kind in ('bank', 'reseller');
 -- enc_bank_lead_data includes each director's NIN, BVN, date of birth, gender, nationality, occupation and home address.
+-- Live: enc_partner_bank_assigned (after update of banks) emails the partner when a bank is newly assigned to them
+-- (type bank_lead with context.assigned, handled in encirco-email/bank.ts).

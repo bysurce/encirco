@@ -6,6 +6,18 @@ export async function bankMail(e: { type: string; record: any; context?: any }, 
   const r = e.record;
   switch (e.type) {
     case "bank_lead": {
+      // Encirco assigned a bank to this partner (record is the partner): tell them what that means.
+      if (e.context?.assigned) {
+        const bank = String(e.context.assigned);
+        const { data: mem } = await db.from("enc_partner_members").select("user_id").eq("partner_id", r.id);
+        const emails = (await Promise.all((mem ?? []).map(async (m: any) => (await db.auth.admin.getUserById(m.user_id)).data?.user?.email))).filter(Boolean);
+        const to = [...new Set([r.contact_email, ...emails].filter(Boolean).map((v) => String(v).toLowerCase()))];
+        if (!to.length) return;
+        const m = T.partnerAlert({ title: `You’re assigned to ${bank} on Encirco`, label: `${bank} · business accounts`,
+          line: `When an Encirco customer registering a business picks ${bank} for their business account, the request now comes to you. You’ll get an email for each one, and it appears under Requests in your Partner portal with the customer’s details, NIN, BVN and documents, so you can open the account. Those details are shared only for opening the account.`,
+          rows: [["Bank", bank], ["Partner", r.name || ""], ["Where", "Partner portal → Requests"]], url: `${SITE}/partners/requests/`, cta: "Open the Partner portal" });
+        return Promise.all(to.map((v) => send({ to: [v], from: QUEEN, reply_to: ["hello@encir.co"], tag: "bank-assigned", idempotencyKey: `bank-assigned-${r.id}-${bank}-${String(e.context.at || "").replace(/\D/g, "").slice(0, 12)}-${v}`, ...m })));
+      }
       // A business account request (or an update to one) for a bank partner: their contact and every member.
       const d = r.data || {};
       const c = (e.context || {}) as { update?: string; detail?: string };
