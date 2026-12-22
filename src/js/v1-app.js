@@ -245,38 +245,28 @@ function home() {
   const fs = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const q = fs.find((f) => f.status === 'query' && !store.get('enc-notnow-' + f.id));
-  const fresh = pr.onboarded_at && Date.now() - new Date(pr.onboarded_at) < 30 * 864e5;
-  const ar = `30 Jun ${new Date().getMonth() > 5 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`;
-  const P = (s) => D.prices[s]?.total_ngn;
-  let top = '', perks = '';
+  let top = '';
   if (q) top = banner('warn', 'Alert', `A quick question about your filing for ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Answer the question', fHref(q))}`);
-  if (p.slug === 'starter') {
-    top += banner('promo', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}upgrade/`)}`);
-    perks = perk('Ask', 'Compass', '20 questions a month on Free', '<span class="k-tag grey">Free</span>') + perk('File text', 'Pay per filing', P('company') ? `Company registration ${naira(P('company'))}, all in` : 'One price per filing, all in') + perk('Mail', 'Business email', '₦4,500 a mailbox a month on Free');
-  } else if (p.slug === 'growth' && (p.trial || fresh)) {
-    top += banner('ok', 'Check circle', `Welcome to Growth, ${esc(first(pr.full_name))}`, `${p.trial && p.ends ? `Your free trial runs until ${p.ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}Your 10% discount is on, and we will file the annual returns for ${esc(bizName(b))} before 30 Jun.`, btn('secondary', 'See what is included', '/pricing/'));
-    perks = perk('Mail', '2 business emails included', `Set up ${esc((first(pr.full_name) || 'you').toLowerCase())}@ and one more address`, btn('secondary', 'Set up', `${BASE}business-email/`)) + perk('Calendar', 'Annual returns, handled', `We file by ${ar}. Nothing for you to do.`, '<span class="k-tag blue">Scheduled</span>') + perk('Percent', '10% off every filing', P('scuml') ? `Your SCUML filing is now ${naira(P('scuml') * 0.9)}` : 'Applied at checkout', '<span class="k-tag green">On</span>');
-  } else if (p.slug === 'firms' && (p.trial || fresh)) {
-    const inv = D.invites;
-    const names = inv.map((i) => i.email.split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toUpperCase()));
-    top += banner('ok', 'Check circle', `Welcome to Scale, ${esc(first(pr.full_name))}`, '20% off every filing, annual returns filed automatically, and reminders for every deadline across your team.', btn('secondary', 'Invite more people', `${BASE}settings/team/`));
-    perks = perk('Users', `${inv.length + 1} of 10 team members`, inv.length ? `${esc(names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0])} ${names.length > 1 ? 'are' : 'is'} invited` : 'Invite your team from Settings', `<span class="avs">${inv.slice(0, 3).map((i) => `<span class="av1 s24">${esc(initials(i.email))}</span>`).join('')}</span>`)
-      + perk('Mail', '20 business emails', 'Set up addresses for your team', btn('secondary', 'Manage', `${BASE}business-email/`)) + perk('Refresh', 'Annual returns, automatic', 'Filed for every business, every year', '<span class="k-tag blue">Auto</span>') + perk('Percent', '20% off every filing', 'Applied at checkout', '<span class="k-tag green">On</span>');
-  }
+  if (!q && !VIEW_AS && !store.get('enc-hide-claude')) top += `<div class="cc1" data-bnkey="claude"><img src="/assets/logos/ai/claude.png" alt="" width="28" height="28"><div class="c"><b>Connect Claude to Encirco</b><small>Check names, start filings and track your registrations from Claude. You approve every payment.</small></div><a class="k-btn brand cc1-b" href="/docs/mcp/#claude" target="_blank" rel="noopener">Connect Claude</a><button type="button" class="bn-x" data-bnx aria-label="Dismiss">${ic('Close', 18)}</button></div>`;
   const count = (slugs) => fs.filter((f) => slugs.includes(f.filing_slug));
   const regs = count(REG.concat(['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'])), sc = count(['scuml']), tm = count(['trademark']), bk = count(['bank-account']);
   const detail = (list, none) => { const o = list.find(OPEN) || list[0]; return o ? `${list.filter((x) => x.status === 'in_review').length && o.filing_slug !== 'scuml' ? `${list.filter((x) => x.status === 'in_review').length} in review with CAC` : status(o)[2]}` : none; };
   const items = checklist(), done = items.filter((i) => i.done).length;
   const up = fs.filter(OPEN).slice(0, 3);
-  const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 4);
-  setTimeout(fillDocs, 0);
+  const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
   return `<div class="ct1">
-    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}.</h1></div><div class="hm-acts"><button class="k-btn ghost sm" type="button" data-feedback>${ic('Chat', 16)}Share feedback</button><a class="k-btn secondary sm" href="${BASE}new/" data-link>${ic('Plus', 16)}New registration</a></div></div>
+    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts"><button class="k-btn ghost hm-b" type="button" data-feedback>${ic('Message', 16)}Share feedback</button><a class="k-btn brand hm-b" href="${BASE}new/" data-link>${ic('Plus', 16)}New registration</a></div></div>
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
-    <div class="hm-grid">${calPanel(fs)}${filPanel(fs)}${nextPanel(items)}${docsPanel()}${actPanel(ev)}${askPanel()}</div>
+    <div class="hm2">
+      <section class="hm2-c" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map((i) => `<a class="hm2-ck${i.done ? ' done' : ''}" href="${i.href}" data-link><span class="ib">${ic(i.icon, 20)}</span><span class="t"><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></span>${i.done ? ic('Check circle solid', 22, 'ok') : '<span class="go">Start</span>'}</a>`).join('')}</section>
+      <div class="hm2-r">
+        <section class="hm2-c" aria-labelledby="cu-h"><div class="hd"><b id="cu-h">Coming up</b></div>${up.length ? up.map((f) => `<a class="hm2-cu" href="${fHref(f)}" data-link><span class="t"><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</a>`).join('') : '<p class="em1">Nothing in progress yet. Filings you start show up here.</p>'}</section>
+        <section class="hm2-c ra" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
+      </div>
+    </div>
   </div>`;
 }
 
