@@ -858,3 +858,40 @@ body.w{background:#fff}
 .w1-reviews .col{display:grid;grid-row:span 2;grid-template-rows:subgrid;gap:12px}
 .w1-reviews figure{height:100%;box-sizing:border-box}
 .w1-reviews blockquote{flex:1}
+
+/* ---------- Ask Compass: floating launcher at the bottom of the website (spinning colour ring, expands into a bar) ---------- */
+.w-ai{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px;pointer-events:none}
+.w-ai > *{pointer-events:auto}
+.w-ai-ring{position:relative;overflow:hidden;border-radius:999px;padding:2px;width:52px;transition:width .3s cubic-bezier(.16,.84,.24,1);box-shadow:0 18px 40px -12px rgba(0,0,0,.35)}
+.w-ai-ring::before{content:"";position:absolute;top:50%;left:50%;width:max(200%,40rem);aspect-ratio:1;background:conic-gradient(#007cff,#7c3aed,#00a860,#ff8a00,#ff4429,#007cff);transform:translate(-50%,-50%);animation:w-ai-spin 6s linear infinite}
+@keyframes w-ai-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.w-ai.open .w-ai-ring{width:min(36rem,calc(100vw - 2rem))}
+.w-ai-f{position:relative;z-index:1;display:flex;align-items:center;height:48px;border-radius:999px;background:#151a1e;color:#fff;overflow:hidden}
+.w-ai-go{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;background:none;color:rgba(255,255,255,.85);cursor:pointer;border-radius:50%}
+.w-ai-go:focus-visible,.w-ai-send:focus-visible{outline:2px solid #7cb3ff;outline-offset:-4px}
+.w-ai-f input{flex:1;min-width:0;height:44px;border:0;background:transparent;color:#fff;font:inherit;font-size:15px;outline:none;display:none}
+.w-ai-f input::placeholder{color:rgba(255,255,255,.5)}
+.w-ai-send{flex:none;width:36px;height:36px;margin-right:6px;border:0;border-radius:50%;background:#fff;color:#151a1e;display:none;place-items:center;cursor:pointer}
+.w-ai-send:disabled{opacity:.45;cursor:default}
+.w-ai.open .w-ai-f input{display:block}.w-ai.open .w-ai-send{display:grid}
+.w-ai-chips{display:none;flex-wrap:wrap;justify-content:center;gap:8px;max-width:min(36rem,calc(100vw - 2rem))}
+.w-ai.open.fresh .w-ai-chips{display:flex}
+.w-ai-chips button{height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:#151a1e;color:#fff;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 8px 20px -10px rgba(0,0,0,.4)}
+.w-ai-chips button:hover{background:#22282e}
+.w-ai-p{display:none;width:min(36rem,calc(100vw - 2rem));max-height:min(52vh,460px);overflow:auto;border-radius:20px;background:#151a1e;color:#e8eaed;padding:16px 18px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5);font-size:14.5px;line-height:1.55}
+.w-ai.open.talk .w-ai-p{display:block;animation:w-ai-in .3s cubic-bezier(.16,.84,.24,1)}
+@keyframes w-ai-in{from{opacity:0;transform:translateY(8px)}}
+.w-ai-p .q{margin:14px 0 4px;color:rgba(255,255,255,.55);font-size:13px}.w-ai-p .q:first-child{margin-top:0}
+.w-ai-p .a{margin:0;white-space:pre-line}
+.w-ai-p .a a{color:#8ab4ff}
+.w-ai-p .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.w-ai-p .acts a{height:34px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;font-size:13px;text-decoration:none;background:#fff;color:#151a1e}
+.w-ai-p .acts a + a{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.w-ai-p .hd{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 8px;font-size:12px;color:rgba(255,255,255,.5)}
+.w-ai-p .hd button{border:0;background:none;color:rgba(255,255,255,.7);cursor:pointer;font:inherit;font-size:12px;padding:4px 6px;border-radius:6px}
+.w-ai-p .dots{display:inline-flex;gap:4px;padding:4px 0}.w-ai-p .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5);animation:w-ai-dot 1s infinite}.w-ai-p .dots i:nth-child(2){animation-delay:.15s}.w-ai-p .dots i:nth-child(3){animation-delay:.3s}
+@keyframes w-ai-dot{50%{opacity:.25;transform:translateY(-2px)}}
+.w-ai .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body:has(.w-nav[data-menu]) .w-ai{display:none}
+@media (max-width:600px){.w-ai{bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.w-ai-ring::before,.w-ai-p,.w-ai-p .dots i{animation:none}.w-ai-ring{transition:none}}

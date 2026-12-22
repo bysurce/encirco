@@ -161,3 +161,43 @@ if (rateEls.length && ready) {
       if (pct > 0) rateEls.forEach((el) => { el.textContent = `${pct}% commission`; });
     }).catch(() => {});
 }
+
+// ---------- Ask Compass: the floating launcher on the website (answered by enc-site-ask) ----------
+(() => {
+  if (!document.body.classList.contains('w') || document.querySelector('.w-ai')) return;
+  const SPARK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M15 2l.54 2.39a4.5 4.5 0 0 0 3.47 3.47L21.4 8.4l-2.39.54a4.5 4.5 0 0 0-3.47 3.47L15 14.8l-.54-2.39a4.5 4.5 0 0 0-3.47-3.47L8.6 8.4l2.39-.54a4.5 4.5 0 0 0 3.47-3.47z"/><path d="M7 13l.4 1.6a2.4 2.4 0 0 0 1.8 1.8L10.8 17l-1.6.4a2.4 2.4 0 0 0-1.8 1.8L7 20.8l-.4-1.6a2.4 2.4 0 0 0-1.8-1.8L3.2 17l1.6-.4a2.4 2.4 0 0 0 1.8-1.8z"/></svg>';
+  const box = document.createElement('div');
+  box.className = 'w-ai fresh';
+  box.innerHTML = `<div class="w-ai-p" aria-live="polite"></div>
+    <div class="w-ai-chips"><button type="button">How do I register a business?</button><button type="button">Do I need SCUML?</button><button type="button">How much does it cost?</button></div>
+    <div class="w-ai-ring"><form class="w-ai-f" role="search"><button type="button" class="w-ai-go" aria-label="Ask Compass" aria-expanded="false">${SPARK}</button><label class="sr" for="w-ai-q">Ask about Encirco</label><input id="w-ai-q" name="q" type="text" maxlength="500" autocomplete="off" placeholder="Ask about Encirco..." enterkeyhint="send"><button type="submit" class="w-ai-send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div>`;
+  document.body.append(box);
+  const form = box.querySelector('form'), input = form.q, go = box.querySelector('.w-ai-go'), send = box.querySelector('.w-ai-send'), panel = box.querySelector('.w-ai-p');
+  let hist = [], log = '';
+  const open = (on) => { box.classList.toggle('open', on); go.setAttribute('aria-expanded', String(on)); if (on) setTimeout(() => input.focus(), 60); };
+  go.addEventListener('click', () => open(!box.classList.contains('open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { open(false); go.focus(); } });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target) && box.classList.contains('open') && !box.classList.contains('talk')) open(false); });
+  box.querySelectorAll('.w-ai-chips button').forEach((b) => b.addEventListener('click', () => { input.value = b.textContent; form.requestSubmit(); }));
+  const link = (t) => escapeHtml(t).replace(/(^|\s)(\/[a-z0-9\-\/]+\/)/gi, (m, a, path) => `${a}<a href="${path}">${path}</a>`);
+  const paint = (tail = '') => { panel.innerHTML = `<div class="hd"><span>Compass · Encirco’s assistant</span><button type="button" data-ai-close>Close</button></div>${log}${tail}`; panel.querySelector('[data-ai-close]').onclick = () => { box.classList.remove('talk'); open(false); }; panel.scrollTop = panel.scrollHeight; };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = input.value.trim(); if (!q || send.disabled) return;
+    box.classList.remove('fresh'); box.classList.add('talk');
+    log += `<p class="q">${escapeHtml(q)}</p>`; input.value = ''; send.disabled = true;
+    paint('<span class="dots" aria-label="Compass is thinking"><i></i><i></i><i></i></span>');
+    try {
+      if (!ready) throw new Error('Compass isn’t available right now. Try again in a minute.');
+      const res = await fetch(`${cfg.url}/functions/v1/enc-site-ask`, { method: 'POST', headers: { ...restHeaders(cfg.key), 'Content-Type': 'application/json' }, body: JSON.stringify({ q, history: hist }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error('You’ve asked a lot in a short time. Sign up free to keep asking Compass, or try again in an hour.');
+      if (!res.ok || !data.text) throw new Error('Compass couldn’t answer that just now. Try again in a minute.');
+      hist = [...hist, { role: 'user', content: q }, { role: 'assistant', content: data.text }].slice(-4);
+      log += `<p class="a">${link(data.text)}</p>`;
+      paint(`<div class="acts"><a href="${signedIn ? '/dashboard/compass/' : '/signup/'}">${signedIn ? 'Continue in Compass' : 'Start your business'}</a><a href="/call" target="_blank" rel="noopener">Talk to a person</a></div>`);
+      input.placeholder = 'Ask a follow-up...';
+    } catch (err) { log += `<p class="a">${escapeHtml(err.message)}</p>`; paint(); }
+    finally { send.disabled = false; input.focus(); }
+  });
+})();
