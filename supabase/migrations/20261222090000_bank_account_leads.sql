@@ -209,3 +209,9 @@ alter table public.enc_posts add column if not exists cover_credit text;
 -- enc_task_tokens (no client access) + enc_use_task_token(token, purpose): short-lived single-purpose keys for one-off jobs.
 -- Blog CMS: staff can upload covers to enc-blog (policies "enc blog: staff upload/update/delete"); the admin post editor
 -- writes every enc_posts field. Guides (/guides/) and the Compliance library (/compliance/) list posts by category.
+
+-- 2026-12-22 SEO for blog posts: search title, keywords and last-updated date (applied live).
+alter table enc_posts add column if not exists seo_title text, add column if not exists keywords text, add column if not exists updated_at timestamptz;
+create or replace function enc_posts_touch() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+drop trigger if exists enc_posts_touch on enc_posts;
+create trigger enc_posts_touch before update on enc_posts for each row execute function enc_posts_touch();

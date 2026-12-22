@@ -132,8 +132,7 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">\n' : ''}<meta prop
 <meta property="og:type" content="${article ? 'article' : 'website'}">
 <meta property="og:url" content="${SITE}${path}">
 <meta property="og:image" content="${abs(image || OG_DEFAULT)}">
-${image ? '' : '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'}<meta property="og:image:alt" content="${attr(title)}">
-${article ? `<meta property="article:published_time" content="${article.published}">\n` : ''}<meta name="twitter:card" content="summary_large_image">
+${image ? '' : '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'}${article ? '' : `<meta property="og:image:alt" content="${attr(title)}">\n`}${article ? [`<meta property="article:published_time" content="${article.published}">`, article.modified ? `<meta property="article:modified_time" content="${article.modified}">` : '', article.section ? `<meta property="article:section" content="${attr(article.section)}">` : '', article.author ? `<meta name="author" content="${attr(article.author)}">` : '', ...(article.tags || []).map((t) => `<meta property="article:tag" content="${attr(t)}">`), article.keywords ? `<meta name="keywords" content="${attr(article.keywords)}">` : ''].filter(Boolean).join('\n') + '\n' : ''}${image && article ? `<meta property="og:image:alt" content="${attr(article.imageAlt || title)}">\n` : ''}<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${attr(title)}">
 <meta name="twitter:description" content="${attr(desc)}">
 <meta name="twitter:image" content="${abs(image || OG_DEFAULT)}">
@@ -210,16 +209,29 @@ const tpl = readFileSync(join(SRC, 'templates/post.html'), 'utf8');
 for (const p of data.fullPosts.filter(Boolean)) {
   const html = tpl.replace('<!--@post-->', renderPost(p)).replace('<!--@related-->', relatedPosts(data.posts, p.slug));
   const url = `/blog/${p.slug}/`;
+  const sect = helpers.CATS[p.category] || p.category;
+  const kw = (p.keywords || '').split(',').map((k) => k.trim()).filter(Boolean);
+  const text = (p.body_html || '').replace(/<[^>]+>/g, ' ');
+  const mod = (p.updated_at || p.published_at || '').slice(0, 10);
+  const img = abs(p.cover_url || OG_DEFAULT);
   emit(url, html, {
-    title: `${helpers.esc(p.title)} — Encirco`, desc: p.seo_description || p.excerpt, image: p.cover_url, body: 'w',
-    article: { published: p.published_at }, lastmod: (p.updated_at || p.published_at || '').slice(0, 10),
+    // Search titles lead with the topic; the brand goes last.
+    title: `${helpers.esc(p.seo_title || p.title)} | Encirco`, desc: p.seo_description || p.excerpt, image: p.cover_url, body: 'w',
+    article: { published: p.published_at, modified: mod, section: sect, author: p.author_name, tags: kw, keywords: kw.join(', '), imageAlt: p.cover_alt || p.title },
+    lastmod: mod,
     jsonld: [{ '@context': 'https://schema.org', '@graph': [
-      { '@type': 'BlogPosting', headline: p.title, description: p.seo_description || p.excerpt, image: p.cover_url ? abs(p.cover_url) : undefined,
-        datePublished: p.published_at, dateModified: p.updated_at || p.published_at, author: { '@type': 'Person', name: p.author_name },
-        publisher: ORG, mainEntityOfPage: SITE + url, inLanguage: 'en-NG' },
+      { '@type': 'BlogPosting', '@id': SITE + url + '#article', headline: (p.seo_title || p.title).slice(0, 110), name: p.title, description: p.seo_description || p.excerpt,
+        image: { '@type': 'ImageObject', url: img, ...(p.cover_url ? { width: 1600 } : { width: 1200, height: 630 }) },
+        datePublished: p.published_at, dateModified: mod, inLanguage: 'en-NG', articleSection: sect, wordCount: text.split(/\s+/).filter(Boolean).length,
+        ...(kw.length ? { keywords: kw.join(', ') } : {}),
+        author: p.author_name === 'Encirco' ? { '@type': 'Organization', name: 'Encirco', url: SITE + '/' } : { '@type': 'Person', name: p.author_name, ...(p.author_role ? { jobTitle: p.author_role } : {}), worksFor: { '@id': SITE + '/#org' } },
+        publisher: { '@type': 'Organization', '@id': SITE + '/#org', name: 'Encirco', url: SITE + '/', logo: { '@type': 'ImageObject', url: SITE + '/icon-512.png', width: 512, height: 512 } },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': SITE + url }, isPartOf: { '@type': 'Blog', name: 'Encirco Blog', url: SITE + '/blog/' }, about: { '@type': 'Place', name: 'Nigeria' } },
       { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Blog', item: SITE + '/blog/' },
-        { '@type': 'ListItem', position: 2, name: p.title, item: SITE + url }] },
+        { '@type': 'ListItem', position: 1, name: 'Encirco', item: SITE + '/' },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/' },
+        { '@type': 'ListItem', position: 3, name: sect, item: SITE + `/blog/${p.category}/` },
+        { '@type': 'ListItem', position: 4, name: p.title, item: SITE + url }] },
     ] }],
   });
 }
@@ -231,6 +243,8 @@ const CAT_DESC = {
   banking: 'Business banking in Nigeria: opening a corporate account, partner banks and what you need.',
   product: 'What’s new in Encirco: product updates and new features.',
   changelog: 'What shipped in Encirco this month.',
+  startups: 'Founder lessons for building a startup in Nigeria and Africa: ideas, co-founders, funding, customers and branding.',
+  trademarks: 'Trademarks in Nigeria explained: classes, searches, filing and protecting your brand.',
 };
 if (blogSrc) for (const [cat, label] of Object.entries(helpers.CATS)) {
   const inCat = (data.posts || []).filter((p) => p.category === cat);

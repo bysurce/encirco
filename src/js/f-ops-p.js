@@ -287,7 +287,9 @@ function postFields(r, nw, { f, inp, ta, sel }) {
     ${f('Author', inp('author_name', r.author_name || 'Encirco', ' required maxlength="80"'))}
     ${f('Author role (optional)', inp('author_role', r.author_role, ' maxlength="80" placeholder="Compliance library"'))}
     ${f('Summary (shown under the title and on cards)', ta('excerpt', r.excerpt, 2, ' required maxlength="400"'), 1)}
-    ${f('Search engine description (optional)', ta('seo_description', r.seo_description, 2, ' maxlength="300" placeholder="Defaults to the summary"'), 1)}
+    ${f('Search engine title (optional, up to 60 characters)', inp('seo_title', r.seo_title, ' maxlength="70" placeholder="Defaults to the title. Lead with what people search for."'), 1)}
+    ${f('Search engine description (optional, 140 to 155 characters)', ta('seo_description', r.seo_description, 2, ' maxlength="300" placeholder="Defaults to the summary"'), 1)}
+    ${f('Search keywords (comma separated)', inp('keywords', r.keywords, ' maxlength="300" placeholder="register a business in Nigeria, CAC registration"'), 1)}
     <div class="opp-f w2"><span>Cover image</span><div style="display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:12px;align-items:start" class="opp-cov"><div data-pcover>${cover}</div><div style="display:flex;flex-direction:column;gap:8px">
       <label class="b b-line b-sm" style="cursor:pointer;align-self:flex-start">Upload image<input type="file" accept="image/jpeg,image/png,image/webp" data-pupload hidden></label>
       <div class="op-in"><input name="cover_url" value="${esc(r.cover_url || '')}" placeholder="Or paste an image link" maxlength="500"></div>
@@ -432,7 +434,7 @@ async function save(fm) {
     const row = {
       title: String(fd.get('title') || '').trim(), excerpt: String(fd.get('excerpt') || '').trim(), category: String(fd.get('category') || 'guides'),
       author_name: String(fd.get('author_name') || '').trim() || 'Encirco', author_role: String(fd.get('author_role') || '').trim() || null,
-      seo_description: String(fd.get('seo_description') || '').trim() || null, cover_url: String(fd.get('cover_url') || '').trim() || null, cover_credit: String(fd.get('cover_credit') || '').trim() || null,
+      seo_description: String(fd.get('seo_description') || '').trim() || null, seo_title: String(fd.get('seo_title') || '').trim() || null, keywords: String(fd.get('keywords') || '').trim() || null, cover_url: String(fd.get('cover_url') || '').trim() || null, cover_credit: String(fd.get('cover_credit') || '').trim() || null,
       body_html: html && html !== '<p>Start writing…</p>' ? html : null, read_minutes: Number(fd.get('read_minutes')) || Math.max(1, Math.round(words / 220)),
       featured: !!fd.get('featured'), published: pub, published_at: String(fd.get('published_at') || '') || null,
     };
