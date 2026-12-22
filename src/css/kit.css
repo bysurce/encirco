@@ -1193,7 +1193,7 @@ html[data-embed] .mo-sk{display:none!important}
 .hv-bar1{height:4px;border-radius:2px;background:var(--bg-muted);overflow:hidden}.hv-bar1 i{display:block;height:100%;background:var(--bg-accent);border-radius:2px}
 .hv-tl{display:flex;flex-direction:column;position:relative;padding-left:4px}
 .hv-ev{display:flex;gap:14px;position:relative;padding-bottom:18px}
-.hv-ev:not(:last-child)::before{content:"";position:absolute;left:4px;top:14px;bottom:0;width:1px;background:var(--border-default)}
+.hv-ev:not(:last-child)::before{content:"";position:absolute;left:4px;top:16px;bottom:2px;width:1px;background:var(--border-strong);opacity:.6;z-index:0}.hv-ev .dot{position:relative;z-index:1}
 .hv-ev .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;box-shadow:inset 0 0 0 1.5px var(--bg-accent);background:var(--bg-surface)}
 .hv-ev p{font-size:14px}.hv-ev small{font-size:13px;color:var(--text-tertiary)}
 @media (max-width:1100px){.hm-grid{grid-template-columns:1fr}.hm-grid .cd1.hv{min-height:0}.hm-grid .hv-empty{padding:16px 12px}}
