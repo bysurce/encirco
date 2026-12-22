@@ -206,3 +206,4 @@ alter table public.enc_partners add column if not exists kyc_checked_at timestam
 -- enc_posts.cover_credit holds the photographer, shown as "Photo by … on Freepik" under the cover.
 insert into storage.buckets (id, name, public) values ('enc-blog', 'enc-blog', true) on conflict (id) do nothing;
 alter table public.enc_posts add column if not exists cover_credit text;
+-- enc_task_tokens (no client access) + enc_use_task_token(token, purpose): short-lived single-purpose keys for one-off jobs.
