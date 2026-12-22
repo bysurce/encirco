@@ -1228,7 +1228,7 @@ html[data-embed] .mo-sk{display:none!important}
 .hm2-ck .go{height:32px;padding:0 14px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--border-default);background:var(--bg-surface);display:inline-flex;align-items:center;font-size:12px;font-weight:500;flex:none}
 a.hm2-ck:hover .go{background:var(--bg-muted)}
 .hm2-cu{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-subtle);color:var(--text-primary)}
-.hm2-cu .t{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:14px}.hm2-cu .t b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm2-cu .t small{color:var(--text-secondary)}
+.hm2-cu .t{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:14px}.hm2-cu .t b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm2-cu .t small{font-size:14px;color:var(--text-secondary)}
 .hm2-c.ra .ra1 p{font-size:14px}.hm2-c.ra .ra1 small{font-size:12px}
 @media (max-width:1000px){.hm2{grid-template-columns:1fr}}
 @media (max-width:640px){.cc1{flex-wrap:wrap}.cc1 .c{flex-basis:calc(100% - 90px)}.ct1 .hm-title{flex-direction:column;align-items:flex-start;gap:16px}}
