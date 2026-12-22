@@ -1260,3 +1260,7 @@ a.hm2-ck:hover .go{background:var(--bg-muted)}
 .ct1.hm .pi1{margin-top:16px}
 .ct1.hm .k-stat b{line-height:normal}
 .hm2-c .ra1{gap:12px}.hm2-c .ra1 small{margin-top:3px}
+
+/* While the app loads, show only the logo: no sidebar, header or tab bar lines behind it */
+.ap1:has([data-view] > .mo-sk) > .sb1,.ap1:has([data-view] > .mo-sk) .ah1,.ap1:has([data-view] > .mo-sk) .mtb1{visibility:hidden}
+.ap1:has([data-view] > .mo-sk){background:var(--bg-canvas)}

@@ -10,5 +10,5 @@ path{stroke-dasharray:100 120;stroke-dashoffset:105;animation:d 2.2s cubic-bezie
 <path class="c" pathLength="100" stroke="#ff6bf0" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
 <path class="c y" pathLength="100" stroke="#f5d74e" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
 <path class="c g" pathLength="100" stroke="#3cc12a" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
-<path class="b" pathLength="100" stroke="#0061fe" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
+<path class="b" pathLength="100" stroke="#111111" d="M50 26C55 33 61 42 71 42A16 16 0 1 0 71 10C61 10 55 19 50 26C45 33 39 42 29 42A16 16 0 1 1 29 10C34 10 38 12 41 15"/>
 </svg>
