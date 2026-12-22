@@ -2,3 +2,5 @@
 -- The description names the marketer's customer (data.customer.name) when there is one.
 -- Applied live via execute_sql on 22 Dec 2026 (enc_referral_commission), plus a backfill for paid filings with a referrer
 -- but no commission (Register Waybill Limited, ₦14,000 to Okiemute).
+-- enc_on_name_decided: emails the customer (and the filing marketer) when a name is reserved or not available,
+-- through enc_filing_event_mail('message', ...). Applied live 22 Dec 2026.
