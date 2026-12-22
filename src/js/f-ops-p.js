@@ -33,7 +33,11 @@ const CSS = `.opp .op-h h1{font-size:22px;line-height:28px;letter-spacing:-.22px
 .opp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}.opp-form .w2{grid-column:1/-1}.opp-acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}.opp-acts .opp-msg{flex:1;min-width:200px}
 .opp-chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--k)}
 .opp-key{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ln);border-radius:8px;background:var(--cd)}.opp-key code{flex:1;min-width:0;overflow-wrap:anywhere;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;color:var(--k)}
-.opp-late{display:flex;flex-direction:column;gap:6px}.opp-late a{font-size:13px;color:var(--bl)}
+.opp-late{display:flex;flex-direction:column;gap:6px}
+.pe-bar{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border:1px solid var(--ln);border-bottom:0;border-radius:10px 10px 0 0;background:var(--mu2)}.pe-b{height:28px;padding:0 9px;border:1px solid transparent;border-radius:6px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--k);cursor:pointer}.pe-b:hover{background:var(--cd);border-color:var(--ln)}
+.pe-body,.pe-html{min-height:320px;max-height:640px;overflow:auto;padding:16px 18px;border:1px solid var(--ln);border-radius:0 0 10px 10px;background:var(--cd);font-size:15px;line-height:1.6;color:var(--k);outline:0}.pe-html{width:100%;box-sizing:border-box;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;resize:vertical}
+.pe-body:focus{border-color:var(--bl)}.pe-body h2{font-size:20px;line-height:28px;font-weight:500;margin:18px 0 6px}.pe-body h3{font-size:16px;line-height:24px;font-weight:500;margin:14px 0 4px}.pe-body p{margin:0 0 10px}.pe-body ul,.pe-body ol{margin:0 0 10px;padding-left:22px}.pe-body ul.checks{list-style:'✓  '}.pe-body aside.callout{display:block;margin:10px 0;padding:12px 14px;border-radius:10px;background:var(--blbg)}.pe-body blockquote{margin:10px 0;padding-left:12px;border-left:3px solid var(--ln);color:var(--m)}.pe-body p.note{font-size:12px;color:var(--m)}.pe-body a{color:var(--bl)}.pe-body img{max-width:100%;border-radius:8px}
+@media (max-width:899px){.opp-cov{grid-template-columns:1fr!important}}.opp-late a{font-size:13px;color:var(--bl)}
 @media (prefers-color-scheme:dark){body.app .opp-ann:not(.blue):not(.none):not(.light){background:#0c1b3a}}
 @media (max-width:899px){.opp-row,.opp-row.cms,.opp-fields,.opp-acc{grid-template-columns:1fr}.opp-det{padding:16px}}`;
 function css() { if (!document.getElementById('op-css-p')) { const s = document.createElement('style'); s.id = 'op-css-p'; s.textContent = CSS; document.head.append(s); } }
@@ -238,7 +242,7 @@ const TONES = [['blue', 'Blue'], ['green', 'Green'], ['purple', 'Purple'], ['ora
 const COLS = [['product', 'Product'], ['compliance', 'Compliance'], ['resources', 'Resources'], ['company', 'Company']];
 const human = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\burl\b/i, 'URL');
 async function cms(tab = 'posts') {
-  const [s, pl_, po, fq, rv, ft] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('slug, title, excerpt, category, featured, published, published_at, created_at').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort')), q(sb.from('enc_footer_links').select('*').order('col').order('sort'))]);
+  const [s, pl_, po, fq, rv, ft] = await Promise.all([q(sb.from('enc_site_settings').select('key, value, updated_at').order('key')), q(sb.from('enc_plans').select('*').order('sort')), q(sb.from('enc_posts').select('*').order('published_at', { ascending: false, nullsFirst: true })), q(sb.from('enc_faqs').select('*').order('page').order('sort')), q(sb.from('enc_reviews').select('*').order('sort')), q(sb.from('enc_footer_links').select('*').order('col').order('sort'))]);
   P.cms = { settings: s.rows, plans: pl_.rows, posts: po.rows, faqs: fq.rows, reviews: rv.rows, footer: ft.rows };
   const ad = hasRole('content'), S = Object.fromEntries(s.rows.map((r) => [r.key, r.value]));
   const annSet = ANN.some((k) => k in S), on = ['true', 'on'].includes(S.announcement_on), style = ['blue', 'light'].includes(S.announcement_style) ? S.announcement_style : 'navy';
@@ -255,7 +259,7 @@ async function cms(tab = 'posts') {
   const body = T === 'footer' ? tbl([['Link'], ['Column'], ['Tag'], ['Order', 'hm'], ['Status']], ft.rows.map((r) => `<tr${ad ? ` data-oppedit="footer" data-id="${r.id}"` : ''}>${td(`${esc(r.label)}<br><small style="color:var(--t3)">${esc(r.href)}</small>`, 'k')}${td(esc((COLS.find((c) => c[0] === r.col) || [, r.col])[1]))}${td(tagPill(r))}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), ft.err ? 'Footer links couldn’t be read.' : 'No footer links yet.')
     : T === 'faqs' ? tbl([['Question'], ['Page'], ['Order', 'hm'], ['Status']], fq.rows.map((r) => `<tr${ad ? ` data-oppedit="faq" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(r.question)}</span>`, 'k')}${td(`/${r.page === 'home' ? '' : esc(r.page) + '/'}`)}${td(N(r.sort), 'hm')}${td(status(r))}</tr>`), 'No FAQs yet.')
     : T === 'reviews' ? tbl([['Review'], ['By'], ['Rating', 'hm'], ['Status']], rv.rows.map((r) => `<tr${ad ? ` data-oppedit="review" data-id="${r.id}"` : ''}>${td(`<span style="white-space:normal">${esc(String(r.quote || '').slice(0, 90))}${String(r.quote || '').length > 90 ? '…' : ''}</span>`, 'k')}${td(`${esc(r.author_name)}${r.author_detail ? ` · ${esc(r.author_detail)}` : ''}`)}${td(r.rating ? `${N(r.rating)} / 5` : '—', 'hm')}${td(status(r))}</tr>`), 'No reviews on the site yet. Reviews you add show on the home page.')
-      : tbl([['Page'], ['URL'], ['Published', 'hm'], ['Status']], po.rows.map((r) => `<tr${ad ? ` data-oppedit="post" data-id="${esc(r.slug)}"` : ''}>${td(`Blog, “${esc(r.title)}”`, 'k')}${td(`/blog/${esc(r.slug)}/`)}${td(r.published_at ? short(r.published_at) : 'Not yet', 'hm')}${td(r.featured && r.published ? `${status(r)} ${sp('b', 'Featured')}` : status(r))}</tr>`), 'No posts yet.');
+      : tbl([['Article'], ['Section', 'hm'], ['Published', 'hm'], ['Status']], po.rows.map((r) => `<tr${ad ? ` data-oppedit="post" data-id="${esc(r.slug)}"` : ''}>${td(`${esc(r.title)}<br><small style="color:var(--m)">/blog/${esc(r.slug)}/</small>`, 'k')}${td(esc(PCATS.find(([k]) => k === r.category)?.[1] || r.category), 'hm')}${td(r.published_at ? short(r.published_at) : 'Not yet', 'hm')}${td(r.featured && r.published ? `${status(r)} ${sp('b', 'Featured')}` : status(r))}</tr>`), 'No posts yet.');
   const plans = pl_.rows.flatMap((r) => (r.price_monthly_ngn != null || r.price_yearly_ngn != null ? [[`m:${r.slug}`, `${r.name} / month`, r.price_monthly_ngn], [`y:${r.slug}`, `${r.name} / month, yearly`, r.price_yearly_ngn]].filter((z) => z[2] != null) : [[`l:${r.slug}`, r.name, r.price_label || '']]));
   const plansCard = `<form class="op-card opp-card s8" data-oppform="plans"><div class="opp-ch"><h2>Plan prices</h2>${dirtyPill}</div>
       ${plans.map(([n, t, v]) => `<div class="opp-kvr"><span>${esc(t)}</span>${ad ? `<input class="opp-v" name="${esc(n)}" value="${esc(n[0] === 'l' ? v : N(v))}" data-orig="${esc(n[0] === 'l' ? v : N(v))}" ${n[0] === 'l' ? 'maxlength="30"' : 'inputmode="numeric"'} aria-label="${esc(t)}">` : `<span class="opp-v">${esc(n[0] === 'l' ? v || '—' : money(v))}</span>`}</div>`).join('') || '<p class="op-empty" style="padding:8px 0">No plans published.</p>'}<p class="opp-msg" data-oppmsg hidden></p></form>`;
@@ -266,10 +270,98 @@ async function cms(tab = 'posts') {
   shell('cms', [['Website & CMS']], `${head('Website &amp; CMS', 'Edit encir.co without a developer. Changes go live when you publish.', right)}
     ${ad ? '' : `<div class="op-ban grey">${di('lock', 16)}<span>Only admins can edit the website. You can see what’s live.</span></div>`}
     <div class="opp-row cms"><div class="opp-col">${annCard}
-      <div class="opp-ch"><nav class="op-tabs" style="flex:1">${tabs.map(([k, t, n]) => `<a href="${B()}cms/${k === 'posts' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${ad && T !== 'posts' ? `<button class="b b-line b-sm" type="button" data-opp="new" data-k="${{ faqs: 'faq', reviews: 'review', footer: 'footer' }[T]}">${di('plus', 14)}${{ faqs: 'New FAQ', reviews: 'New review', footer: 'New link' }[T]}</button>` : ''}</div>
+      <div class="opp-ch"><nav class="op-tabs" style="flex:1">${tabs.map(([k, t, n]) => `<a href="${B()}cms/${k === 'posts' ? '' : k + '/'}" data-link${k === T ? ' aria-current="page"' : ''}>${t}<span>${n}</span></a>`).join('')}</nav>${ad ? `<button class="b b-line b-sm" type="button" data-opp="new" data-k="${{ posts: 'post', faqs: 'faq', reviews: 'review', footer: 'footer' }[T]}">${di('plus', 14)}${{ posts: 'New post', faqs: 'New FAQ', reviews: 'New review', footer: 'New link' }[T]}</button>` : ''}</div>
       <div data-oppeditor></div>${body}
       ${po.err || fq.err || rv.err ? `<div class="op-ban grey">${di('info', 16)}<span>Some content couldn’t be read: ${esc(friendly(po.err || fq.err || rv.err))}</span></div>` : '<p class="dk-hint">Drafts and hidden rows show here once the database update waiting for approval lets staff read them; until then you see what’s live.</p>'}</div>
     <div class="opp-col">${plansCard}${setCard}</div></div>`, 'opp');
+}
+// ---------- Blog posts: full editor ----------
+const PCATS = [['guides', 'Guides'], ['compliance', 'Compliance library'], ['tax', 'Tax'], ['trademarks', 'Trademarks'], ['startups', 'Startups'], ['banking', 'Banking'], ['product', 'Product'], ['changelog', 'Changelog']];
+const slugify = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90);
+const TB = [['h2', 'Heading'], ['h3', 'Subheading'], ['p', 'Paragraph'], ['bold', 'B'], ['italic', 'I'], ['link', 'Link'], ['ul', '• List'], ['ol', '1. List'], ['checks', '✓ Checklist'], ['callout', 'Callout'], ['quote', 'Quote'], ['note', 'Small print'], ['clear', 'Clear format']];
+function postFields(r, nw, { f, inp, ta, sel }) {
+  const cover = r.cover_url ? `<img src="${esc(r.cover_url)}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block">` : '<div style="height:120px;border-radius:10px;background:var(--mu2);display:grid;place-items:center;color:var(--m);font-size:13px">No cover yet</div>';
+  return `${f('Title', inp('title', r.title, ' required maxlength="200" data-ptitle'), 1)}
+    ${f('Address', `<div class="op-in"><span style="color:var(--m);font-size:13px;white-space:nowrap">encir.co/blog/</span><input name="slug" value="${esc(r.slug || '')}" maxlength="90" pattern="[a-z0-9-]+" ${nw ? 'data-pslug required placeholder="filled from the title"' : 'readonly title="The address can’t change once a post exists, so links keep working."'}></div>`)}
+    ${f('Section', sel('category', PCATS, r.category || 'guides'))}
+    ${f('Author', inp('author_name', r.author_name || 'Encirco', ' required maxlength="80"'))}
+    ${f('Author role (optional)', inp('author_role', r.author_role, ' maxlength="80" placeholder="Compliance library"'))}
+    ${f('Summary (shown under the title and on cards)', ta('excerpt', r.excerpt, 2, ' required maxlength="400"'), 1)}
+    ${f('Search engine description (optional)', ta('seo_description', r.seo_description, 2, ' maxlength="300" placeholder="Defaults to the summary"'), 1)}
+    <div class="opp-f w2"><span>Cover image</span><div style="display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:12px;align-items:start" class="opp-cov"><div data-pcover>${cover}</div><div style="display:flex;flex-direction:column;gap:8px">
+      <label class="b b-line b-sm" style="cursor:pointer;align-self:flex-start">Upload image<input type="file" accept="image/jpeg,image/png,image/webp" data-pupload hidden></label>
+      <div class="op-in"><input name="cover_url" value="${esc(r.cover_url || '')}" placeholder="Or paste an image link" maxlength="500"></div>
+      <div class="op-in"><input name="cover_credit" value="${esc(r.cover_credit || '')}" placeholder="Photo credit, e.g. DC Studio (shown as “Photo by … on Freepik”)" maxlength="80"></div>
+      <small style="color:var(--m);font-size:12px">Landscape works best, at least 1600 px wide. Large images are resized before upload.</small></div></div></div>
+    <div class="opp-f w2"><span>Article</span>
+      <div class="pe-bar" role="toolbar" aria-label="Formatting">${TB.map(([k, t]) => `<button type="button" class="pe-b" data-pfmt="${k}">${t}</button>`).join('')}<span style="flex:1"></span><button type="button" class="pe-b" data-pfmt="html">Edit HTML</button></div>
+      <div class="pe-body w-prose" contenteditable="true" data-pbody>${r.body_html || '<p>Start writing…</p>'}</div>
+      <textarea class="pe-html" data-phtml hidden spellcheck="false"></textarea>
+      <small style="color:var(--m);font-size:12px">Paste from Google Docs or Word and the formatting carries over. Use Heading for sections; keep paragraphs short.</small></div>
+    ${f('Read time (minutes)', inp('read_minutes', r.read_minutes || '', ' inputmode="numeric" placeholder="Worked out for you"'))}
+    ${f('Publish date', inp('published_at', r.published_at || '', ' type="date"'))}
+    ${nw ? '' : `<div class="w2"><button class="b b-ghost b-sm" type="button" data-opp="pdel" data-id="${esc(r.slug)}" style="color:var(--rd)">Delete this post</button></div>`}`;
+}
+// Keeps the editor's HTML tidy: no scripts, inline styles or stray attributes from pasted documents.
+function cleanBody(html) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  d.querySelectorAll('script,style,meta,link,iframe,object,embed,form,input,button').forEach((n) => n.remove());
+  d.querySelectorAll('*').forEach((n) => {
+    for (const a of [...n.attributes]) { const k = a.name.toLowerCase(); const keep = (k === 'href' && n.tagName === 'A') || ((k === 'src' || k === 'alt') && n.tagName === 'IMG') || (k === 'class' && /^(checks|callout|note)$/.test(a.value)); if (!keep || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }
+    if (n.tagName === 'A') { n.setAttribute('href', n.getAttribute('href') || '#'); if (/^https?:/.test(n.getAttribute('href')) && !/encir\.co/.test(n.getAttribute('href'))) n.setAttribute('rel', 'noopener'); }
+    if (['SPAN', 'FONT'].includes(n.tagName) && !n.attributes.length) n.replaceWith(...n.childNodes);
+    if (n.tagName === 'B') { const s2 = document.createElement('strong'); s2.append(...n.childNodes); n.replaceWith(s2); }
+    if (n.tagName === 'I') { const s2 = document.createElement('em'); s2.append(...n.childNodes); n.replaceWith(s2); }
+  });
+  d.querySelectorAll('div:not(:has(*))').forEach((n) => { const p2 = document.createElement('p'); p2.append(...n.childNodes); n.replaceWith(p2); });
+  d.querySelectorAll('p,li,h2,h3').forEach((n) => { if (!n.textContent.trim() && !n.querySelector('img')) n.remove(); });
+  return d.innerHTML.replace(/&nbsp;/g, ' ').trim();
+}
+function bindPostEditor(fm) {
+  const body = $('[data-pbody]', fm), raw = $('[data-phtml]', fm);
+  const t = fm.querySelector('[data-ptitle]'), sl = fm.querySelector('[data-pslug]');
+  if (t && sl) { let touched = false; sl.addEventListener('input', () => { touched = true; }); t.addEventListener('input', () => { if (!touched) sl.value = slugify(t.value); }); }
+  body.addEventListener('focus', () => { if (body.innerHTML === '<p>Start writing…</p>') body.innerHTML = '<p><br></p>'; }, { once: true });
+  const wrapBlock = (tag, cls) => {
+    const sel = getSelection(); if (!sel.rangeCount || !body.contains(sel.anchorNode)) return;
+    let blk = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    while (blk && blk.parentElement !== body) blk = blk.parentElement;
+    if (!blk) return;
+    if (tag === 'ul') { const ul = document.createElement('ul'); if (cls) ul.className = cls; const lines = blk.tagName === 'UL' || blk.tagName === 'OL' ? [...blk.children].map((li) => li.innerHTML) : [blk.innerHTML]; ul.innerHTML = lines.map((x) => `<li>${x}</li>`).join(''); blk.replaceWith(ul); return; }
+    const el = document.createElement(tag); if (cls) el.className = cls; el.innerHTML = blk.tagName === 'UL' || blk.tagName === 'OL' ? [...blk.children].map((li) => li.innerHTML).join('<br>') : blk.innerHTML; blk.replaceWith(el);
+  };
+  $$('[data-pfmt]', fm).forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
+  $$('[data-pfmt]', fm).forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.pfmt;
+    if (k === 'html') { const on = raw.hidden; if (on) { raw.value = cleanBody(body.innerHTML); raw.style.height = Math.max(260, body.offsetHeight) + 'px'; } else body.innerHTML = raw.value; raw.hidden = !on; body.hidden = on; b.textContent = on ? 'Back to editor' : 'Edit HTML'; return; }
+    if (!raw.hidden) return;
+    body.focus();
+    if (k === 'bold' || k === 'italic') return document.execCommand(k);
+    if (k === 'link') { const u = prompt('Link address (https://… or /page/)'); if (u) document.execCommand('createLink', false, u.trim()); return; }
+    if (k === 'clear') return document.execCommand('removeFormat');
+    if (k === 'ol') return document.execCommand('insertOrderedList');
+    if (k === 'ul') return wrapBlock('ul');
+    if (k === 'checks') return wrapBlock('ul', 'checks');
+    if (k === 'callout') return wrapBlock('aside', 'callout');
+    if (k === 'note') return wrapBlock('p', 'note');
+    if (k === 'quote') return wrapBlock('blockquote');
+    wrapBlock(k);
+  }));
+  const up = $('[data-pupload]', fm);
+  up?.addEventListener('change', async () => {
+    const file = up.files?.[0]; if (!file) return;
+    const box = $('[data-pcover]', fm); box.style.opacity = '.5';
+    try {
+      const bm = await createImageBitmap(file); const W = Math.min(1600, bm.width), H = Math.round(bm.height * W / bm.width);
+      const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(bm, 0, 0, W, H);
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86));
+      const name = `covers/${slugify(fm.slug?.value || fm.title?.value || 'post') || 'post'}-${Date.now().toString(36)}.jpg`;
+      const { error } = await sb.storage.from('enc-blog').upload(name, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' }); if (error) throw error;
+      fm.cover_url.value = sb.storage.from('enc-blog').getPublicUrl(name).data.publicUrl;
+      box.innerHTML = `<img src="${esc(fm.cover_url.value)}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block">`;
+      fm.dataset.dirty = '1';
+    } catch (err) { C().toast(`Couldn’t upload the image: ${friendly(err)}`); } finally { box.style.opacity = ''; up.value = ''; }
+  });
 }
 function editor(kind, r) {
   const nw = !r; r = r || {};
@@ -282,9 +374,9 @@ function editor(kind, r) {
   const fields = kind === 'footer' ? `${f('Link text', inp('label', r.label, ' required maxlength="60"'))}${f('Goes to', inp('href', r.href, ' required maxlength="300" placeholder="/pricing/ or https://…"'))}${f('Column', sel('col', COLS, r.col || 'product'))}${f('Order', inp('sort', r.sort ?? ((P.cms.footer || []).filter((x) => x.col === (r.col || 'product')).length + 1), ' inputmode="numeric"'))}${f('Tag (optional)', inp('tag', r.tag, ' maxlength="20" placeholder="New, Hiring, Soon"'))}${f('Tag colour', sel('tag_tone', TONES, r.tag_tone || 'blue'))}`
     : kind === 'faq' ? `${f('Question', inp('question', r.question, ' required maxlength="300"'), 1)}${f('Answer', ta('answer', r.answer, 4, ' required maxlength="3000"'), 1)}${f('Page', `<div class="op-in"><select name="page">${pages.map((pg) => `<option value="${esc(pg)}"${pg === (r.page || 'home') ? ' selected' : ''}>${esc(human(pg))}</option>`).join('')}</select></div>`)}${f('Order', inp('sort', r.sort ?? ((P.cms.faqs || []).length + 1), ' inputmode="numeric"'))}`
     : kind === 'review' ? `${f('Review', ta('quote', r.quote, 3, ' required maxlength="1000"'), 1)}${f('Name', inp('author_name', r.author_name, ' required maxlength="120"'))}${f('Business or role', inp('author_detail', r.author_detail, ' maxlength="160"'))}${f('Rating (1–5)', inp('rating', r.rating ?? 5, ' inputmode="numeric"'))}${f('Order', inp('sort', r.sort ?? ((P.cms.reviews || []).length + 1), ' inputmode="numeric"'))}`
-      : `${f('Title', inp('title', r.title, ' required maxlength="200"'), 1)}${f('Summary', ta('excerpt', r.excerpt, 2, ' maxlength="400"'), 1)}<p class="dk-hint w2">The article body isn’t edited here yet.</p>`;
+      : postFields(r, nw, { f, inp, ta, sel });
   const flags = `${tog('published', nw ? kind === 'footer' : r.published, 'Live on encir.co')}${kind === 'post' ? tog('featured', r.featured, 'Featured') : ''}`;
-  return `<form class="op-card opp-card" data-oppform="${kind}" data-id="${esc(nw ? '' : kind === 'post' ? r.slug : r.id)}" data-dirty="1"><div class="opp-ch"><h2>${nw ? ({ faq: 'New FAQ', review: 'New review', footer: 'New footer link' }[kind]) : ({ faq: 'Edit FAQ', review: 'Edit review', footer: 'Edit footer link' }[kind] || 'Edit post')}</h2><span class="opp-pl a" data-oppdirty>Unpublished</span></div>
+  return `<form class="op-card opp-card" data-oppform="${kind}" data-id="${esc(nw ? '' : kind === 'post' ? r.slug : r.id)}" data-dirty="1"><div class="opp-ch"><h2>${nw ? ({ faq: 'New FAQ', review: 'New review', footer: 'New footer link', post: 'New post' }[kind]) : ({ faq: 'Edit FAQ', review: 'Edit review', footer: 'Edit footer link' }[kind] || 'Edit post')}</h2><span class="opp-pl a" data-oppdirty>Unpublished</span></div>
     <div class="opp-form">${fields}<div class="w2" style="display:flex;gap:16px;flex-wrap:wrap">${flags}</div><div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="close">Cancel</button><button class="b b-blue b-sm" type="submit">${nw ? 'Add' : 'Save'}</button></div></div></form>`;
 }
 
@@ -333,11 +425,30 @@ async function save(fm) {
     return audit(`Website · ${id ? 'edited' : 'added'} review by ${row.author_name}${pub ? '' : ' (hidden)'}`, null, 'CMS');
   }
   if (k === 'post') {
-    const row = { title: String(fd.get('title') || '').trim(), excerpt: String(fd.get('excerpt') || '').trim(), featured: !!fd.get('featured'), published: pub };
+    const raw = $('[data-phtml]', fm), body = $('[data-pbody]', fm);
+    const html = cleanBody(raw && !raw.hidden ? raw.value : body?.innerHTML || '');
+    const words = (html.replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+    const slug = id || slugify(fd.get('slug') || fd.get('title'));
+    const row = {
+      title: String(fd.get('title') || '').trim(), excerpt: String(fd.get('excerpt') || '').trim(), category: String(fd.get('category') || 'guides'),
+      author_name: String(fd.get('author_name') || '').trim() || 'Encirco', author_role: String(fd.get('author_role') || '').trim() || null,
+      seo_description: String(fd.get('seo_description') || '').trim() || null, cover_url: String(fd.get('cover_url') || '').trim() || null, cover_credit: String(fd.get('cover_credit') || '').trim() || null,
+      body_html: html && html !== '<p>Start writing…</p>' ? html : null, read_minutes: Number(fd.get('read_minutes')) || Math.max(1, Math.round(words / 220)),
+      featured: !!fd.get('featured'), published: pub, published_at: String(fd.get('published_at') || '') || null,
+    };
     if (!row.title) throw local('The post needs a title.');
-    const was = (P.cms.posts || []).find((x) => x.slug === id); if (pub && !was?.published_at) row.published_at = now.slice(0, 10);
-    await must(sb.from('enc_posts').update(row).eq('slug', id).select('slug'));
-    return audit(`Website · edited post “${row.title.slice(0, 60)}”${pub ? '' : ' (unpublished)'}`, null, 'CMS');
+    if (!row.excerpt) throw local('Add a summary. It shows under the title and on the blog cards.');
+    if (!/^[a-z0-9-]+$/.test(slug)) throw local('The address can only use lowercase letters, numbers and dashes.');
+    if (pub && !row.body_html) throw local('Write the article before putting it live.');
+    if (pub && !row.published_at) row.published_at = now.slice(0, 10);
+    if (row.cover_url && !/^(https:\/\/|\/)/.test(row.cover_url)) throw local('The cover link must start with https:// or /.');
+    if (row.featured) await sb.from('enc_posts').update({ featured: false }).neq('slug', slug);
+    if (id) await must(sb.from('enc_posts').update(row).eq('slug', id).select('slug'));
+    else {
+      if ((P.cms.posts || []).some((x) => x.slug === slug)) throw local('There’s already a post at that address. Change the address.');
+      await must(sb.from('enc_posts').insert({ slug, ...row }).select('slug'));
+    }
+    return audit(`Website · ${id ? 'edited' : 'new'} post “${row.title.slice(0, 60)}”${pub ? '' : ' (not live)'}`, null, 'CMS');
   }
   if (k === 'newho') {
     const pt = P.partners.find((x) => x.id === fd.get('partner')); if (!pt) throw local('Choose a partner.');
@@ -420,11 +531,17 @@ function markDirty(fm) { if (!fm || !['ann', 'settings', 'plans'].includes(fm.da
 document.addEventListener('click', async (e) => {
   if (!onP()) return;
   const row = e.target.closest('tr[data-oppedit]');
-  if (row && !e.target.closest('a,button,input,select,label')) { const kd = row.dataset.oppedit, r = (P.cms[{ faq: 'faqs', review: 'reviews', post: 'posts', footer: 'footer' }[kd]] || []).find((x) => String(kd === 'post' ? x.slug : x.id) === row.dataset.id); const slot = $('[data-oppeditor]'); if (slot && r) { slot.innerHTML = editor(kd, r); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('input,textarea', slot)?.focus(); } return; }
+  if (row && !e.target.closest('a,button,input,select,label')) { const kd = row.dataset.oppedit, r = (P.cms[{ faq: 'faqs', review: 'reviews', post: 'posts', footer: 'footer' }[kd]] || []).find((x) => String(kd === 'post' ? x.slug : x.id) === row.dataset.id); const slot = $('[data-oppeditor]'); if (slot && r) { slot.innerHTML = editor(kd, r); if (kd === 'post') bindPostEditor($('form', slot)); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('input,textarea', slot)?.focus(); } return; }
   const b = e.target.closest('[data-opp]'); if (!b) return;
   const a = b.dataset.opp;
   if (a === 'toggle') { const el = document.getElementById(b.dataset.t); if (el) { el.hidden = !el.hidden; if (!el.hidden) $('input:not([type=hidden]),select', el)?.focus(); } return; }
-  if (a === 'new') { const slot = $('[data-oppeditor]'); if (slot) { slot.innerHTML = editor(b.dataset.k, null); $('input,textarea', slot)?.focus(); } return; }
+  if (a === 'new') { const slot = $('[data-oppeditor]'); if (slot) { slot.innerHTML = editor(b.dataset.k, null); if (b.dataset.k === 'post') bindPostEditor($('form', slot)); $('input,textarea', slot)?.focus(); } return; }
+  if (a === 'pdel') {
+    if (W.oppDel !== b.dataset.id) { W.oppDel = b.dataset.id; b.textContent = 'Click again to delete for good'; return; }
+    W.oppDel = null; b.disabled = true;
+    try { await must(sb.from('enc_posts').delete().eq('slug', b.dataset.id).select('slug')); await audit(`Website · deleted post /blog/${b.dataset.id}/`, null, 'CMS'); C().toast('Post deleted.'); rerender(); } catch (err) { b.disabled = false; C().toast(friendly(err)); }
+    return;
+  }
   if (a === 'close') { const slot = $('[data-oppeditor]'); if (slot) slot.innerHTML = ''; return; }
   if (a === 'publish') { const forms = $$('form[data-oppform][data-dirty]'); if (!forms.length) return C().toast('Nothing to publish, no changes yet.'); return submitForms(forms, b); }
   if (a === 'copy') { const k = $('[data-oppkey]')?.textContent || ''; try { await navigator.clipboard.writeText(k); C().toast('Key copied.'); } catch { C().toast('Select the key and copy it.'); } return; }

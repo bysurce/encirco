@@ -6,7 +6,7 @@ import { fetchContent, fetchPost, render, renderPost, relatedPosts, helpers } fr
 const NEEDS = {
   heroTrust: ['settings'], ctaTrust: ['settings'], rating: ['settings'], logos: ['logos'], logosRow: ['logos'],
   reviews: ['reviews', 'settings'], services: ['services'], plans: ['plans'], filings: ['filings'],
-  faqHome: ['faqs'], contactEmail: ['settings'], planPick: ['plans'], faqPricing: ['faqs'], tools: ['tools'], blogFeatured: ['posts'], blogGrid: ['posts'], enterprise: ['plans'], menuPost: ['posts'], ann: ['settings'], footer: ['footer'],
+  faqHome: ['faqs'], contactEmail: ['settings'], planPick: ['plans'], faqPricing: ['faqs'], tools: ['tools'], blogFeatured: ['posts'], blogGrid: ['posts'], guidesGrid: ['posts'], libraryGrid: ['posts'], enterprise: ['plans'], menuPost: ['posts'], ann: ['settings'], footer: ['footer'],
 };
 
 async function refresh() {
@@ -23,6 +23,19 @@ async function refresh() {
     const period = document.querySelector('[data-billing] [aria-selected="true"]')?.dataset.period;
     if (period) document.querySelectorAll('[data-' + period + ']').forEach((n) => (n.textContent = n.dataset[period]));
     document.dispatchEvent(new CustomEvent('content:updated'));
+  }
+
+  // A built article page: show the latest version from the CMS (edits appear without a redeploy).
+  const built = document.querySelector('article[data-postslug]');
+  if (built && !document.querySelector('[data-post]')) {
+    const post = await fetchPost(cfg.url, cfg.key, built.dataset.postslug);
+    if (post) {
+      const fresh = renderPost(post);
+      if (fresh !== built.outerHTML) { built.outerHTML = fresh; document.title = `Encirco | ${post.title}`; }
+    } else {
+      // Taken off the site in the CMS since the last build.
+      built.outerHTML = '<section class="w-sec w-ahead"><h1 class="w-h1-52">This article isn’t available</h1><p class="w-lead">It may have moved or been taken down.</p><a class="w-btn w-btn-acc" href="/blog/">Back to the blog</a></section>';
+    }
   }
 
   // Blog post published after the last build: /blog/<slug>/ is rewritten to /blog/_post/.

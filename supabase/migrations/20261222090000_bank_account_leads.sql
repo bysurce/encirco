@@ -207,3 +207,5 @@ alter table public.enc_partners add column if not exists kyc_checked_at timestam
 insert into storage.buckets (id, name, public) values ('enc-blog', 'enc-blog', true) on conflict (id) do nothing;
 alter table public.enc_posts add column if not exists cover_credit text;
 -- enc_task_tokens (no client access) + enc_use_task_token(token, purpose): short-lived single-purpose keys for one-off jobs.
+-- Blog CMS: staff can upload covers to enc-blog (policies "enc blog: staff upload/update/delete"); the admin post editor
+-- writes every enc_posts field. Guides (/guides/) and the Compliance library (/compliance/) list posts by category.

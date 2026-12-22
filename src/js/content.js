@@ -127,6 +127,10 @@ export const render = {
     return posts.filter((p) => p !== feat).map((p) => postCard(p)).join('');
   },
 
+  // Resources: Guides (step by step) and the Compliance library (rules, deadlines, tax and trademarks)
+  guidesGrid: (d) => libGrid(d, ['guides', 'banking'], 'No guides yet.'),
+  libraryGrid: (d) => libGrid(d, ['compliance', 'tax', 'trademarks'], 'Nothing in the library yet.'),
+
   // Latest article in the Resources menu
   menuPost: (d) => {
     const p = (d.posts || [])[0];
@@ -144,7 +148,7 @@ export function relatedPosts(posts, slug) {
 // Full article. body_html is written by editors in Supabase (anon can't write posts), so it is trusted.
 export function renderPost(p) {
   const meta = [p.author_name, p.author_role, fmtDate(p.published_at), `${p.read_minutes} min read`].filter(Boolean).map(esc).join(' · ');
-  return `<article><header class="w-sec w-ahead"><nav class="w-crumb" aria-label="Breadcrumb"><a href="/blog/">Blog</a>${ico('chevron-right', 12)}<span class="w-pill">${esc(CATS[p.category] || p.category)}</span></nav><h1 class="w-h1-52">${esc(p.title)}</h1><p class="w-lead">${esc(p.excerpt)}</p><div class="w-by"><span class="av">${esc(initials(p.author_name))}</span><span>${meta}</span></div></header>${p.cover_url ? `<div class="w-sec w-acover" style="border-bottom:0"><img src="${esc(p.cover_url)}" alt="${esc(p.cover_alt || '')}" width="1214" height="520">${p.cover_credit ? `<p class="w-credit">Photo by ${esc(p.cover_credit)} on <a href="https://www.freepik.com/" target="_blank" rel="noopener nofollow">Freepik</a></p>` : ''}</div>` : ''}<div class="w-sec w-abody"><div class="w-prose">${p.body_html || ''}</div></div></article>`;
+  return `<article data-postslug="${esc(p.slug)}"><header class="w-sec w-ahead"><nav class="w-crumb" aria-label="Breadcrumb"><a href="/blog/">Blog</a>${ico('chevron-right', 12)}<span class="w-pill">${esc(CATS[p.category] || p.category)}</span></nav><h1 class="w-h1-52">${esc(p.title)}</h1><p class="w-lead">${esc(p.excerpt)}</p><div class="w-by"><span class="av">${esc(initials(p.author_name))}</span><span>${meta}</span></div></header>${p.cover_url ? `<div class="w-sec w-acover" style="border-bottom:0"><img src="${esc(p.cover_url)}" alt="${esc(p.cover_alt || '')}" width="1214" height="520">${p.cover_credit ? `<p class="w-credit">Photo by ${esc(p.cover_credit)} on <a href="https://www.freepik.com/" target="_blank" rel="noopener nofollow">Freepik</a></p>` : ''}</div>` : ''}<div class="w-sec w-abody"><div class="w-prose">${p.body_html || ''}</div></div></article>`;
 }
 
 function byline(p) {
@@ -154,6 +158,11 @@ function byline(p) {
 function featuredPost(posts) {
   posts = posts || [];
   return posts.find((x) => x.featured) || posts[0];
+}
+
+function libGrid(d, cats, none) {
+  const list = (d.posts || []).filter((p) => cats.includes(p.category));
+  return list.length ? list.map((p) => postCard(p)).join('') : `<p class="w-empty">${esc(none)}</p>`;
 }
 
 function postCard(p, compact) {
