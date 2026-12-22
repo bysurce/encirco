@@ -1,0 +1,4 @@
+-- Commission is earned on every paid filing, including sandbox/test ones (description prefixed "[Test]" when livemode is false).
+-- The description names the marketer's customer (data.customer.name) when there is one.
+-- Applied live via execute_sql on 22 Dec 2026 (enc_referral_commission), plus a backfill for paid filings with a referrer
+-- but no commission (Register Waybill Limited, ₦14,000 to Okiemute).
