@@ -47,10 +47,11 @@
   [data-scrolly][data-list] .w-pt:not(.on) p,[data-scrolly][data-list] .w-pt:not(.on) .lab{opacity:1}
 }
 /* Entrance and scroll reveals (only when JS runs and motion is allowed) */
-.anim .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease var(--d,0ms),transform .8s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}
-.anim .rv.rv-r{transform:translateX(28px)}
-.anim .rv.rv-s{transform:scale(.97)}
-.anim .rv.in{opacity:1;transform:none}
+.anim .rv{opacity:0;transform:translateY(28px);filter:blur(4px)}
+.anim .rv.rv-r{transform:translateX(32px)}
+.anim .rv.rv-s{transform:translateY(24px) scale(.97)}
+/* Transitions live on the shown state only, so nothing fades out first and the stagger delay only applies on the way in */
+.anim .rv.in{opacity:1;transform:none;filter:none;transition:opacity .9s ease var(--d,0ms),transform 1.1s cubic-bezier(.16,.84,.24,1) var(--d,0ms),filter .9s ease var(--d,0ms)}
 .anim .w-hero-v img{transform:scale(1.06);transition:transform 1.6s cubic-bezier(.2,.7,.2,1)}
 .anim .w-hero-v.in img{transform:scale(1)}
 .w-faq-r details[open] p{animation:w-faq .35s ease}
@@ -219,13 +220,13 @@ body:has(.w-nav[data-menu]) .w-ann{display:none}
 .w-ckm .nd{color:#9b9b9b}
 @media (max-width:600px){.w-ck{left:16px;right:16px;bottom:16px;width:auto;max-width:none}.w-ckm footer{padding:16px 20px}.w-ckm footer .w-btn{flex:1 1 0;min-width:0;padding:0 10px;white-space:nowrap}}
 
-/* ---------- Page load (Dec 2026): the hero plays in word by word, then everything below rises as you scroll ---------- */
-.anim .w-nav{transition:opacity .6s ease,transform .7s cubic-bezier(.2,.75,.15,1)}
-.anim.pre .w-nav{opacity:0;transform:translateY(-10px)}
+/* ---------- Page load (Dec 2026): nav, headline (word by word) and every other part of the hero play in ---------- */
+.anim.pre .w-nav,.anim.pre .w1-hero > :not(.w1-h1),.anim.pre .w-hero > :not(h1){opacity:0;transform:translateY(18px);filter:blur(6px);transition:none}
+.anim.pre .w-nav{transform:translateY(-12px);filter:none}
+.anim.pre .w1-hero > .w1-shot,.anim.pre .w-hero > .w-hero-v{transform:translateY(40px) scale(.97)}
+.anim .w-nav{transition:opacity .7s ease,transform .8s cubic-bezier(.16,.84,.24,1)}
+.anim .ld{transition:opacity .9s ease var(--d,0ms),transform 1.1s cubic-bezier(.16,.84,.24,1) var(--d,0ms),filter .9s ease var(--d,0ms)}
 .anim .w1-h1 .wd{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .02em .1em;margin:0 -.02em -.1em}
-.anim .w1-h1 .wd>span{display:inline-block;transition:transform 1s cubic-bezier(.2,.75,.15,1) var(--d,0ms),opacity .6s ease var(--d,0ms)}
-.anim.pre .w1-h1 .wd>span{transform:translateY(105%);opacity:0}
-.anim .ld{transition:opacity .8s ease var(--d,0ms),transform .9s cubic-bezier(.2,.75,.15,1) var(--d,0ms),filter .8s ease var(--d,0ms)}
-.anim.pre .ld{opacity:0;transform:translateY(16px);filter:blur(6px)}
-.anim.pre .ld.ld-s{transform:translateY(28px) scale(.98)}
-@media (prefers-reduced-motion:reduce){.anim .w1-h1 .wd>span,.anim .ld,.anim .w-nav{transition:none;transform:none;opacity:1;filter:none}}
+.anim .w1-h1 .wd>span{display:inline-block;transition:transform 1s cubic-bezier(.16,.84,.24,1) var(--d,0ms),opacity .6s ease var(--d,0ms)}
+.anim.pre .w1-h1 .wd>span{transform:translateY(105%);opacity:0;transition:none}
+@media (prefers-reduced-motion:reduce){.anim .rv,.anim .w1-h1 .wd>span,.anim .ld,.anim .w-nav{transition:none!important;transform:none!important;opacity:1!important;filter:none!important}}

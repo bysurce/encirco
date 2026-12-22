@@ -175,7 +175,7 @@
       });
       h1.classList.add('w1-h1'); words(h1);
     }
-    const after = 120 + n * 55 + 150;
+    const after = 120 + Math.min(n, 8) * 55 + 100;
     [...hero.children].filter((el) => el !== h1).forEach((el, i) => { el.classList.add('ld'); if (el.matches('.w1-shot, .w-hero-v')) el.classList.add('ld-s'); el.style.setProperty('--d', `${(el.matches('.w1-mcp') ? 0 : after) + i * 90}ms`); });
     requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('pre')));
   } else document.documentElement.classList.remove('pre');
@@ -193,14 +193,16 @@
       ['.w-dhead', 0, 0], ['.w-dmain > *', 0, 30], ['.w-lhead > *', 0, 70],
       ['.w1-logos', 0, 0], ['.w1-ov article', 0, 110], ['.w1-reviews > h2', 0, 0], ['.w1-reviews > .w1-btns', 0, 0], ['.w1-reviews .col', 0, 120], ['.w1-reviews > .w1-btn', 0, 0],
       ['.w1-simple > *', 0, 80], ['.w1-simple .cards > div', 0, 90], ['.w1-hl article', 'rv-s', 120],
-      ['.w-foot-cta > *', 0, 100], ['.w-foot-cols > div', 0, 60], ['.w-foot-soc .banks img', 0, 60],
+      ['.w-foot-cta > *', 0, 100],
+      // Everything else in a section rises in too, one after another, unless something inside already does
+      ['main section:not(.w1-hero):not(.w-hero) > *', 0, 70], ['.w-foot-cols > div', 0, 60], ['.w-foot-soc .banks img', 0, 60],
     ];
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
     const watch = () => groups.forEach(([sel, extra, step]) => {
       document.querySelectorAll(sel).forEach((el, i) => {
-        if (el.classList.contains('rv')) return;
+        if (el.classList.contains('rv') || el.closest('.rv') || el.querySelector('.rv') || el.closest('.w1-hero, .w-hero')) return;
         el.classList.add('rv'); if (extra) el.classList.add(extra);
-        el.style.setProperty('--d', Math.min(i, 8) * step + 'ms');
+        el.style.setProperty('--d', Math.min(el.parentElement ? [...el.parentElement.children].indexOf(el) : i, 6) * step + 'ms');
         io.observe(el);
       });
     });
