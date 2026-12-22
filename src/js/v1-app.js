@@ -148,9 +148,18 @@ document.addEventListener('click', (e) => { const x = e.target.closest?.('[data-
 
 // ---------- Home panels (Bonsai-style: one clear chart per panel, illustrated empty states) ----------
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const vizEmpty = (art, title, sub, cta) => `<div class="hv-empty">${art}<b>${title}</b><small>${sub}</small>${cta}</div>`;
-const ART_CAL = `<svg class="hv-art" viewBox="0 0 220 96" aria-hidden="true"><g fill="var(--bg-muted)">${[[8, 58], [44, 70], [80, 40], [116, 62], [152, 30], [188, 50]].map(([x, y]) => `<rect x="${x}" y="${y}" width="26" height="${92 - y}" rx="4"/>`).join('')}</g><path d="M21 64 L57 52 L93 30 L129 44 L165 18 L201 26" fill="none" stroke="var(--bg-accent)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/><circle cx="21" cy="64" r="4" fill="var(--bg-accent)"/><circle cx="201" cy="26" r="4" fill="var(--bg-accent)"/><line x1="0" y1="93" x2="220" y2="93" stroke="var(--border-default)"/></svg>`;
-const ART_FIL = `<svg class="hv-art" viewBox="0 0 220 96" aria-hidden="true"><line x1="22" y1="48" x2="198" y2="48" stroke="var(--border-default)" stroke-width="2"/><line x1="22" y1="48" x2="110" y2="48" stroke="var(--bg-accent)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>${[22, 66, 110, 154, 198].map((x, i) => `<circle cx="${x}" cy="48" r="${i === 2 ? 9 : 7}" fill="${i < 2 ? 'var(--bg-accent)' : i === 2 ? 'var(--bg-surface)' : 'var(--bg-muted)'}" stroke="${i === 2 ? 'var(--bg-accent)' : 'none'}" stroke-width="3"/>`).join('')}<rect x="78" y="66" width="64" height="18" rx="9" fill="var(--bg-accent-subtle)"/></svg>`;
+const vizEmpty = (art, title, sub, cta) => `<div class="hv-empty">${art}<b>${title}</b><small>${sub}</small>${cta || ''}</div>`;
+const sbtn = (label, href, attrs = '') => (href ? `<a class="k-btn secondary sm" href="${href}" data-link ${attrs}>${label}</a>` : `<button class="k-btn secondary sm" type="button" ${attrs}>${label}</button>`);
+const G = 'var(--bg-muted)', A = 'var(--bg-accent)';
+const svg = (w, h, inner) => `<svg class="hv-art" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+const ART_CAL = svg(210, 92, `${[[0, 34], [36, 50], [72, 14], [108, 30], [144, 44], [180, 44]].map(([x, y]) => `<rect x="${x}" y="${y}" width="28" height="${88 - y}" rx="3" fill="${G}"/>`).join('')}<path d="M14 36 L50 22 L86 44 L122 18 L158 32 L194 32" fill="none" stroke="${A}" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="14" cy="36" r="3.5" fill="${A}"/><circle cx="194" cy="32" r="3.5" fill="${A}"/><line x1="0" y1="89" x2="210" y2="89" stroke="var(--border-default)"/>`);
+const ART_FIL = svg(210, 92, `${[0, 1, 2, 3].map((i) => `<rect x="${i * 54}" y="40" width="48" height="6" rx="3" fill="${i < 2 ? A : G}"/><rect x="${i * 54}" y="56" width="${[30, 38, 26, 40][i]}" height="5" rx="2.5" fill="${G}"/>`).join('')}<rect x="0" y="8" width="96" height="7" rx="3.5" fill="${G}"/><rect x="0" y="21" width="62" height="5" rx="2.5" fill="${G}"/><rect x="160" y="8" width="50" height="16" rx="8" fill="var(--bg-accent-subtle)"/>`);
+const ART_DOC = svg(210, 92, `${[0, 1].map((i) => `<rect x="${30 + i * 2}" y="${10 + i * 40}" width="20" height="26" rx="4" fill="${i ? G : 'var(--bg-accent-subtle)'}"/>${i ? '' : `<path d="M36 25 l3 3 l6 -7" fill="none" stroke="${A}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`}<rect x="62" y="${15 + i * 40}" width="${i ? 80 : 108}" height="6" rx="3" fill="${G}"/><rect x="62" y="${27 + i * 40}" width="${i ? 52 : 64}" height="5" rx="2.5" fill="${G}"/><rect x="${i ? 158 : 178}" y="${18 + i * 40}" width="${i ? 22 : 22}" height="5" rx="2.5" fill="${G}"/>`).join('')}`);
+const ART_ACT = svg(210, 92, `<line x1="44" y1="22" x2="44" y2="66" stroke="var(--border-default)"/>${[0, 1].map((i) => `<circle cx="44" cy="${18 + i * 52}" r="4.5" fill="var(--bg-surface)" stroke="${i ? 'var(--border-strong)' : A}" stroke-width="1.5"/><rect x="60" y="${12 + i * 52}" width="${i ? 96 : 120}" height="6" rx="3" fill="${G}"/><rect x="60" y="${24 + i * 52}" width="${i ? 60 : 76}" height="5" rx="2.5" fill="${G}"/>`).join('')}`);
+const ART_ASK = svg(210, 92, `<rect x="30" y="8" width="120" height="30" rx="10" fill="${G}"/><rect x="60" y="48" width="120" height="34" rx="10" fill="var(--bg-accent-subtle)"/><rect x="74" y="58" width="80" height="5" rx="2.5" fill="${A}" opacity=".55"/><rect x="74" y="69" width="52" height="5" rx="2.5" fill="${A}" opacity=".35"/><rect x="44" y="20" width="70" height="5" rx="2.5" fill="var(--border-strong)" opacity=".5"/>`);
+const ART_NXT = svg(210, 92, `${[0, 1].map((i) => `<rect x="30" y="${8 + i * 44}" width="150" height="34" rx="8" fill="var(--bg-surface)" stroke="var(--border-default)"/><circle cx="48" cy="${25 + i * 44}" r="7" fill="${i ? G : A}"/>${i ? '' : `<path d="M44.5 25 l2.5 2.5 l4.5 -5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`}<rect x="64" y="${20 + i * 44}" width="${i ? 70 : 88}" height="5" rx="2.5" fill="${G}"/><rect x="64" y="${29 + i * 44}" width="${i ? 46 : 56}" height="4" rx="2" fill="${G}"/>`).join('')}`);
+const panel = (title, right, body, cls = '') => `<section class="cd1 hv${cls}"><div class="hd"><b>${title}</b>${right || ''}</div>${body}</section>`;
+const chip = (t) => `<span class="hv-chip">${t}${ic('Chevron down', 14)}</span>`;
 // Deadlines from registered businesses: business names by 30 June each year; companies 18 months after incorporation, then yearly.
 function deadlines(fs) {
   const now = new Date(), out = [];
@@ -167,13 +176,12 @@ function calPanel(fs) {
   const dl = deadlines(fs), now = new Date();
   const span = dl.length ? Math.min(12, Math.max(6, (dl[0].due.getFullYear() - now.getFullYear()) * 12 + dl[0].due.getMonth() - now.getMonth() + 1)) : 6;
   const months = Array.from({ length: span }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
-  const head = `<div class="hd"><b>Compliance calendar</b><span>Next ${span} months</span></div>`;
-  if (!dl.length) return `<section class="cd1 hv">${head}${vizEmpty(ART_CAL, 'Never miss a CAC deadline', 'Annual returns and renewals show here once your business is registered.', btn('secondary', 'Register your business', `${BASE}new/`))}</section>`;
+  if (!dl.length) return panel('Compliance calendar', chip('Next 6 months'), vizEmpty(ART_CAL, 'Never miss a CAC deadline', 'Annual returns and renewals show here once your business is registered.', sbtn('Register your business', `${BASE}new/`)));
   const inWin = (d, m) => d.due.getFullYear() === m.getFullYear() && d.due.getMonth() === m.getMonth();
   const counts = months.map((m) => dl.filter((d) => inWin(d, m)).length), max = Math.max(1, ...counts);
   const bars = months.map((m, i) => `<div class="hv-bar${counts[i] ? ' on' : ''}"><span style="height:${counts[i] ? 20 + 70 * counts[i] / max : 6}%">${counts[i] ? `<i>${counts[i]}</i>` : ''}</span><small>${MON[m.getMonth()]}</small></div>`).join('');
   const next = dl.slice(0, 2).map((d) => `<a class="hv-row" href="${d.href}" data-link><span class="hv-date"><b>${d.due.getDate()}</b><small>${MON[d.due.getMonth()]}</small></span><span class="t"><b>${esc(d.title)}</b><small>${Math.max(0, Math.round((d.due - now) / 864e5))} days left · we remind you before</small></span>${ic('Chevron right', 16)}</a>`).join('');
-  return `<section class="cd1 hv">${head}<div class="hv-chart">${bars}</div>${next}</section>`;
+  return panel('Compliance calendar', chip(`Next ${span} months`), `<div class="hv-chart">${bars}</div>${next}`);
 }
 const STEPS = ['Paid', 'Checked', 'Filed', 'Approved'];
 function stepOf(f) {
@@ -185,9 +193,35 @@ function stepOf(f) {
 }
 function filPanel(fs) {
   const open = fs.filter(OPEN).slice(0, 3);
-  const head = `<div class="hd"><b>Your filings</b><a href="${BASE}registrations/" data-link>See all</a></div>`;
-  if (!open.length) return `<section class="cd1 hv">${head}${vizEmpty(ART_FIL, 'Track every filing to the certificate', 'Pay, checks, filing with the CAC and approval, all in one place.', btn('secondary', 'Start a filing', `${BASE}new/`))}</section>`;
-  return `<section class="cd1 hv">${head}${open.map((f) => { const n = stepOf(f); return `<a class="hv-fil" href="${fHref(f)}" data-link><div class="r"><span class="t"><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</div><div class="hv-prog" role="img" aria-label="${n} of 4 steps done">${STEPS.map((s2, i) => `<span class="${i < n ? 'on' : ''}${i === n ? ' now' : ''}"><i></i><small>${s2}</small></span>`).join('')}</div></a>`; }).join('')}</section>`;
+  const all = `<a href="${BASE}registrations/" data-link>See all</a>`;
+  if (!open.length) return panel('Your filings', '', vizEmpty(ART_FIL, 'Track every filing to the certificate', 'Payment, checks, filing with the CAC and approval, in one place.', sbtn('Start a filing', `${BASE}new/`)));
+  return panel('Your filings', all, `<div class="hv-list">${open.map((f) => { const n = stepOf(f); return `<a class="hv-fil" href="${fHref(f)}" data-link><div class="r"><span class="t"><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</div><div class="hv-prog" role="img" aria-label="${n} of 4 steps done">${STEPS.map((s2, i) => `<span class="${i < n ? 'on' : ''}${i === n ? ' now' : ''}"><i></i><small>${s2}</small></span>`).join('')}</div></a>`; }).join('')}</div>`);
+}
+function nextPanel(items) {
+  const done = items.filter((i) => i.done).length, todo = items.filter((i) => !i.done).slice(0, 4);
+  const right = `<span class="hv-meta">${done} of ${items.length} done</span>`;
+  if (!todo.length) return panel('Next steps', right, vizEmpty(ART_NXT, 'You are all set up', 'Everything your business needs is done or on its way.', sbtn('Start something new', `${BASE}new/`)));
+  return panel('Next steps', right, `<div class="hv-bar1" role="img" aria-label="${done} of ${items.length} done"><i style="width:${Math.round(100 * done / items.length)}%"></i></div><div class="hv-list">${todo.map((i) => `<a class="hv-row" href="${i.href}" data-link><span class="hv-ic">${ic(i.icon, 18)}</span><span class="t"><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></span><span class="k-btn secondary sm">Start</span></a>`).join('')}</div>`);
+}
+function docsPanel() {
+  return panel('Documents', `<a href="${BASE}vault/" data-link>Open vault</a>`, `<div class="hv-slot" data-hmdocs>${vizEmpty(ART_DOC, 'Every document in one place', 'Certificates, CTCs and IDs land in your vault as soon as they are ready.', sbtn('Open vault', `${BASE}vault/`))}</div>`);
+}
+function actPanel(ev) {
+  const all = `<a href="${BASE}notifications/updates/" data-link>See all</a>`;
+  if (!ev.length) return panel('Recent activity', '', vizEmpty(ART_ACT, 'Nothing here yet', 'Updates on your filings and bank accounts show up here as they happen.'));
+  return panel('Recent activity', all, `<div class="hv-tl">${ev.map((e) => `<div class="hv-ev"><span class="dot"></span><div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('')}</div>`);
+}
+function askPanel() {
+  return panel('Ask Queen', '', vizEmpty(ART_ASK, 'Questions about your business?', 'Tax, CAC rules, deadlines or what to file next. Queen answers in seconds.', sbtn('Ask a question', `${BASE}compass/`)));
+}
+async function fillDocs() {
+  const slot = document.querySelector('[data-hmdocs]'); if (!slot || !sb) return;
+  const b = curBiz();
+  const q = own(sb.from('enc_documents').select('id, name, folder, created_at, business_id').not('path', 'is', null).order('created_at', { ascending: false }).limit(12));
+  const { data } = await q.then((r) => r, () => ({ data: null }));
+  const list = (data || []).filter((d) => !b || !d.business_id || d.business_id === b.id).slice(0, 4);
+  if (!list.length || !slot.isConnected) return;
+  slot.innerHTML = `<div class="hv-list">${list.map((d) => `<a class="hv-row" href="${BASE}vault/" data-link><span class="hv-ic">${ic('File text', 18)}</span><span class="t"><b>${esc(d.name)}</b><small>${esc(d.folder || 'Vault')} · ${when(d.created_at, { short: true })}</small></span></a>`).join('')}</div>`;
 }
 
 function checklist() {
@@ -234,18 +268,15 @@ function home() {
   const detail = (list, none) => { const o = list.find(OPEN) || list[0]; return o ? `${list.filter((x) => x.status === 'in_review').length && o.filing_slug !== 'scuml' ? `${list.filter((x) => x.status === 'in_review').length} in review with CAC` : status(o)[2]}` : none; };
   const items = checklist(), done = items.filter((i) => i.done).length;
   const up = fs.filter(OPEN).slice(0, 3);
-  const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
+  const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 4);
+  setTimeout(fillDocs, 0);
   return `<div class="ct1">
-    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}.</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
+    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}.</h1></div><div class="hm-acts"><button class="k-btn ghost sm" type="button" data-feedback>${ic('Chat', 16)}Share feedback</button><a class="k-btn secondary sm" href="${BASE}new/" data-link>${ic('Plus', 16)}New registration</a></div></div>
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
-    <div class="hm-viz">${calPanel(fs)}${filPanel(fs)}</div>
-    <div class="hm-cols">
-      <section class="cd1" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map(check).join('')}</section>
-      <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
-    </div>
+    <div class="hm-grid">${calPanel(fs)}${filPanel(fs)}${nextPanel(items)}${docsPanel()}${actPanel(ev)}${askPanel()}</div>
   </div>`;
 }
 
