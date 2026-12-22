@@ -97,7 +97,6 @@ button.w-chip[aria-pressed="true"]{background:var(--color-bg-inverse);border-col
 @media (max-width:1080px){
   .w-nav-links,.w-nav-login{display:none}
   .w-burger{display:inline-flex}
-  .w-nav .w-btn{height:36px;padding:0 14px}
   .w-nav-right{margin-left:auto}
   .w-mnav{position:fixed;inset:72px 0 0;overflow:auto;background:var(--color-bg-canvas);padding:16px 16px 40px;flex-direction:column;gap:4px}
   .w-nav[data-menu] .w-mnav{display:flex}
@@ -555,7 +554,7 @@ button.w-pt:not([aria-selected="true"]):hover h3{color:var(--color-text-primary)
   .w-nl input{height:36px}
   /* Figma Website / Mobile / Nav: wordmark, a small "Start your business ›" button and the menu button */
   .w-nav-right{gap:10px}.w-nav-right .w-nav-login{display:none}
-  .w-nav-right .w-btn{display:inline-flex;height:32px;padding:0 12px;font-size:13px}
+  .w-nav-right .w-btn{display:inline-flex;height:36px;padding:0 14px;font-size:14px;border-radius:8px}
 }
 @media (prefers-reduced-motion:reduce){.w *{transition:none!important}}
 /* Selectable points: the title button stretches over the whole row */
