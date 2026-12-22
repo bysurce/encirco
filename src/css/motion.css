@@ -218,3 +218,14 @@ body:has(.w-nav[data-menu]) .w-ann{display:none}
 .w-ckm footer{background:#f8f8f8;border-top-color:#f0f0f0}
 .w-ckm .nd{color:#9b9b9b}
 @media (max-width:600px){.w-ck{left:16px;right:16px;bottom:16px;width:auto;max-width:none}.w-ckm footer{padding:16px 20px}.w-ckm footer .w-btn{flex:1 1 0;min-width:0;padding:0 10px;white-space:nowrap}}
+
+/* ---------- Page load (Dec 2026): the hero plays in word by word, then everything below rises as you scroll ---------- */
+.anim .w-nav{transition:opacity .6s ease,transform .7s cubic-bezier(.2,.75,.15,1)}
+.anim.pre .w-nav{opacity:0;transform:translateY(-10px)}
+.anim .w1-h1 .wd{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .02em .1em;margin:0 -.02em -.1em}
+.anim .w1-h1 .wd>span{display:inline-block;transition:transform 1s cubic-bezier(.2,.75,.15,1) var(--d,0ms),opacity .6s ease var(--d,0ms)}
+.anim.pre .w1-h1 .wd>span{transform:translateY(105%);opacity:0}
+.anim .ld{transition:opacity .8s ease var(--d,0ms),transform .9s cubic-bezier(.2,.75,.15,1) var(--d,0ms),filter .8s ease var(--d,0ms)}
+.anim.pre .ld{opacity:0;transform:translateY(16px);filter:blur(6px)}
+.anim.pre .ld.ld-s{transform:translateY(28px) scale(.98)}
+@media (prefers-reduced-motion:reduce){.anim .w1-h1 .wd>span,.anim .ld,.anim .w-nav{transition:none;transform:none;opacity:1;filter:none}}

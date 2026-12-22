@@ -153,6 +153,33 @@
     mark();
   }
 
+  // ---------- Page load: hero words slide up one after another, then the rest of the hero fades in ----------
+  const hero = document.querySelector('.w1-hero, .w-hero');
+  if (hero && !reduce) {
+    const h1 = hero.querySelector('.w1-h1, h1');
+    let n = 0;
+    if (h1 && !h1.dataset.split) {
+      h1.dataset.split = '1';
+      const words = (node) => [...node.childNodes].forEach((c) => {
+        if (c.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          c.textContent.split(/(\s+)/).forEach((w) => {
+            if (!w) return;
+            if (/^\s+$/.test(w)) { frag.append(document.createTextNode(' ')); return; }
+            const o = document.createElement('span'); o.className = 'wd';
+            const i = document.createElement('span'); i.textContent = w; i.style.setProperty('--d', `${120 + n++ * 55}ms`);
+            o.append(i); frag.append(o);
+          });
+          c.replaceWith(frag);
+        } else if (c.nodeType === 1 && c.tagName !== 'BR') words(c);
+      });
+      h1.classList.add('w1-h1'); words(h1);
+    }
+    const after = 120 + n * 55 + 150;
+    [...hero.children].filter((el) => el !== h1).forEach((el, i) => { el.classList.add('ld'); if (el.matches('.w1-shot, .w-hero-v')) el.classList.add('ld-s'); el.style.setProperty('--d', `${(el.matches('.w1-mcp') ? 0 : after) + i * 90}ms`); });
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('pre')));
+  } else document.documentElement.classList.remove('pre');
+
   // ---------- Reveals ----------
   if (!reduce && 'IntersectionObserver' in window && document.body.classList.contains('w')) {
     const groups = [
@@ -164,6 +191,8 @@
       ['.w-inc > div', 0, 70], ['.w-cta-t > *', 0, 100],
       ['.w-bhero > *', 0, 80], ['.w-bfeat', 0, 0], ['.w-bgrid > .w-card', 0, 90], ['.w-ahead > *', 0, 70], ['.w-acover', 'rv-s', 0],
       ['.w-dhead', 0, 0], ['.w-dmain > *', 0, 30], ['.w-lhead > *', 0, 70],
+      ['.w1-logos', 0, 0], ['.w1-ov article', 0, 110], ['.w1-reviews > h2', 0, 0], ['.w1-reviews > .w1-btns', 0, 0], ['.w1-reviews .col', 0, 120], ['.w1-reviews > .w1-btn', 0, 0],
+      ['.w1-simple > *', 0, 80], ['.w1-simple .cards > div', 0, 90], ['.w1-hl article', 'rv-s', 120],
       ['.w-foot-cta > *', 0, 100], ['.w-foot-cols > div', 0, 60], ['.w-foot-soc .banks img', 0, 60],
     ];
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
