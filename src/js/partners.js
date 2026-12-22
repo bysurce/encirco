@@ -184,6 +184,9 @@ const KINDS = {
     nav: [['overview', 'Overview', 'home'], ['keys', 'API keys', 'lock'], ['mcp', 'MCP server', 'bot'], ['webhooks', 'Webhooks & logs', 'link'], ['wallet', 'Wallet', 'wallet'], ['docs', 'Docs', 'book'], null, ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
 };
+// A marketer assigned to a bank also handles that bank's business account requests.
+const BANK_NAV = [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], null];
+const navFor = (p) => (p?.kind === 'reseller' && (p.banks || []).length ? [...BANK_NAV, ...KINDS.reseller.nav] : KINDS[p.kind].nav);
 const envName = () => (S.env === 'live' ? 'live' : 'sandbox');
 const S = { session: null, user: null, members: [], m: null, p: null, cache: {}, env: 'live', starting: false, staff: false };
 const roleLabel = (m) => (m?.role === 'staff' ? `Encirco ${m.staffRole || 'staff'}` : m?.role === 'owner' ? 'Owner' : 'Member');
@@ -196,14 +199,14 @@ async function start(session) {
   S.session = session; S.user = session.user; S.cache = {};
   authEl.hidden = true; bootEl.hidden = false; bootEl.textContent = 'Loading your workspace…';
   const { data, error } = await sb.from('enc_partner_members')
-    .select('partner_id, name, role, enc_partners(id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours)')
+    .select('partner_id, name, role, enc_partners(id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours, banks, kyc_checked_at)')
     .eq('user_id', session.user.id);
   let rows = (data || []).filter((r) => r.enc_partners && KINDS[r.enc_partners.kind]);
   S.staff = false;
   // Encirco staff viewing one partner's portal, read-only (opened from the admin console).
   if (VIEW_AS?.kind === 'partner') {
     const { data: isStaff } = await sb.rpc('enc_is_staff');
-    const { data: p } = isStaff === true ? await sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours').eq('id', VIEW_AS.id).maybeSingle() : { data: null };
+    const { data: p } = isStaff === true ? await sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours, banks, kyc_checked_at').eq('id', VIEW_AS.id).maybeSingle() : { data: null };
     if (!p || !KINDS[p.kind]) { exitViewAs(); S.starting = false; return location.replace('/partners/'); }
     // Their filing screens open the app inside the portal: show it as the partner's owner sees it.
     const { data: mem } = await sb.from('enc_partner_members').select('user_id, role').eq('partner_id', p.id).order('role', { ascending: false });
@@ -221,7 +224,7 @@ async function start(session) {
     const { data: isStaff } = await sb.rpc('enc_is_staff');
     if (isStaff === true) {
       const [ps, me] = await Promise.all([
-        sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours').order('name'),
+        sb.from('enc_partners').select('id, kind, name, slug, logo_url, status, contact_email, commission_pct, sla_hours, banks, kyc_checked_at').order('name'),
         sb.from('enc_staff').select('name, role').eq('user_id', session.user.id).maybeSingle(),
       ]);
       rows = (ps.data || []).filter((p) => KINDS[p.kind]).map((p) => ({ partner_id: p.id, name: me.data?.name || null, role: 'staff', staffRole: me.data?.role, enc_partners: p }));
@@ -356,7 +359,7 @@ function navHtml(active) {
   if (!el) return;
   const k = S.p.kind;
   const newCount = (S.cache.handoffs || []).filter((h) => h.status === 'sent').length;
-  el.innerHTML = KINDS[k].nav.map((n) => {
+  el.innerHTML = navFor(S.p).map((n) => {
     if (!n) return '<div style="height:10px"></div>';
     const [slug, label, icon] = n;
     if (slug === 'docs') return `<a href="/docs/" target="_blank" rel="noopener">${ic(icon)}${label}<span class="ext">${ic('external', 13)}</span></a>`;
@@ -407,7 +410,7 @@ async function route() {
   if (!S.p) return;
   const k = S.p.kind;
   const [page, arg] = parse();
-  const allowed = KINDS[k].nav.filter(Boolean).map((n) => n[0]);
+  const allowed = navFor(S.p).filter(Boolean).map((n) => n[0]);
   if (!page) return go(BASE + KINDS[k].home + '/', true);
   if (page === 'clients' && allowed.includes('filings')) return go(`${BASE}filings/${location.search}`, true); // old links
   if (!allowed.includes(page) || page === 'docs') {
@@ -547,9 +550,7 @@ async function bankDetail(ref) {
     <div class="pp-cols">
       <div class="l">
         <section class="pp-box"><h2>Company</h2>${kv.length ? `<dl class="pp-kv">${kv.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<p class="note">Encirco hasn’t attached company details to this request yet.</p>'}</section>
-        ${dirs.length ? `<div class="pp-card"><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Director / signatory</th><th>BVN</th><th>NIN</th><th>Role</th><th>Verified</th></tr></thead><tbody>
-          ${dirs.map((p) => `<tr><td>${esc(p.name || DASH)}</td><td>${mask(p.bvn)}</td><td>${mask(p.nin)}</td><td>${esc(p.role || DASH)}</td><td>${p.verified === true ? '<span class="pp-pill ok">Verified</span>' : p.verified === false ? '<span class="pp-pill warn">Not verified</span>' : DASH}</td></tr>`).join('')}
-        </tbody></table></div></div>` : '<section class="pp-box"><h2>Directors &amp; signatories</h2><p class="note">No directors listed on this request.</p></section>'}
+        ${dirs.length ? `<section class="pp-box"><h2>${dirs.length === 1 ? 'Owner' : 'Directors and owners'}</h2><p class="note">Shared with you for opening this account only. Don’t store it anywhere else.</p>${dirs.map((p, n) => { const rows = [['Role', p.role], ['NIN', p.nin], ['BVN', p.bvn || (n === 0 && d.signatory_bvn ? d.signatory_bvn : null)], ['Date of birth', p.dob ? day(p.dob) : null], ['Gender', p.gender], ['Nationality', p.nationality], ['Occupation', p.occupation], ['Phone', p.phone], ['Email', p.email], ['Home address', p.address]].filter(([, x]) => x != null && x !== ''); return `<h3 style="font-size:14px;font-weight:500;margin:${n ? '14px' : '4px'} 0 6px">${esc(p.name || DASH)}</h3><dl class="pp-kv">${rows.map(([k2, x]) => `<div><dt>${k2}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>`; }).join('')}</section>` : '<section class="pp-box"><h2>Directors &amp; signatories</h2><p class="note">No directors listed on this request.</p></section>'}
         <section class="pp-box"><h2>Documents in the KYC pack</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); if (!u && x?.path) return `<button type="button" class="pp-doc" data-vault="${esc(x.path)}">${ic('file', 14)}${esc(name)}</button>`; return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
       </div>
       <div class="r">
@@ -1430,6 +1431,7 @@ function settings() {
   crumb([['Settings']]);
   const p = S.p;
   const rows = [['Workspace', p.name], ['Type', `${KINDS[p.kind].label} partner`], ['Status', { invited: 'Invited', active: 'Active', paused: 'Paused' }[p.status] || p.status], ['Contact email', p.contact_email]];
+  if ((p.banks || []).length) rows.push(['Bank requests', (p.banks || []).map((b) => ({ gtbank: 'GTBank', moniepoint: 'Moniepoint', sterling: 'Sterling', uba: 'UBA', premiumtrust: 'PremiumTrust' }[b] || b)).join(', ')]);
   if (p.kind === 'bank') rows.push(['Time to open target', `${Number(p.sla_hours) || 48} hours`]);
   if (p.kind === 'reseller' || (p.kind === 'bank' && p.commission_pct != null)) rows.push(['Commission rate', p.commission_pct != null ? `${Number(p.commission_pct)}%` : null]);
   view().innerHTML = `${head('Settings')}

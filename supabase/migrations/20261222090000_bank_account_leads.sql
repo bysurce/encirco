@@ -190,3 +190,10 @@ grant execute on function public.enc_bank_details(uuid, text) to authenticated;
 -- enc_filing_customer, enc_filing_mail_ctx, enc_marketer_ready_app and enc_referral_commission now accept
 -- kind in ('reseller', 'bank') so bankers refer and file for customers like marketers.
 -- enc_my_access returns each partner's banks; the API lets bank partners file from the Partner portal too.
+
+-- Bank assignments (admin): one partner per bank, only after Encirco has checked the partner's KYC.
+alter table public.enc_partners add column if not exists kyc_checked_at timestamptz, add column if not exists kyc_checked_by uuid;
+-- Live: enc_partner_banks_guard (before insert/update of banks, kyc_checked_at) refuses a bank already assigned
+-- elsewhere and any bank on a partner without kyc_checked_at; enc_assign_bank(p_bank, p_partner) and
+-- enc_partner_kyc(p_partner, p_ok) are admin-only; enc_bank_lead routes to kind in ('bank', 'reseller');
+-- enc_bank_lead_data includes each director's NIN, BVN, date of birth, gender, nationality, occupation and home address.

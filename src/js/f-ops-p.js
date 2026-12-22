@@ -163,15 +163,31 @@ async function partners() {
       <label class="opp-f"><span>Contact email</span><div class="op-in"><input name="email" type="email" maxlength="200" placeholder="Who we deal with"></div></label>
       <label class="opp-f"><span>Turnaround (banks, hours)</span><div class="op-in"><input name="sla" inputmode="numeric" value="48"></div></label>
       <label class="opp-f"><span>Commission % (resellers and banks)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 20"></div></label>
-      <div class="opp-f w2"><span>Banks served (banks only): business account requests for these go to this partner</span>${bankChecks()}</div>
       <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-invite">Cancel</button><button class="b b-blue b-sm" type="submit">Add partner</button></div></form></div>` : '';
   const pw = (await q(sb.from('enc_payout_requests').select('id, partner_id, amount_ngn, created_at').eq('status', 'requested').order('created_at'))).rows || [];
   const waitBox = pw.length ? `<div class="op-card" style="margin-bottom:16px"><b>${pl(pw.length, 'payout request')} waiting</b>${pw.map((r) => `<div class="op-kv"><span><a href="${B()}partners/${r.partner_id}/" data-link>${esc(ps.find((y) => y.id === r.partner_id)?.name || 'Partner')}</a> · asked ${short(r.created_at)}</span><span>${money(r.amount_ngn)}</span></div>`).join('')}</div>` : '';
-  shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}${waitBox}
+  const assignCard = assignments(ps, ad);
+  shell('partners', [['Partners & API']], `${head('Partners &amp; API', 'Banks, resellers and developers with access to the Partner portal.', right)}${waitBox}${assignCard}
     ${noTables(p.err)}${invite}${appsCard(apps.rows, Number(String(rate.rows[0]?.value || '').replace('%', '')) || '', ad)}
     <div class="op-kpis">${kpi('Banks', none ? '—' : N(banks.length), none ? 'None yet' : banks.some((x) => x.status !== 'active') ? `${banks.filter((x) => x.status !== 'active').length} not active` : banks.length ? 'All active' : 'None yet', !none && banks.length && banks.every((x) => x.status === 'active') ? 'g' : '')}${kpi('Resellers', none ? '—' : N(res.length), none || !res.length ? 'None yet' : `${big(res.reduce((s, x) => s + due(x.id), 0))} commission due`)}${kpi('Developers', none ? '—' : N(devs.length), none || !devs.length ? 'None yet' : pl(liveKeys.length, 'live API key'))}${kpi('Portal logins today', '—', 'Not tracked yet')}</div>
     ${tbl([['Partner'], ['Type', 'hm'], ['Contact', 'hm'], ['Activity'], ['Access', 'hm'], ['Status']], ps.map((x) => `<tr data-href="${B()}partners/${x.id}/">${td(esc(x.name), 'k')}${td(KIND[x.kind] || esc(x.kind), 'hm')}${td(esc(contact(x)), 'hm')}${td(esc(activity(x)))}${td(x.kind === 'developer' ? 'API' : 'Portal', 'hm')}${td(status(x))}</tr>`), 'No partners yet. Banks, resellers and developers you add will appear here.')}
     <div class="opp-acc"><div><b>Bank access</b><small>Request inbox, KYC pack download, mark done, account number</small></div><div><b>Reseller access</b><small>Clients, orders, commission &amp; payouts</small></div><div><b>Developer access</b><small>API keys, MCP server, webhooks, logs, usage</small></div></div>`, 'opp');
+}
+
+// Bank assignments: each bank's business account requests go to exactly one partner (a bank partner, or a marketer
+// from that bank), and only to someone whose KYC Encirco has checked. They see those customers' full details.
+function assignments(ps, ad) {
+  const elig = ps.filter((x) => ['bank', 'reseller'].includes(x.kind) && x.status !== 'paused');
+  const ok = elig.filter((x) => x.kyc_checked_at), wait = elig.filter((x) => !x.kyc_checked_at);
+  const owner = (k) => ps.find((x) => (x.banks || []).includes(k));
+  const rows = BANKS.map(([k, t]) => {
+    const o = owner(k);
+    const sel = ad ? `<div class="op-in" style="min-height:32px;max-width:320px"><select data-opp="assign" data-bank="${k}" aria-label="Partner for ${t}"><option value="">Not assigned</option>${ok.map((x) => `<option value="${x.id}"${o?.id === x.id ? ' selected' : ''}>${esc(x.name)} · ${KIND[x.kind]}</option>`).join('')}${wait.length ? `<optgroup label="KYC not checked yet">${wait.map((x) => `<option disabled>${esc(x.name)}</option>`).join('')}</optgroup>` : ''}</select></div>` : esc(o?.name || 'Not assigned');
+    return `<tr>${td(esc(t), 'k')}${td(sel)}${td(o ? `<a href="${B()}partners/${o.id}/" data-link>${esc(o.contact_email || 'Open')}</a>` : '<span style="color:var(--m)">Requests for this bank email the team instead</span>', 'hm')}</tr>`;
+  });
+  return `<div class="opp-ch" style="margin-top:4px"><h2 class="op-h2" style="flex:1">Bank assignments</h2></div>
+    <p style="margin:-4px 0 10px;font-size:13px;color:var(--m)">When a customer picks a bank for their business account, the request goes to the partner assigned here, with the customer’s NIN, BVN, contact details and documents. One partner per bank. Check a partner’s KYC on their page first; only checked partners can be picked.</p>
+    ${tbl([['Bank'], ['Assigned to'], ['Contact', 'hm']], rows, '')}`;
 }
 
 // Payout requests from a partner: pay by transfer, then approve here (or decline with a reason).
@@ -209,7 +225,10 @@ async function partner(id) {
     ${tbl([['Endpoint'], ['Events', 'hm'], ['Last delivery', 'hm'], ['Status']], w.rows.map((y) => { const d = dl.rows.find((z) => z.webhook_id === y.id); return `<tr>${td(url(y.url), 'mono')}${td(esc((y.events || []).join(', ') || 'All'), 'hm')}${td(d ? `${esc(d.status_code ?? '—')} · ${age(d.at)} ago` : '—', 'hm')}${td(y.active ? sp('g', 'Active') : sp('', 'Off'))}</tr>`; }), 'No webhooks. The partner adds these from the Partner portal.')}
     ${dl.rows.length ? `<h2 class="op-h2">Recent deliveries</h2>${tbl([['Event'], ['Endpoint', 'hm'], ['Response'], ['Time', 'hm'], ['When', 'hm']], dl.rows.map((d) => `<tr>${td(esc(d.event), 'mono')}${td(url(w.rows.find((y) => y.id === d.webhook_id)?.url), 'hm')}${td(d.status_code >= 200 && d.status_code < 300 ? sp('g', String(d.status_code)) : sp('r', String(d.status_code ?? 'No response')))}${td(d.duration_ms != null ? `${N(d.duration_ms)} ms` : '—', 'hm')}${td(when(d.at), 'hm')}</tr>`), '')}` : ''}
     ${x.kind === 'reseller' || c.rows.length ? `<h2 class="op-h2">Commission</h2>${tbl([['For'], ['Amount'], ['Status'], ['Date', 'hm']], c.rows.map((y) => `<tr>${td(esc(y.description || '—'))}${td(money(y.amount_ngn || 0))}${td(y.status === 'paid' ? sp('g', 'Paid') : y.status === 'approved' ? sp('b', 'Approved') : sp('a', 'Pending'))}${td(short(y.paid_at || y.created_at), 'hm')}</tr>`), 'No commission yet.')}` : ''}
-    ${x.kind === 'bank' ? `<h2 class="op-h2">Business account requests</h2><div class="op-card"><form class="opp-form" data-oppform="banks" data-id="${x.id}"><div class="opp-f w2"><span>Banks served</span>${bankChecks(x.banks || [])}<small style="font-size:12px;color:var(--m)">When a customer picks one of these for their business account and pays for the registration, the request comes here automatically. Their team is emailed, and their webhooks get account_request.created.</small></div><label class="opp-f"><span>Commission % on customers they refer or file for</span><div class="op-in"><input name="pct" inputmode="decimal" value="${x.commission_pct ?? ''}" placeholder="e.g. 20"></div></label>${ad ? '<div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-blue b-sm" type="submit">Save</button></div>' : ''}</form></div>` : ''}
+    ${['bank', 'reseller'].includes(x.kind) ? `<h2 class="op-h2">Bank access</h2><div class="op-card"><div class="op-kv"><span>KYC</span><span>${x.kyc_checked_at ? `${sp('g', 'Checked')} ${short(x.kyc_checked_at)}` : sp('a', 'Not checked')}</span></div><div class="op-kv"><span>Banks assigned</span><span>${esc((x.banks || []).map((b) => BANKS.find(([k2]) => k2 === b)?.[1] || b).join(', ') || 'None')}</span></div>
+      <p style="margin:0;font-size:12px;color:var(--m)">Once KYC is checked, assign a bank from <a href="${B()}partners/" data-link>Bank assignments</a>. They then see those customers’ NIN, BVN, contact details and documents in their portal. Undoing KYC removes their banks.</p>
+      ${ad ? `<div class="opp-acts">${x.kyc_checked_at ? `<button class="b b-line b-sm" type="button" data-opp="kyc" data-id="${x.id}" data-ok="0">Undo KYC</button>` : `<button class="b b-blue b-sm" type="button" data-opp="kyc" data-id="${x.id}" data-ok="1">Mark KYC checked</button>`}</div>` : ''}
+      <form class="opp-form" data-oppform="banks" data-id="${x.id}"><label class="opp-f"><span>Commission % on customers they refer or file for</span><div class="op-in"><input name="pct" inputmode="decimal" value="${x.commission_pct ?? ''}" placeholder="e.g. 20"></div></label>${ad ? '<div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-blue b-sm" type="submit">Save commission</button></div>' : ''}</form></div>` : ''}
     ${x.kind === 'bank' || h.rows.length ? `<h2 class="op-h2">Handoffs</h2>${tbl([['Ref'], ['Customer'], ['Sent', 'hm'], ['Status']], h.rows.map((y) => `<tr data-href="${B()}handoffs/${y.id}/">${td(esc(y.ref), 'mono')}${td(esc(hCust(y)), 'k')}${td(when(y.created_at), 'hm')}${td(hPill(y))}</tr>`), 'No handoffs to this partner yet.')}` : ''}`, 'opp');
 }
 
@@ -341,7 +360,7 @@ async function save(fm) {
     const name = String(fd.get('name') || '').trim(); if (!name) throw local('Add the partner’s name.');
     const kind = String(fd.get('kind')); const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'partner'}-${crypto.getRandomValues(new Uint16Array(1))[0].toString(36)}`;
     const pct = String(fd.get('pct') || '').trim();
-    const row = { kind, name, slug, status: 'invited', contact_email: String(fd.get('email') || '').trim() || null, sla_hours: kind === 'bank' ? int(fd.get('sla')) || 48 : null, commission_pct: ['reseller', 'bank'].includes(kind) && pct ? Number(pct) : null, banks: kind === 'bank' ? fd.getAll('banks').map(String) : [] };
+    const row = { kind, name, slug, status: 'invited', contact_email: String(fd.get('email') || '').trim() || null, sla_hours: kind === 'bank' ? int(fd.get('sla')) || 48 : null, commission_pct: ['reseller', 'bank'].includes(kind) && pct ? Number(pct) : null, };
     if (row.commission_pct != null && !(row.commission_pct >= 0 && row.commission_pct <= 100)) throw local('Commission is a percentage from 0 to 100.');
     const [p] = await must(sb.from('enc_partners').insert(row).select('id'));
     await audit(`Partner added · ${name} (${KIND[kind]})`, null, 'Partners');
@@ -349,15 +368,10 @@ async function save(fm) {
   }
   if (k === 'banks') {
     const pct = String(fd.get('pct') || '').trim();
-    const patch = { banks: fd.getAll('banks').map(String), commission_pct: pct ? Number(pct) : null };
+    const patch = { commission_pct: pct ? Number(pct) : null };
     if (patch.commission_pct != null && !(patch.commission_pct >= 0 && patch.commission_pct <= 100)) throw local('Commission is a percentage from 0 to 100.');
-    // One partner per bank, so a request never goes to two places.
-    const taken = P.partners.filter((y) => y.id !== id && y.kind === 'bank' && (y.banks || []).some((b) => patch.banks.includes(b)));
-    if (taken.length) throw local(`${taken[0].name} already serves ${BANKS.filter(([b]) => (taken[0].banks || []).includes(b) && patch.banks.includes(b)).map(([, t]) => t).join(', ')}. Take it off them first.`);
     await must(sb.from('enc_partners').update(patch).eq('id', id).select('id'));
-    const nm = P.partners.find((y) => y.id === id)?.name || 'partner';
-    P.partners = P.partners.map((y) => (y.id === id ? { ...y, ...patch } : y));
-    return audit(`Banks served by ${nm}: ${patch.banks.map((b) => BANKS.find(([k2]) => k2 === b)?.[1] || b).join(', ') || 'none'}`, null, 'Partners');
+    return audit(`Commission for ${P.partners.find((y) => y.id === id)?.name || 'partner'}: ${pct || 'none'}%`, null, 'Partners');
   }
   if (k === 'key') {
     const name = String(fd.get('name') || '').trim(); if (!name) throw local('Name the key so you know where it’s used.');
@@ -416,6 +430,16 @@ document.addEventListener('click', async (e) => {
   if (a === 'copy') { const k = $('[data-oppkey]')?.textContent || ''; try { await navigator.clipboard.writeText(k); C().toast('Key copied.'); } catch { C().toast('Select the key and copy it.'); } return; }
   if (a === 'keydone') { W.oppKey = null; return rerender(); }
   const pageMsg = (err) => { const el = $('[data-oppmsg-page]'); if (el) { el.hidden = false; el.innerHTML = `${esc(MSG.partners)}<small>${esc(friendly(err))}</small>`; } else C().toast(MSG.partners); };
+  if (a === 'kyc') {
+    b.disabled = true;
+    try {
+      const { error } = await sb.rpc('enc_partner_kyc', { p_partner: b.dataset.id, p_ok: b.dataset.ok === '1' }); if (error) throw error;
+      const nm = P.partners.find((y) => y.id === b.dataset.id)?.name || 'partner';
+      await audit(b.dataset.ok === '1' ? `KYC checked for ${nm}` : `KYC undone for ${nm} (banks removed)`, null, 'Partners');
+      C().toast(b.dataset.ok === '1' ? 'KYC marked as checked. You can assign them a bank now.' : 'KYC undone. Their banks were removed.'); rerender();
+    } catch (err) { b.disabled = false; C().toast(friendly(err)); }
+    return;
+  }
   if (a === 'revoke') {
     if (W.oppRev !== b.dataset.id) { W.oppRev = b.dataset.id; b.textContent = 'Click again to revoke'; return; }
     W.oppRev = null; b.disabled = true;
@@ -471,6 +495,18 @@ document.addEventListener('input', (e) => {
     const fd = new FormData(fm), box = $('[data-oppann]', fm), txt = String(fd.get('text') || '').trim();
     if (box) { box.className = `opp-ann ${txt ? `${['blue', 'light'].includes(fd.get('style')) ? fd.get('style') : 'navy'}${fd.get('on') ? '' : ' off'}` : 'none'}`; $('[data-oppanntxt]', box).textContent = txt || 'No announcement set here yet.'; }
   }
+});
+// Bank assignments: picking a partner for a bank saves straight away.
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest?.('select[data-opp="assign"]'); if (!sel || !onP()) return;
+  const bank = sel.dataset.bank, pid = sel.value || null, t = BANKS.find(([k]) => k === bank)?.[1] || bank;
+  sel.disabled = true;
+  try {
+    const { error } = await sb.rpc('enc_assign_bank', { p_bank: bank, p_partner: pid }); if (error) throw error;
+    const nm = pid ? P.partners.find((y) => y.id === pid)?.name || 'partner' : null;
+    await audit(nm ? `${t} assigned to ${nm}` : `${t} unassigned`, null, 'Partners');
+    C().toast(nm ? `${t} requests now go to ${nm}.` : `${t} is unassigned. Its requests email the team.`); rerender();
+  } catch (err) { sel.disabled = false; C().toast(friendly(err)); rerender(); }
 });
 document.addEventListener('change', (e) => { if (onP() && e.target.closest('form[data-oppform]')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 document.addEventListener('submit', (e) => {
