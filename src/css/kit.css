@@ -888,10 +888,10 @@ img.ph{object-fit:cover}
 /* Loading: the Encirco infinity sign draws itself, as in the brand film (same loader as before the redesign) */
 .mo-sk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;margin:0;padding:0;pointer-events:none;background:none}
 .mo-sk>*{display:none !important}
-.mo-sk::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+.mo-sk::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg?v=2") center/contain no-repeat}
 @keyframes mo-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){.mo-sk{animation:mo-fade .3s ease .12s both}}
-@media (prefers-reduced-motion:reduce){.mo-sk::before{background-image:url("/assets/loader/infinity-still.svg")}}
+@media (prefers-reduced-motion:reduce){.mo-sk::before{background-image:url("/assets/loader/infinity-still.svg?v=2")}}
 /* "Message Queen" chooser: WhatsApp or chat here */
 .qn1-bd{position:fixed;inset:0;z-index:80;background:rgba(17,17,17,.32);display:grid;place-items:center;padding:16px}
 .qn1{width:min(440px,100%);background:var(--bg-surface);border-radius:16px;box-shadow:0 24px 64px rgba(17,17,17,.2);padding:20px;display:flex;flex-direction:column;gap:12px}

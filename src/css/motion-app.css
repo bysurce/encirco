@@ -78,13 +78,13 @@ tr[data-invrow]:hover,tr[data-href]:hover,.dh-apps tbody tr:hover{background:col
 /* ---------- Loading: the Encirco infinity sign draws itself, as in the brand film ---------- */
 .mo-sk{position:fixed;inset:0;z-index:40;display:grid;place-items:center;margin:0;padding:0;pointer-events:none;background:none}
 .mo-sk>*{display:none !important}
-.mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+.mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before{content:"";display:block;width:72px;height:38px;background:url("/assets/loader/infinity.svg?v=2") center/contain no-repeat}
 p.ap-loading::before,.pp-boot::before,.pp-load::before{margin:0 auto 12px}
 .ob-loading::before{width:56px;height:29px;margin-bottom:10px}
-.inf{display:inline-block;flex:none;vertical-align:middle;width:calc(var(--s,16px)*1.6);height:calc(var(--s,16px)*.84);background:url("/assets/loader/infinity.svg") center/contain no-repeat}
+.inf{display:inline-block;flex:none;vertical-align:middle;width:calc(var(--s,16px)*1.6);height:calc(var(--s,16px)*.84);background:url("/assets/loader/infinity.svg?v=2") center/contain no-repeat}
 @media (prefers-reduced-motion:no-preference){.mo-sk{animation:mo-fade .3s ease .12s both}}
 @media (prefers-reduced-motion:reduce){
-  .mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before,.inf{background-image:url("/assets/loader/infinity-still.svg")}
+  .mo-sk::before,p.ap-loading::before,.pp-boot::before,.pp-load::before,.ob-loading::before,.inf{background-image:url("/assets/loader/infinity-still.svg?v=2")}
 }
 p.ap-loading{position:relative}
 @media (prefers-reduced-motion:no-preference){p.ap-loading{animation:mo-fade .3s ease .15s both}}
