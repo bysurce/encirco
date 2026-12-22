@@ -290,7 +290,7 @@ function nameRules(n) {
 }
 
 // Referral partners (bank marketers) register businesses for their customers with these same screens.
-export const marketer = () => (C.D.access?.partners || []).find((p) => p.kind === 'reseller') || null;
+export const marketer = () => (C.D.access?.partners || []).find((p) => p.kind === 'reseller' || p.kind === 'bank') || null;
 export const forCustomer = (f) => Boolean(f?.data?.customer?.email) || (!f && marketer() && new URLSearchParams(location.search).get('for') === 'customer');
 export const inPortal = () => document.documentElement.dataset.embed === 'partner';
 // The customer block marketers fill in (name, email, phone, consent), used by registrations and SCUML.
@@ -344,6 +344,7 @@ function newFlow(B, f, step) {
       ${note('Info', 'Names that differ only by Global, Nigeria, Services or Enterprises are usually not accepted.')}</div>`);
   }
   if (step === 'details') {
+    if (f && C.docsFor !== f.id && ['company', 'business-name'].includes(f.filing_slug)) { C.docsFor = f.id; C.sb.from('enc_documents').select('*').eq('filing_id', f.id).then(({ data }) => { C.docsCache = data || []; C.render(); }); }
     const a = d.address || {};
     return wrap(co ? 'About the business' : 'About the business', `<div class="cd2">
       ${field('What does the business do?', 'activity', d.activity || C.curBiz()?.industry || '', { ph: 'Fashion design and retail of clothing', attrs: 'required maxlength="160"' })}
@@ -352,7 +353,7 @@ function newFlow(B, f, step) {
       ${select('State', 'state', [['', 'Choose a state'], ...NG_STATES.map((x) => [x, x])], toState(a.state || C.curBiz()?.state || ''))}
       <div class="ob1-row">${field('Business email', 'email', d.email || C.D.user.email, { type: 'email', attrs: 'maxlength="120"' })}${field('Phone', 'phone', d.phone || C.D.profile.phone || '', { type: 'tel', attrs: 'maxlength="20"' })}</div>
       ${co ? `<div class="sc1">${(() => { const cur = Number(d.share_capital) || 1000000; const opts = [...new Set([...SC_OPTS, cur])].sort((a, b) => a - b); return `<label class="k-field"><span>Share capital</span><span class="k-box"><select name="share_capital" required data-sc>${opts.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${N(v)}${scExtra(v) ? ` · adds ${N(scExtra(v))}` : ' · included'}</option>`).join('')}</select>${ic('Chevron down', 16)}</span><small class="k-hint" data-scw>In words: ${nairaWords(cur)}</small></label>`; })()}
-        <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>${bankBlock(d.bank_account)}`);
+        <div class="sc1-x"><b>What is share capital?</b><p>It’s the total value of shares your company can give its owners. It decides each shareholder’s percentage, and it’s the most the owners can be asked to put in if the company can’t pay its debts. Most small companies start with ₦1,000,000. Some banks and government contracts ask for more.</p><p>₦1,000,000 is included in the price. Each extra ₦1,000,000 adds ₦20,000.</p></div></div>` : ''}</div>${bankBlock(d.bank_account, C.docsFor === f?.id ? C.docsCache : [])}`);
   }
   if (step === 'people') {
     const ds = d.directors || [];
@@ -455,7 +456,7 @@ function bindFlow(B, f, step, S) {
     }
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
-    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; if (d.bank_account?.want) { if (!d.bank_account.bank) return 'Pick a bank for your business account, or choose Not now.'; if (!/^\d{11}$/.test(d.bank_account.bvn || '')) return 'Type your 11-digit BVN for the bank account.'; } }
+    if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; if (d.bank_account?.want) { if (!d.bank_account.bank) return 'Pick a bank for your business account, or choose Not now.'; if (d.bank_account.bvn && !/^\d{11}$/.test(d.bank_account.bvn)) return 'A BVN has 11 digits. Check it, or leave it empty and add it later.'; } }
     if (step === 'people') {
       const m2 = checkPeople(d.directors || [], f?.filing_slug === 'company'); if (m2) return m2;
       if (d.secretary?.kind === 'other' && (!d.secretary.name || !d.secretary.phone || !d.secretary.address)) return 'Add the company secretary’s name, phone and address, or untick “Add a company secretary”.';
@@ -516,8 +517,18 @@ function bindFlow(B, f, step, S) {
     fm.querySelectorAll('[data-addp]').forEach((b) => b.addEventListener('click', () => open(null, b.dataset.addp)));
     fm.querySelectorAll('[data-editp]').forEach((b) => b.addEventListener('click', () => open(Number(b.dataset.editp))));
   }
-  fm.querySelectorAll('[name=ba]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-bawrap]'); const no = fm.querySelector('[name=ba]:checked')?.value === 'no'; if (w) w.hidden = no; const bv = fm.querySelector('[name=ba_bvn]'); if (bv) bv.required = !no; }));
+  fm.querySelectorAll('[name=ba]').forEach((r) => r.addEventListener('change', () => { const w = fm.querySelector('[data-bawrap]'); const no = fm.querySelector('[name=ba]:checked')?.value === 'no'; if (w) w.hidden = no; }));
   fm.querySelector('[name=ba_bvn]')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11); });
+  fm.querySelector('[data-bablock]')?.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, 'Proof of address', b)));
+  fm.querySelector('[data-bapoa]')?.addEventListener('change', (e) => busy(async () => {
+    const file = e.target.files?.[0]; if (!file || !f) return;
+    const doc = await uploadPoa(f, file);
+    C.docsCache = [...(C.docsCache || []).filter((x) => x.kind !== 'proof_address'), doc]; C.docsFor = f.id;
+    // Keep what was typed on this step before redrawing.
+    const fd = new FormData(fm);
+    if (fd.has('ba')) f.data.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: String(fd.get('ba_bank') || ''), bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') };
+    C.render();
+  }));
   // uploads
   if (step === 'ids') {
     fm.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => viewDoc(b.dataset.open, b.dataset.oname || 'Document', b)));
@@ -574,12 +585,36 @@ function bindFlow(B, f, step, S) {
 // Partner banks for the business account we open once the registration is approved (same list as Bank accounts).
 const REG_BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'], ['moniepoint', 'Moniepoint', 'Opens in 1 day. Free POS available.', 'bank-moniepoint'], ['sterling', 'Sterling', 'Opens in about 2 days. Free.', 'bank-sterling'], ['uba', 'UBA', 'Opens in about 3 days. Free.', 'bank-uba'], ['premiumtrust', 'PremiumTrust', 'Opens in 1 to 2 days. Free.', 'bank-premiumtrust']];
 const bankName = (k) => REG_BANKS.find((b) => b[0] === k)?.[1] || k || '';
-function bankBlock(ba = {}) {
+// Uploads the proof of address to the vault and replaces any earlier one for this registration.
+async function uploadPoa(f, file) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Files up to 10 MB.');
+  const uid = f.owner_id || C.D.user.id;
+  const path = `${uid}/${f.id}/proof_address-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
+  const r1 = await C.sb.storage.from('enc-vault').upload(path, file, { contentType: file.type, upsert: false }); if (r1.error) throw r1.error;
+  const { data: doc, error } = await C.sb.from('enc_documents').insert({ owner_id: uid, business_id: f.business_id, filing_id: f.id, folder: 'Bank account', name: 'Proof of address', path, size_bytes: file.size, mime: file.type, kind: 'proof_address' }).select('*').single();
+  if (error) throw error;
+  const { data: old } = await C.sb.from('enc_documents').select('id, path').eq('filing_id', f.id).eq('kind', 'proof_address').neq('id', doc.id);
+  for (const o of old || []) { await C.sb.from('enc_documents').delete().eq('id', o.id); if (o.path) await C.sb.storage.from('enc-vault').remove([o.path]); }
+  await C.sb.rpc('enc_bank_details', { p_filing: f.id, p_bvn: null });
+  return doc;
+}
+// Proof of address for the bank (utility bill, tenancy agreement or bank statement, last 3 months). Optional:
+// neither the BVN nor this holds up the registration; we email for whatever is missing after payment.
+const baPoa = (docs) => (docs || []).filter((x) => x.kind === 'proof_address').slice(-1)[0];
+function baPoaRow(doc) {
+  const inp = '<input type="file" accept="image/*,application/pdf" data-bapoa>';
+  return `<div class="dr1" data-docrow><span class="ic">${ic('File text', 18)}</span><span class="c"><b>Proof of address</b><small>${doc ? `Uploaded ${dm(doc.created_at)}` : 'Utility bill, tenancy agreement or bank statement from the last 3 months. Optional.'}</small></span>${doc ? `<span class="acts2">${ic('Check circle', 18, 'ok')}<button type="button" class="k-btn ghost sm" data-open="${esc(doc.path)}" data-oname="Proof of address">Open</button><label class="k-btn ghost sm" style="cursor:pointer">Replace${inp}</label></span>` : `<label class="k-btn secondary md" style="cursor:pointer">Upload${inp}</label>`}</div>`;
+}
+function bankBlock(ba = {}, docs = []) {
   const want = ba.want !== false;
+  // A banker filing for their customer: their own bank is picked to start with.
+  if (!ba.bank) { const own = (marketer()?.banks || []).find((k) => REG_BANKS.some((b) => b[0] === k)); if (own) ba = { ...ba, bank: own }; }
   return `<div class="cd2" data-bablock><p class="q">Business bank account</p><p class="lead">Open a business account as soon as you’re registered. We send your certificate and details to the bank, so there’s no branch visit for most banks. Free.</p>
     <div class="k-tiles"><label class="k-tile"><input type="radio" name="ba" value="yes"${want ? ' checked' : ''}>${ic('Bank', 18)}Yes, open one</label><label class="k-tile"><input type="radio" name="ba" value="no"${want ? '' : ' checked'}>${ic('Close', 18)}Not now</label></div>
     <div class="k-stack" data-bawrap${want ? '' : ' hidden'}>${REG_BANKS.map(([k, t, sub, img]) => `<label class="k-ocard"><input type="radio" name="ba_bank" value="${k}"${(ba.bank || '') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
-      ${field('Your BVN', 'ba_bvn', ba.bvn || '', { attrs: `inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"${want ? ' required' : ''}`, hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. The bank checks it with NIBSS. Only Queen and the bank see it.' })}</div></div>`;
+      ${field('Your BVN (optional)', 'ba_bvn', ba.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"', hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. Only Queen and the bank see it.' })}
+      ${baPoaRow(baPoa(docs))}
+      ${note('Info', 'You can pay and start your registration without these. If anything is missing, we’ll email you for it, and the bank gets in touch once your registration is approved.')}</div></div>`;
 }
 function regSections(d, co, docs, sec, files = false) {
   const ds = d.directors || [];
@@ -599,7 +634,7 @@ function regSections(d, co, docs, sec, files = false) {
   };
   return `${sec(co ? 'Company name' : 'Business name', 'name', `${dt('First choice', esc(d.names?.[0] || '—'))}${d.names?.[1] ? dt('Second choice', esc(d.names[1])) : ''}${dt('Type', co ? 'Private company limited by shares' : 'Business name')}`)}
       ${sec('Business details', 'details', `${dt('What it does', esc(d.activity || '—'))}${d.description ? dt('Description', esc(d.description)) : ''}${dt('Registered address', esc(fullAddr(d.address) || '—'))}${dt('Business email', esc(d.email || '—'))}${dt('Phone', esc(d.phone || '—'))}${co ? dt('Share capital', `${esc(N(tot))}<br><small class="rv1-w2">${esc(nairaWords(tot))}</small>`) : ''}`)}
-      ${sec('Business bank account', 'details', d.bank_account?.want ? `${dt('Bank', esc(bankName(d.bank_account.bank) || '—'))}${dt('BVN', esc(mask(d.bank_account.bvn)))}${dt('When', 'Opened after your registration is approved')}` : dt('Business account', d.bank_account ? 'Not now' : '—'))}
+      ${sec('Business bank account', 'details', d.bank_account?.want ? `${dt('Bank', esc(bankName(d.bank_account.bank) || '—'))}${dt('BVN', d.bank_account.bvn ? esc(mask(d.bank_account.bvn)) : '<span class="rv1-m">Add later</span>')}${dt('Proof of address', baPoa(docs) ? (files ? `Uploaded <button class="k-btn ghost sm" type="button" data-open="${esc(baPoa(docs).path)}">Open</button>` : 'Uploaded') : '<span class="rv1-m">Add later</span>')}${dt('When', 'The bank opens it once your registration is approved')}` : dt('Business account', d.bank_account ? 'Not now' : '—'))}
       ${sec(co ? 'Directors and shareholders' : 'Proprietors', 'people', `${ds.map(person).join('') || '<p class="lead">No one added yet.</p>'}${co ? dt('Shares given out', `${sharesTotal(ds)}%`) + dt('Company secretary', esc(secOf(d.secretary) ? (d.secretary.kind === 'director' ? `${pname(ds.find((p) => p.id === d.secretary.person_id) || {}) || 'A director'} (director)` : `${d.secretary.name}${d.secretary.phone ? ', ' + d.secretary.phone : ''}`) : 'None added')) + dt('Witness', d.witness?.by === 'own' ? esc(`${d.witness.name}, ${d.witness.occupation}`) : '<span class="vf1-i">Encirco witness <span class="vf1-t">Verified</span></span>') : ''}`)}`;
 }
 
@@ -644,6 +679,35 @@ function timeline(f, nc) {
   ];
 }
 
+// On a paid registration that asked for a business account: what the bank still needs, with a place to add it.
+function bankNeeds(f, x) {
+  const ba = f.data?.bank_account;
+  if (!ba?.want || f.status === 'draft' || !['company', 'business-name'].includes(f.filing_slug)) return '';
+  const poa = baPoa(x?.docs);
+  if (ba.bvn && poa) return `<div class="cd2" data-bankneeds><div class="av2"><span><b>${esc(bankName(ba.bank))} business account</b></span><span class="k-pill ok">Details sent</span></div><small style="color:var(--text-secondary)">${esc(bankName(ba.bank))} has your BVN and proof of address. They’ll get in touch to open the account once your registration is approved.</small></div>`;
+  return `<form class="cd2" data-bankneeds novalidate><p class="q" style="margin:0">${esc(bankName(ba.bank))} business account: still needed</p><p class="lead" style="margin:0">Add these so ${esc(bankName(ba.bank))} can open your account as soon as you’re registered. They don’t hold up your registration.</p>
+    ${ba.bvn ? dt('BVN', `•••••••${esc(String(ba.bvn).slice(-4))}`) : `${field('Your BVN', 'bvn', '', { attrs: 'inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"', hint: 'The 11-digit BVN of the person who will sign on the account.' })}<div class="acts1" style="margin:0"><span class="sp"></span><button class="k-btn brand md" type="submit">Save BVN</button></div>`}
+    ${baPoaRow(poa)}<p class="k-err" role="alert" data-err></p></form>`;
+}
+function bindBankNeeds(f) {
+  const fm = document.querySelector('form[data-bankneeds]'); if (!fm) return;
+  const err = (m) => { fm.querySelector('[data-err]').textContent = m || ''; };
+  const done = (msg) => { delete C.extra[f.id]; C.toast(msg); C.render(); };
+  fm.bvn?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11); });
+  fm.addEventListener('submit', async (e) => {
+    e.preventDefault(); err('');
+    const bvn = fm.bvn?.value || '';
+    if (!/^\d{11}$/.test(bvn)) return err('Type the 11-digit BVN.');
+    const { data, error } = await C.sb.rpc('enc_bank_details', { p_filing: f.id, p_bvn: bvn });
+    if (error) return err(C.friendly(error));
+    f.data = { ...(f.data || {}), bank_account: data || { ...f.data.bank_account, bvn } };
+    done(`BVN saved. We’ve passed it to ${bankName(f.data.bank_account.bank)}.`);
+  });
+  fm.querySelector('[data-bapoa]')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    try { await uploadPoa(f, file); done('Proof of address uploaded.'); } catch (ex) { err(C.friendly(ex)); }
+  });
+}
 function record(B, f, tab, cfg) {
   const name = cfg.name(f), co = f.filing_slug === 'company';
   const X = C.extra?.[f.id];
@@ -660,7 +724,7 @@ function record(B, f, tab, cfg) {
   let body = '';
   if (T === 'overview') {
     const due = f.payment_status === 'awaiting' && Number(f.amount_ngn) > 0;
-    body = `${due ? `<div class="cd2"><div class="av2"><span style="color:var(--text-secondary)">Total, all in</span><span>${N(f.amount_ngn)}</span></div><small style="color:var(--text-secondary)">Includes VAT and any government fees. ${C.D.payMode === 'test' ? 'Test mode: no real money is taken.' : ''}</small><a class="k-btn secondary md" href="${B}${f.id}/submission/" data-link style="align-self:flex-start">Check what you sent before paying</a></div>` : ''}${C.payBox(f)}${queryCards(x.fq || [])}${q && !(x.fq || []).length ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
+    body = `${bankNeeds(f, x)}${due ? `<div class="cd2"><div class="av2"><span style="color:var(--text-secondary)">Total, all in</span><span>${N(f.amount_ngn)}</span></div><small style="color:var(--text-secondary)">Includes VAT and any government fees. ${C.D.payMode === 'test' ? 'Test mode: no real money is taken.' : ''}</small><a class="k-btn secondary md" href="${B}${f.id}/submission/" data-link style="align-self:flex-start">Check what you sent before paying</a></div>` : ''}${C.payBox(f)}${queryCards(x.fq || [])}${q && !(x.fq || []).length ? `<div class="bnr">${ic('Warning circle', 20)}<span class="c"><b>${esc(cfg.queryTitle)}</b><small>${esc(cfg.queryDue || 'Reply within 30 days to keep your application moving.')}</small></span><a class="k-btn brand md" href="${B}${f.id}/reply/" data-link>Respond</a></div>${f.query_text ? `<div class="qb1"><b>${esc(cfg.queryFrom)}</b><p>${esc(f.query_text)}</p>${f.data?.query_suggestion ? `<small>We suggest: ${esc(f.data.query_suggestion)}</small>` : ''}</div>` : ''}` : ''}
       <h2>Progress</h2><div class="pg1">${tl.map(([s, t, sub]) => `<div class="${s}"><span class="ln"><span class="dot"></span><span class="bar"></span></span><span><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
       <h2>Activity</h2>${act.slice(0, 5).map((a) => `<div class="av2"><span>${esc(a.t)}</span><small>${dm(a.at, true)}</small></div>`).join('') || '<p class="em1">Updates from Queen and the Corporate Affairs Commission appear here.</p>'}`;
   } else if (T === 'submission') {
@@ -684,6 +748,7 @@ function record(B, f, tab, cfg) {
       ${cfg.people && ds.length ? `<h3>Properties</h3><h4>${co ? 'Directors' : 'Proprietors'}</h4>${ds.map((p) => `<div class="ppl"><span class="av1 s28">${esc(C.initials(pname(p)))}</span><span><b>${esc(pname(p))}</b><small>${esc(roleLine(p, co))}</small></span></div>`).join('')}<hr style="border:0;height:1px;background:var(--border-subtle);margin:0">` : ''}
       <h4>Details</h4>${cfg.props(f).map(([k, v]) => dt(k, esc(v))).join('')}${dt('Paid', f.payment_status === 'paid' ? `${N(f.amount_ngn)}${f.paid_at ? ' on ' + dm(f.paid_at) : ''}` : 'Not yet')}</aside></div>`,
     bind: () => {
+      bindBankNeeds(f);
       bindQueryCards(document, C, {
         upload: async (file) => {
           const path = `${C.D.user.id}/${f.id}/query-${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;

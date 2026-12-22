@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
       if (!u) throw new ApiError(401, "authentication_error", "invalid_token", "Your session has expired. Sign in to the Partner portal again.");
       const want = req.headers.get("encirco-partner") || "";
       const { data: mems } = await db.from("enc_partner_members").select("partner_id, enc_partners(id, name, kind, status)").eq("user_id", u.id);
-      const m = (mems || []).filter((x: Any) => x.enc_partners?.kind === "reseller").find((x: Any) => !want || x.partner_id === want);
+      const m = (mems || []).filter((x: Any) => ["reseller", "bank"].includes(x.enc_partners?.kind)).find((x: Any) => !want || x.partner_id === want);
       if (!m) throw new ApiError(403, "permission_error", "not_a_marketer", "Only Encirco referral partners can file from the Partner portal.");
       if (m.enc_partners.status !== "active") throw new ApiError(403, "permission_error", "partner_paused", "Your referral account is paused. Contact Encirco.");
       ctx = { partner: m.enc_partners, key: { id: null, scopes: ["full"], env: "live" }, live: true, owner: u.id, rid: id, user: u.id, app: "Partner portal", portal: true };

@@ -447,7 +447,25 @@ export async function deliver(w: Any, evt: Any) {
   }
   return { ok, status };
 }
+// Business account requests for bank partners: account_request.created / account_request.updated.
+// Documents go out as signed links that work for 7 days.
+async function handoffEvent(body: Any) {
+  const { data: h } = await db.from("enc_handoffs").select("*").eq("id", body.handoff_id).maybeSingle();
+  if (!h) return;
+  const d: Any = h.data || {};
+  const live = d.livemode !== false;
+  const documents = await Promise.all((Array.isArray(d.documents) ? d.documents : []).map(async (x: Any) => ({
+    name: x.name, kind: x.kind, url: x.path ? (await db.storage.from("enc-vault").createSignedUrl(x.path, 7 * 86400)).data?.signedUrl || null : null,
+  })));
+  const { documents: _docs, livemode: _lm, bank_key: _bk, ...rest } = d;
+  const type = String(body.type || "account_request.updated");
+  const evt: Any = { id: "evt_" + crypto.randomUUID().replace(/-/g, "").slice(0, 24), object: "event", api_version: API_VERSION, type, created: Math.floor(Date.now() / 1000), livemode: live,
+    data: { object: { object: "account_request", id: h.ref, status: h.status, due_at: h.due_at, created_at: h.created_at, updated_at: h.updated_at, ...rest, documents } } };
+  const { data: hooks } = await db.from("enc_webhooks").select("*").eq("partner_id", h.partner_id).eq("active", true).eq("livemode", live);
+  await Promise.all((hooks || []).filter((w) => (w.events || []).some((x: string) => x === "*" || x === type || (x.endsWith(".*") && type.startsWith(x.slice(0, -1))))).map((w) => deliver(w, evt)));
+}
 export async function internalEvent(body: Any) {
+  if (body.handoff_id) return handoffEvent(body);
   const { data: f } = await db.from("enc_filings").select("*").eq("id", body.filing_id).maybeSingle();
   if (!f?.partner_id) return;
   let type = String(body.type || "");

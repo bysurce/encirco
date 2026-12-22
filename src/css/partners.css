@@ -354,3 +354,5 @@ a.pp-doc:hover{background:var(--pp-subtle)}
 .pp-env a[aria-checked="true"]{background:var(--pp-surface);color:var(--pp-t1);box-shadow:var(--pp-shadow)}
 /* Phones: the compact 26px buttons are too small to tap. */
 @media (max-width:760px){.pp-sbtn{height:36px;padding:0 12px;font-size:14px;border-radius:8px}}
+
+button.pp-doc{background:none;font-family:inherit;cursor:pointer}button.pp-doc:hover{border-color:var(--pp-t3,#999)}

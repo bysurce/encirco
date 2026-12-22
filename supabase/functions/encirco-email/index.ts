@@ -11,9 +11,10 @@
 //  - White body: 16/1.55 text, 15/22 medium subheads, check lists, a bordered summary box,
 //    a 36px pill accent button (14/20 regular), 13/18 grey footnote and a sign-off.
 //  - Footer: Delaware address and two underlined links.
+import { bankMail } from "./bank.ts";
+import { authHeader, verifyHook } from "./http.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
-import { Webhook } from "npm:standardwebhooks@1.0.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 // Created on first use, so the templates can be imported for previews without credentials.
@@ -183,7 +184,7 @@ async function send(msg: { to: string[]; subject: string; html: string; reply_to
   const res = await fetch("https://delivrie.io/api/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${key}`,
+      ...authHeader(key),
       "Content-Type": "application/json",
       ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
     },
@@ -789,6 +790,10 @@ async function dbEvent(e: { type: string; record: any; context?: any; kind?: str
       (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
       return;
     }
+    case "bank_lead":
+    case "bank_needs":
+    case "bank_unrouted":
+      return bankMail(e, { db, send, T, SITE, QUEEN, teamInboxes });
     default:
       throw new Error(`Unknown event ${e.type}`);
   }
@@ -821,7 +826,7 @@ Deno.serve(async (req) => {
     if (!hookSecret) return json({ error: { http_code: 500, message: "Email hook secret not configured" } }, 500);
     let payload: HookPayload;
     try {
-      payload = new Webhook(hookSecret.replace(/^v1,whsec_/, "")).verify(raw, headers) as HookPayload;
+      payload = verifyHook(hookSecret, raw, headers) as HookPayload;
     } catch {
       return json({ error: { http_code: 401, message: "Invalid signature" } }, 401);
     }

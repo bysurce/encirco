@@ -47,6 +47,9 @@ const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateStrin
 const pl = (n, w) => `${N(n)} ${w}${n === 1 ? '' : 's'}`;
 const safeImg = (u) => (u && /^(https:\/\/|\/(?!\/))/.test(u) ? u : '');
 const KIND = { bank: 'Bank', reseller: 'Reseller', developer: 'Developer' };
+// The banks a customer can pick for their business account (same keys as the registration form).
+const BANKS = [['gtbank', 'GTBank'], ['moniepoint', 'Moniepoint'], ['sterling', 'Sterling'], ['uba', 'UBA'], ['premiumtrust', 'PremiumTrust']];
+const bankChecks = (on = []) => `<div style="display:flex;flex-wrap:wrap;gap:8px 16px">${BANKS.map(([k, t]) => `<label class="opp-chk"><input type="checkbox" name="banks" value="${k}"${on.includes(k) ? ' checked' : ''}>${t}</label>`).join('')}</div>`;
 const HKIND = { bank_account: 'Business account', referral: 'Referral', api: 'API' };
 const HSTAT = { sent: 'Sent', opened: 'Opened', in_progress: 'In progress', needs_info: 'Needs info', done: 'Done', declined: 'Declined' };
 const MSG = { cms: 'Couldn’t save, editing the website from here needs the database update that’s waiting for approval.', partners: 'Couldn’t save, partners, handoffs and API keys need the database update that’s waiting for approval.' };
@@ -159,7 +162,8 @@ async function partners() {
       <label class="opp-f"><span>Name</span><div class="op-in"><input name="name" required maxlength="120" placeholder="Organisation name"></div></label>
       <label class="opp-f"><span>Contact email</span><div class="op-in"><input name="email" type="email" maxlength="200" placeholder="Who we deal with"></div></label>
       <label class="opp-f"><span>Turnaround (banks, hours)</span><div class="op-in"><input name="sla" inputmode="numeric" value="48"></div></label>
-      <label class="opp-f"><span>Commission % (resellers)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 10"></div></label>
+      <label class="opp-f"><span>Commission % (resellers and banks)</span><div class="op-in"><input name="pct" inputmode="decimal" placeholder="e.g. 20"></div></label>
+      <div class="opp-f w2"><span>Banks served (banks only): business account requests for these go to this partner</span>${bankChecks()}</div>
       <div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-line b-sm" type="button" data-opp="toggle" data-t="opp-invite">Cancel</button><button class="b b-blue b-sm" type="submit">Add partner</button></div></form></div>` : '';
   const pw = (await q(sb.from('enc_payout_requests').select('id, partner_id, amount_ngn, created_at').eq('status', 'requested').order('created_at'))).rows || [];
   const waitBox = pw.length ? `<div class="op-card" style="margin-bottom:16px"><b>${pl(pw.length, 'payout request')} waiting</b>${pw.map((r) => `<div class="op-kv"><span><a href="${B()}partners/${r.partner_id}/" data-link>${esc(ps.find((y) => y.id === r.partner_id)?.name || 'Partner')}</a> · asked ${short(r.created_at)}</span><span>${money(r.amount_ngn)}</span></div>`).join('')}</div>` : '';
@@ -205,6 +209,7 @@ async function partner(id) {
     ${tbl([['Endpoint'], ['Events', 'hm'], ['Last delivery', 'hm'], ['Status']], w.rows.map((y) => { const d = dl.rows.find((z) => z.webhook_id === y.id); return `<tr>${td(url(y.url), 'mono')}${td(esc((y.events || []).join(', ') || 'All'), 'hm')}${td(d ? `${esc(d.status_code ?? '—')} · ${age(d.at)} ago` : '—', 'hm')}${td(y.active ? sp('g', 'Active') : sp('', 'Off'))}</tr>`; }), 'No webhooks. The partner adds these from the Partner portal.')}
     ${dl.rows.length ? `<h2 class="op-h2">Recent deliveries</h2>${tbl([['Event'], ['Endpoint', 'hm'], ['Response'], ['Time', 'hm'], ['When', 'hm']], dl.rows.map((d) => `<tr>${td(esc(d.event), 'mono')}${td(url(w.rows.find((y) => y.id === d.webhook_id)?.url), 'hm')}${td(d.status_code >= 200 && d.status_code < 300 ? sp('g', String(d.status_code)) : sp('r', String(d.status_code ?? 'No response')))}${td(d.duration_ms != null ? `${N(d.duration_ms)} ms` : '—', 'hm')}${td(when(d.at), 'hm')}</tr>`), '')}` : ''}
     ${x.kind === 'reseller' || c.rows.length ? `<h2 class="op-h2">Commission</h2>${tbl([['For'], ['Amount'], ['Status'], ['Date', 'hm']], c.rows.map((y) => `<tr>${td(esc(y.description || '—'))}${td(money(y.amount_ngn || 0))}${td(y.status === 'paid' ? sp('g', 'Paid') : y.status === 'approved' ? sp('b', 'Approved') : sp('a', 'Pending'))}${td(short(y.paid_at || y.created_at), 'hm')}</tr>`), 'No commission yet.')}` : ''}
+    ${x.kind === 'bank' ? `<h2 class="op-h2">Business account requests</h2><div class="op-card"><form class="opp-form" data-oppform="banks" data-id="${x.id}"><div class="opp-f w2"><span>Banks served</span>${bankChecks(x.banks || [])}<small style="font-size:12px;color:var(--m)">When a customer picks one of these for their business account and pays for the registration, the request comes here automatically. Their team is emailed, and their webhooks get account_request.created.</small></div><label class="opp-f"><span>Commission % on customers they refer or file for</span><div class="op-in"><input name="pct" inputmode="decimal" value="${x.commission_pct ?? ''}" placeholder="e.g. 20"></div></label>${ad ? '<div class="opp-acts w2"><p class="opp-msg" data-oppmsg hidden></p><button class="b b-blue b-sm" type="submit">Save</button></div>' : ''}</form></div>` : ''}
     ${x.kind === 'bank' || h.rows.length ? `<h2 class="op-h2">Handoffs</h2>${tbl([['Ref'], ['Customer'], ['Sent', 'hm'], ['Status']], h.rows.map((y) => `<tr data-href="${B()}handoffs/${y.id}/">${td(esc(y.ref), 'mono')}${td(esc(hCust(y)), 'k')}${td(when(y.created_at), 'hm')}${td(hPill(y))}</tr>`), 'No handoffs to this partner yet.')}` : ''}`, 'opp');
 }
 
@@ -336,11 +341,23 @@ async function save(fm) {
     const name = String(fd.get('name') || '').trim(); if (!name) throw local('Add the partner’s name.');
     const kind = String(fd.get('kind')); const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'partner'}-${crypto.getRandomValues(new Uint16Array(1))[0].toString(36)}`;
     const pct = String(fd.get('pct') || '').trim();
-    const row = { kind, name, slug, status: 'invited', contact_email: String(fd.get('email') || '').trim() || null, sla_hours: kind === 'bank' ? int(fd.get('sla')) || 48 : null, commission_pct: kind === 'reseller' && pct ? Number(pct) : null };
+    const row = { kind, name, slug, status: 'invited', contact_email: String(fd.get('email') || '').trim() || null, sla_hours: kind === 'bank' ? int(fd.get('sla')) || 48 : null, commission_pct: ['reseller', 'bank'].includes(kind) && pct ? Number(pct) : null, banks: kind === 'bank' ? fd.getAll('banks').map(String) : [] };
     if (row.commission_pct != null && !(row.commission_pct >= 0 && row.commission_pct <= 100)) throw local('Commission is a percentage from 0 to 100.');
     const [p] = await must(sb.from('enc_partners').insert(row).select('id'));
     await audit(`Partner added · ${name} (${KIND[kind]})`, null, 'Partners');
     W.oppGo = `${B()}partners/${p.id}/`; return;
+  }
+  if (k === 'banks') {
+    const pct = String(fd.get('pct') || '').trim();
+    const patch = { banks: fd.getAll('banks').map(String), commission_pct: pct ? Number(pct) : null };
+    if (patch.commission_pct != null && !(patch.commission_pct >= 0 && patch.commission_pct <= 100)) throw local('Commission is a percentage from 0 to 100.');
+    // One partner per bank, so a request never goes to two places.
+    const taken = P.partners.filter((y) => y.id !== id && y.kind === 'bank' && (y.banks || []).some((b) => patch.banks.includes(b)));
+    if (taken.length) throw local(`${taken[0].name} already serves ${BANKS.filter(([b]) => (taken[0].banks || []).includes(b) && patch.banks.includes(b)).map(([, t]) => t).join(', ')}. Take it off them first.`);
+    await must(sb.from('enc_partners').update(patch).eq('id', id).select('id'));
+    const nm = P.partners.find((y) => y.id === id)?.name || 'partner';
+    P.partners = P.partners.map((y) => (y.id === id ? { ...y, ...patch } : y));
+    return audit(`Banks served by ${nm}: ${patch.banks.map((b) => BANKS.find(([k2]) => k2 === b)?.[1] || b).join(', ') || 'none'}`, null, 'Partners');
   }
   if (k === 'key') {
     const name = String(fd.get('name') || '').trim(); if (!name) throw local('Name the key so you know where it’s used.');

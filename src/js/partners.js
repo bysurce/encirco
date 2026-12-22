@@ -171,7 +171,8 @@ codeForm.addEventListener('submit', async (e) => {
 const KINDS = {
   bank: {
     label: 'Bank', home: 'requests',
-    nav: [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], ['reports', 'Reports', 'book'], ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
+    // Bankers also register businesses for their customers (with the account included) and earn on referrals, like marketers.
+    nav: [['requests', 'Requests', 'list'], ['opened', 'Accounts opened', 'check-circle'], ['kyc', 'KYC packs', 'shield'], null, ['filings', 'Filings', 'list'], ['new', 'New filing', 'plus'], ['commissions', 'Referrals', 'wallet'], null, ['webhooks', 'Webhooks & logs', 'link'], ['reports', 'Reports', 'book'], ['team', 'Team', 'users-blue'], ['settings', 'Settings', 'settings']],
   },
   reseller: {
     label: 'Reseller', home: 'dashboard',
@@ -536,7 +537,7 @@ async function bankDetail(ref) {
   const d = D(h);
   const kyc = safeUrl(d.kyc_pack_url);
   const ev = await sb.from('enc_handoff_events').select('id, actor_kind, actor_name, title, detail, at').eq('handoff_id', h.id).order('at', { ascending: false });
-  const kv = [['Registered name', d.registered_name || d.company_name], ['RC number', d.rc_number], ['Registered on', d.registered_on ? day(d.registered_on) : null], ['Registered address', d.registered_address], ['Nature of business', d.nature_of_business], ['TIN', d.tin], ['Expected turnover', d.turnover], ['Account requested', d.account_type || d.product], ['Requested by', d.requested_by]].filter(([, x]) => x != null && x !== '');
+  const kv = [['Registered name', d.registered_name || d.company_name], ['Type', d.entity], ['Registration', d.registration], ['RC number', d.rc_number], ['Registered on', d.registered_on ? day(d.registered_on) : null], ['Registered address', d.registered_address], ['Nature of business', d.nature_of_business], ['TIN', d.tin], ['Expected turnover', d.turnover], ['Account requested', d.account_type || d.product], ['Requested by', d.requested_by], ['Phone', d.contact_phone], ['Email', d.contact_email], ['Signatory BVN', d.bank_key ? d.signatory_bvn || 'Not yet, the customer adds it later' : d.signatory_bvn], ['Proof of address', d.bank_key ? (d.proof_of_address ? 'In the documents below' : 'Not yet, the customer adds it later') : null]].filter(([, x]) => x != null && x !== '');
   const dirs = Array.isArray(d.directors) ? d.directors : [];
   const docs = Array.isArray(d.documents) ? d.documents : [];
   v.innerHTML = `${pausedBanner()}
@@ -549,7 +550,7 @@ async function bankDetail(ref) {
         ${dirs.length ? `<div class="pp-card"><div class="pp-tbl-wrap"><table class="pp-tbl"><thead><tr><th>Director / signatory</th><th>BVN</th><th>NIN</th><th>Role</th><th>Verified</th></tr></thead><tbody>
           ${dirs.map((p) => `<tr><td>${esc(p.name || DASH)}</td><td>${mask(p.bvn)}</td><td>${mask(p.nin)}</td><td>${esc(p.role || DASH)}</td><td>${p.verified === true ? '<span class="pp-pill ok">Verified</span>' : p.verified === false ? '<span class="pp-pill warn">Not verified</span>' : DASH}</td></tr>`).join('')}
         </tbody></table></div></div>` : '<section class="pp-box"><h2>Directors &amp; signatories</h2><p class="note">No directors listed on this request.</p></section>'}
-        <section class="pp-box"><h2>Documents in the KYC pack</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
+        <section class="pp-box"><h2>Documents in the KYC pack</h2>${docs.length ? `<div class="pp-docs">${docs.map((x) => { const name = typeof x === 'string' ? x : x?.name || 'Document'; const u = safeUrl(x?.url); if (!u && x?.path) return `<button type="button" class="pp-doc" data-vault="${esc(x.path)}">${ic('file', 14)}${esc(name)}</button>`; return u ? `<a class="pp-doc" href="${esc(u)}" target="_blank" rel="noopener">${ic('file', 14)}${esc(name)}</a>` : `<span class="pp-doc">${ic('file', 14)}${esc(name)}</span>`; }).join('')}</div>` : '<p class="note">No documents attached yet.</p>'}</section>
       </div>
       <div class="r">
         ${actionCard(h, ev.data || [])}
@@ -608,6 +609,13 @@ async function setStatus(h, status, title, detail, dataPatch) {
 function bindDetail(h) {
   const v = view();
   const again = () => bankDetail(h.ref);
+  $$('[data-vault]', v).forEach((b) => b.addEventListener('click', async () => {
+    const w = window.open('', '_blank');
+    const { data, error } = await sb.storage.from('enc-vault').createSignedUrl(b.dataset.vault, 600);
+    if (error || !data?.signedUrl) { w?.close(); return alertMsg({ message: 'Couldn’t open that document. Try again, or message Encirco.' }); }
+    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+    sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'partner', actor_name: actor(), title: 'Document opened', detail: b.textContent.trim() }).then(() => {});
+  }));
   $('[data-kyc]', v)?.addEventListener('click', () => { sb.from('enc_handoff_events').insert({ handoff_id: h.id, actor_kind: 'partner', actor_name: actor(), title: 'KYC pack downloaded' }).then(() => {}); });
   $$('[data-set]', v).forEach((b) => b.addEventListener('click', async () => {
     const m = $('[data-act-msg]', v);
@@ -1292,7 +1300,9 @@ async function devWallet() {
 // ======================================================================
 // Developer · PP7 Webhooks & logs
 // ======================================================================
-const EVENTS = ['incorporation.submitted', 'incorporation.paid', 'incorporation.filed', 'incorporation.action_required', 'incorporation.registered', 'incorporation.rejected', 'query.created', 'query.answered', 'query.resolved', 'person.submitted'];
+const API_EVENTS = ['incorporation.submitted', 'incorporation.paid', 'incorporation.filed', 'incorporation.action_required', 'incorporation.registered', 'incorporation.rejected', 'query.created', 'query.answered', 'query.resolved', 'person.submitted'];
+const BANK_EVENTS = ['account_request.created', 'account_request.updated'];
+const eventsFor = () => (S.p?.kind === 'bank' ? BANK_EVENTS : API_EVENTS);
 let logQuery = '';
 let openDelivery = null;
 async function devWebhooks() {
@@ -1317,11 +1327,11 @@ async function devWebhooks() {
     <section class="pp-box"><div class="hd"><h2>Endpoints</h2></div>
       <form class="pp-form-inline pp-fields" data-hook-form hidden novalidate style="border-top:0;padding-top:0">
         <label><span>Endpoint URL</span><input class="pp-in pp-mono" name="url" type="url" placeholder="https://example.com/encirco/webhooks" autocomplete="off"></label>
-        <fieldset style="border:0;margin:0;padding:0" class="pp-fields"><legend class="pp-strong" style="font-size:13px;margin-bottom:6px">Events</legend><div class="pp-checks">${EVENTS.map((e) => `<label><input type="checkbox" name="ev" value="${e}" checked><span class="pp-mono">${e}</span></label>`).join('')}</div></fieldset>
+        <fieldset style="border:0;margin:0;padding:0" class="pp-fields"><legend class="pp-strong" style="font-size:13px;margin-bottom:6px">Events</legend><div class="pp-checks">${eventsFor().map((e) => `<label><input type="checkbox" name="ev" value="${e}" checked><span class="pp-mono">${e}</span></label>`).join('')}</div></fieldset>
         <p class="pp-msg"></p>
         <div class="pp-row"><button class="pp-sbtn acc" type="submit">Add endpoint</button><button class="pp-sbtn ghost" type="button" data-hook-cancel>Cancel</button></div>
       </form>
-      ${w.error ? failed(w.error) : !rows.length ? empty('link', 'No endpoints yet', 'Add an HTTPS endpoint and Encirco will POST to it when a registration is submitted, filed, needs something or is registered.') : rows.map((h) => `<div class="pp-hook" data-hook="${esc(h.id)}">${ic('link', 15)}<div class="t"><span class="u">${esc(h.url)}</span><span class="e">${h.livemode === false ? 'Test · ' : ''}${(h.events || []).map(esc).join(' · ') || 'No events'}</span><details class="pp-sec"><summary>Signing secret</summary><code class="pp-mono">${esc(h.secret || '')}</code></details><span class="e" hidden></span></div>${health(h)}<button class="pp-toggle" type="button" role="switch" aria-checked="${!!h.active}" aria-label="${h.active ? 'Pause' : 'Turn on'} ${esc(h.url)}" data-active></button><button class="pp-sbtn ghost danger" type="button" data-remove>Remove</button></div>`).join('')}
+      ${w.error ? failed(w.error) : !rows.length ? empty('link', 'No endpoints yet', S.p.kind === 'bank' ? 'Add an HTTPS endpoint and Encirco will POST each new business account request to it, and every update (BVN added, registration approved, documents ready).' : 'Add an HTTPS endpoint and Encirco will POST to it when a registration is submitted, filed, needs something or is registered.') : rows.map((h) => `<div class="pp-hook" data-hook="${esc(h.id)}">${ic('link', 15)}<div class="t"><span class="u">${esc(h.url)}</span><span class="e">${h.livemode === false ? 'Test · ' : ''}${(h.events || []).map(esc).join(' · ') || 'No events'}</span><details class="pp-sec"><summary>Signing secret</summary><code class="pp-mono">${esc(h.secret || '')}</code></details><span class="e" hidden></span></div>${health(h)}<button class="pp-toggle" type="button" role="switch" aria-checked="${!!h.active}" aria-label="${h.active ? 'Pause' : 'Turn on'} ${esc(h.url)}" data-active></button><button class="pp-sbtn ghost danger" type="button" data-remove>Remove</button></div>`).join('')}
       <p class="pp-msg" data-hooks-msg></p>
     </section>
     <div class="pp-filters"><h2 style="font-weight:400;font-size:16px;line-height:24px;letter-spacing:-0.5px;flex:1">Delivery log</h2><label class="pp-search">${ic('search', 14)}<input type="search" placeholder="Search event, status or ID" aria-label="Search deliveries" value="${esc(logQuery)}" data-q></label></div>
@@ -1421,7 +1431,7 @@ function settings() {
   const p = S.p;
   const rows = [['Workspace', p.name], ['Type', `${KINDS[p.kind].label} partner`], ['Status', { invited: 'Invited', active: 'Active', paused: 'Paused' }[p.status] || p.status], ['Contact email', p.contact_email]];
   if (p.kind === 'bank') rows.push(['Time to open target', `${Number(p.sla_hours) || 48} hours`]);
-  if (p.kind === 'reseller') rows.push(['Commission rate', p.commission_pct != null ? `${Number(p.commission_pct)}%` : null]);
+  if (p.kind === 'reseller' || (p.kind === 'bank' && p.commission_pct != null)) rows.push(['Commission rate', p.commission_pct != null ? `${Number(p.commission_pct)}%` : null]);
   view().innerHTML = `${head('Settings')}
     <div class="pp-cols"><div class="l">
       <section class="pp-box"><h2>Workspace</h2><dl class="pp-kv">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x || DASH)}</dd></div>`).join('')}</dl><p class="note">To change any of these, email ${DESK}.</p></section>
