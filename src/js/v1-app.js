@@ -141,7 +141,53 @@ const btn = (style, label, href, attrs = '') => (href ? `<a class="k-btn ${style
 const stat = (label, n, detail, href) => `<a class="k-stat" href="${href}" data-link><span>${label}</span><b>${n}</b><small>${detail}</small></a>`;
 const check = ({ icon, title, sub, done, href }) => `<a class="k-check${done ? ' done' : ''}" href="${href}" data-link><span class="k-ibox">${ic(icon, 20)}</span><span class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${done ? ic('Check circle solid', 22, 'ok') : '<span class="go">Start</span>'}</a>`;
 const perk = (icon, title, sub, right = '') => `<div><div class="row"><span class="bg">${ic(icon, 16)}</span>${right}</div><b>${title}</b><small>${sub}</small></div>`;
-const banner = (cls, icon, title, sub, btns) => `<div class="bn1 ${cls}"><span class="bdg">${ic(icon, 20)}</span><div class="c"><b>${title}</b><small>${sub}</small></div>${btns}</div>`;
+const bkey = (cls, title, key) => key || (['ok', 'promo'].includes(cls) ? 'b' + [...String(title)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36) : null);
+const banner = (cls, icon, title, sub, btns, key0) => ((key) => (key && store.get('enc-hide-' + key)) ? '' : `<div class="bn1 ${cls}"${key ? ` data-bnkey="${key}"` : ''}><span class="bdg">${ic(icon, 20)}</span><div class="c"><b>${title}</b><small>${sub}</small></div>${btns}${key ? `<button type="button" class="bn-x" data-bnx aria-label="Dismiss">${ic('Close', 18)}</button>` : ''}</div>`)(bkey(cls, title, key0));
+// Dismissed promo cards stay hidden on this device.
+document.addEventListener('click', (e) => { const x = e.target.closest?.('[data-bnx]'); if (!x) return; const b = x.closest('[data-bnkey]'); if (!b) return; store.set('enc-hide-' + b.dataset.bnkey, '1'); b.remove(); });
+
+// ---------- Home panels (Bonsai-style: one clear chart per panel, illustrated empty states) ----------
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const vizEmpty = (art, title, sub, cta) => `<div class="hv-empty">${art}<b>${title}</b><small>${sub}</small>${cta}</div>`;
+const ART_CAL = `<svg class="hv-art" viewBox="0 0 220 96" aria-hidden="true"><g fill="var(--bg-muted)">${[[8, 58], [44, 70], [80, 40], [116, 62], [152, 30], [188, 50]].map(([x, y]) => `<rect x="${x}" y="${y}" width="26" height="${92 - y}" rx="4"/>`).join('')}</g><path d="M21 64 L57 52 L93 30 L129 44 L165 18 L201 26" fill="none" stroke="var(--bg-accent)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/><circle cx="21" cy="64" r="4" fill="var(--bg-accent)"/><circle cx="201" cy="26" r="4" fill="var(--bg-accent)"/><line x1="0" y1="93" x2="220" y2="93" stroke="var(--border-default)"/></svg>`;
+const ART_FIL = `<svg class="hv-art" viewBox="0 0 220 96" aria-hidden="true"><line x1="22" y1="48" x2="198" y2="48" stroke="var(--border-default)" stroke-width="2"/><line x1="22" y1="48" x2="110" y2="48" stroke="var(--bg-accent)" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>${[22, 66, 110, 154, 198].map((x, i) => `<circle cx="${x}" cy="48" r="${i === 2 ? 9 : 7}" fill="${i < 2 ? 'var(--bg-accent)' : i === 2 ? 'var(--bg-surface)' : 'var(--bg-muted)'}" stroke="${i === 2 ? 'var(--bg-accent)' : 'none'}" stroke-width="3"/>`).join('')}<rect x="78" y="66" width="64" height="18" rx="9" fill="var(--bg-accent-subtle)"/></svg>`;
+// Deadlines from registered businesses: business names by 30 June each year; companies 18 months after incorporation, then yearly.
+function deadlines(fs) {
+  const now = new Date(), out = [];
+  for (const f of fs.filter((x) => x.status === 'approved' && ['company', 'business-name'].includes(x.filing_slug))) {
+    const reg = new Date(f.updated_at || f.created_at), nm = (D.biz.find((b) => b.id === f.business_id)?.name) || fTitle(f);
+    let due;
+    if (f.filing_slug === 'business-name') { due = new Date(Math.max(reg.getFullYear() + 1, now.getFullYear()), 5, 30); if (due < now) due = new Date(due.getFullYear() + 1, 5, 30); }
+    else { due = new Date(reg); due.setMonth(due.getMonth() + 18); while (due < now) due.setFullYear(due.getFullYear() + 1); }
+    out.push({ due, title: `Annual return, ${nm}`, href: `${BASE}registrations/${f.id}/` });
+  }
+  return out.sort((a, b) => a.due - b.due);
+}
+function calPanel(fs) {
+  const dl = deadlines(fs), now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
+  const head = `<div class="hd"><b>Compliance calendar</b><span>Next 6 months</span></div>`;
+  if (!dl.length) return `<section class="cd1 hv">${head}${vizEmpty(ART_CAL, 'Never miss a CAC deadline', 'Annual returns and renewals show here once your business is registered.', btn('secondary', 'Register your business', `${BASE}new/`))}</section>`;
+  const inWin = (d, m) => d.due.getFullYear() === m.getFullYear() && d.due.getMonth() === m.getMonth();
+  const counts = months.map((m) => dl.filter((d) => inWin(d, m)).length), max = Math.max(1, ...counts);
+  const bars = months.map((m, i) => `<div class="hv-bar${counts[i] ? ' on' : ''}"><span style="height:${counts[i] ? 20 + 70 * counts[i] / max : 6}%">${counts[i] ? `<i>${counts[i]}</i>` : ''}</span><small>${MON[m.getMonth()]}</small></div>`).join('');
+  const next = dl.slice(0, 2).map((d) => `<a class="hv-row" href="${d.href}" data-link><span class="hv-date"><b>${d.due.getDate()}</b><small>${MON[d.due.getMonth()]}</small></span><span class="t"><b>${esc(d.title)}</b><small>${Math.max(0, Math.round((d.due - now) / 864e5))} days left · we remind you before</small></span>${ic('Chevron right', 16)}</a>`).join('');
+  return `<section class="cd1 hv">${head}<div class="hv-chart">${bars}</div>${next}</section>`;
+}
+const STEPS = ['Paid', 'Checked', 'Filed', 'Approved'];
+function stepOf(f) {
+  if (f.status === 'approved') return 4;
+  if (f.status === 'in_review' || f.registry_ref) return 3;
+  if (f.data?.docs_checked) return 2;
+  if (f.payment_status === 'paid') return 1;
+  return 0;
+}
+function filPanel(fs) {
+  const open = fs.filter(OPEN).slice(0, 3);
+  const head = `<div class="hd"><b>Your filings</b><a href="${BASE}registrations/" data-link>See all</a></div>`;
+  if (!open.length) return `<section class="cd1 hv">${head}${vizEmpty(ART_FIL, 'Track every filing to the certificate', 'Pay, checks, filing with the CAC and approval, all in one place.', btn('secondary', 'Start a filing', `${BASE}new/`))}</section>`;
+  return `<section class="cd1 hv">${head}${open.map((f) => { const n = stepOf(f); return `<a class="hv-fil" href="${fHref(f)}" data-link><div class="r"><span class="t"><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</div><div class="hv-prog" role="img" aria-label="${n} of 4 steps done">${STEPS.map((s2, i) => `<span class="${i < n ? 'on' : ''}${i === n ? ' now' : ''}"><i></i><small>${s2}</small></span>`).join('')}</div></a>`; }).join('')}</section>`;
+}
 
 function checklist() {
   const b = curBiz(), mine = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
@@ -170,7 +216,7 @@ function home() {
   let top = '', perks = '';
   if (q) top = banner('warn', 'Alert', `A quick question about your filing for ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Answer the question', fHref(q))}`);
   if (p.slug === 'starter') {
-    top += banner('', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}upgrade/`)}`);
+    top += banner('promo', 'Arrow up circle', 'You are on Free. You pay for each filing as you go.', 'Growth takes 10% off every filing, files your annual returns and includes 2 business emails, from ₦10,000 a month.', `${btn('ghost', 'Compare plans', '/pricing/')}${btn('brand', 'Upgrade', `${BASE}upgrade/`)}`);
     perks = perk('Ask', 'Compass', '20 questions a month on Free', '<span class="k-tag grey">Free</span>') + perk('File text', 'Pay per filing', P('company') ? `Company registration ${naira(P('company'))}, all in` : 'One price per filing, all in') + perk('Mail', 'Business email', '₦4,500 a mailbox a month on Free');
   } else if (p.slug === 'growth' && (p.trial || fresh)) {
     top += banner('ok', 'Check circle', `Welcome to Growth, ${esc(first(pr.full_name))}`, `${p.trial && p.ends ? `Your free trial runs until ${p.ends.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}Your 10% discount is on, and we will file the annual returns for ${esc(bizName(b))} before 30 Jun.`, btn('secondary', 'See what is included', '/pricing/'));
@@ -189,17 +235,15 @@ function home() {
   const up = fs.filter(OPEN).slice(0, 3);
   const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
   return `<div class="ct1">
-    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
+    <div class="hm-title"><div><p>${today}</p><h1>${greet()}, ${esc(first(pr.full_name) || 'there')}.</h1></div><div class="hm-acts">${btn('ghost', 'Share feedback', '', 'data-feedback')}${btn('brand', 'New registration', `${BASE}new/`)}</div></div>
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
+    <div class="hm-viz">${calPanel(fs)}${filPanel(fs)}</div>
     <div class="hm-cols">
       <section class="cd1" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map(check).join('')}</section>
-      <div class="hm-right">
-        <section class="cd1" aria-labelledby="cu-h"><div class="hd"><b id="cu-h">Coming up</b></div>${up.length ? up.map((f) => `<a class="cu1" href="${fHref(f)}" data-link><span><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</a>`).join('') : '<p class="em1">Nothing in progress yet. Filings you start show up here.</p>'}</section>
-        <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
-      </div>
+      <section class="cd1 r12" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
     </div>
   </div>`;
 }
