@@ -55,11 +55,11 @@ function locked(a) {
   const reg = b && D.filings.filter((f) => f.business_id === b.id && REG.includes(f.filing_slug) && f.status !== 'draft').sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
   const other = D.biz.find((x) => x.id !== b?.id && verified(x));
   let title, sub, acts;
-  if (b?.kyb_status === 'submitted') { title = `${name} opens once ${b.name} is verified`; sub = 'Queen is checking its CAC documents, usually within 1 working day. We’ll email you as soon as it’s done.'; acts = btn('brand', 'See verification status', `${BASE}add-business/${b.id}/`); }
+  if (b?.kyb_status === 'submitted') { title = `${name} opens once ${b.name} is verified`; sub = 'Queen is checking its CAC documents, usually within 1 working day. We’ll email you as soon as it’s done.'; acts = `${D.staff ? btn('brand', 'Review it in Ops', `${BASE}ops/kyb/${b.id}/`) : ''}${btn(D.staff ? 'secondary' : 'brand', 'See verification status', `${BASE}add-business/${b.id}/`)}`; if (D.staff) sub += ' You’re on the Encirco team, so you can review and approve it yourself in Ops.'; }
   else if (b?.kyb_status) { title = `Finish verifying ${b.name}`; sub = b.kyb_status === 'needs_info' ? `Queen needs one more thing: ${b.kyb_note || 'see the details'}` : b.kyb_status === 'rejected' ? `We couldn’t verify it yet. ${b.kyb_note || ''}` : `Add its RC or BN number, directors and CAC documents, then send it for verification. ${name} opens once it’s verified.`; acts = btn('brand', b.kyb_status === 'draft' ? 'Continue' : 'Fix and resend', `${BASE}add-business/${b.id}/`); }
   else if (reg) { title = `${name} opens once ${b.name} is registered`; sub = `${status(reg)[2]}. We’ll email you at every step.`; acts = btn('brand', 'See the registration', fHref(reg)); }
   else { title = `Register ${b ? b.name : 'your business'} to use ${name}`; sub = `${name} is for registered businesses. Register it with the Corporate Affairs Commission through Encirco, or if it’s already registered, add its CAC documents and Queen will verify it.`; acts = `${btn('brand', 'Register it', `${BASE}registrations/new/`)}${btn('secondary', 'Already registered? Add it', `${BASE}add-business/${b ? `?biz=${b.id}` : ''}`)}`; }
-  return `<div class="ct1"><div class="lk1"><span class="bg">${ic(icon, 28)}</span><span class="lk">${ic('Lock', 14)}For verified businesses</span><h1>${esc(title)}</h1><p>${esc(sub)}</p><small>${esc(name)}: ${esc(what)}.</small><div class="row">${acts}</div>${other ? `<button type="button" class="k-btn ghost md" data-pickbiz="${other.id}">Switch to ${esc(other.name)}</button>` : ''}</div></div>`;
+  return `<div class="ct1"><div class="lk1"><span class="bg">${ic(icon, 28)}</span><span class="lk">${ic('Lock', 14)}For verified businesses</span><h1>${esc(title)}</h1><p>${esc(sub)}</p><small>${esc(what)}.</small><div class="row">${acts}</div>${other ? `<button type="button" class="k-btn ghost md" data-pickbiz="${other.id}">Switch to ${esc(other.name)}</button>` : ''}</div></div>`;
 }
 const curBiz = () => D.biz.find((b) => b.id === store.get('enc-biz')) || D.biz[0] || null;
 const bizName = (b = curBiz()) => b?.name || 'your business';
@@ -680,6 +680,8 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installV
     if (fs.data) fs.data = fs.data.filter((x) => !x.owner_id || x.owner_id === D.user.id || myF.has(x.id));
   }
   D.profile = pr.data || {};
+  // Staff see a shortcut to review their own business verifications in the console.
+  if (!VA) sb.rpc('enc_is_staff').then((r) => { D.staff = r.data === true; }, () => {});
   D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
   // Directors invited to someone else's company can see it even before setting up their own Encirco.
   const dirBiz = (bz.data || []).filter((x) => x.owner_id && x.owner_id !== D.user.id);
