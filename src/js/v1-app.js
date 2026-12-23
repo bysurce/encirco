@@ -142,8 +142,26 @@ function drawHead(crumbs) {
   const mob = !home ? `<a class="ah1-mb" href="${back}" data-link aria-label="Back">${ic('Arrow left', 20)}</a><span class="ah1-mt">${crumbs.map(([t, h], i) => `${i ? '<span class="sl">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</span><button class="ib1 ah1-more" type="button" data-search aria-label="More">${ic('More', 18)}</button>`
     : `<button class="ah1-mw" type="button" data-mswitch aria-label="Switch business" aria-expanded="false"><span class="sb1-lg">${cb?.logo_url ? `<img src="${esc(cb.logo_url)}" alt="">` : esc(initials(cb?.name || D.profile?.workspace_name || D.profile?.full_name))}</span><b>${esc(cb?.name || D.profile?.workspace_name || 'Your workspace')}</b>${ic('Chevron down', 14)}</button>`;
   head.classList.toggle('inner', !home);
+  // Plan nudge, like Bonsai's top bar: a button by the icons and a strip under the header.
+  const pl = plan(), pf = D.profile || {}, left = pl.trial && pl.ends ? Math.max(1, Math.ceil((pl.ends - Date.now()) / 864e5)) : 0;
+  const ended = pl.slug === 'starter' && pf.trial_used;
+  const cta = VIEW_AS ? '' : pl.slug === 'starter'
+    ? `<a class="k-btn brand sm ah1-tr" href="${BASE}upgrade/" data-link>${ic(ended ? 'Arrow up circle' : 'Sparkle', 16)}${ended ? 'Upgrade' : 'Start free trial'}</a>`
+    : pl.trial ? `<a class="ah1-tl" href="${BASE}settings/billing/" data-link>${esc(pl.name)} trial · ${left} day${left === 1 ? '' : 's'} left</a>` : '';
+  const key = `enc-hide-plbar-${pl.slug}-${pl.trial ? 'trial' : ended ? 'ended' : 'none'}`;
+  const until = Number(store.get(key) || 0);
+  const msg = VIEW_AS || until > Date.now() ? ''
+    : pl.slug === 'starter' && !ended ? `You don’t have an active plan. <a href="${BASE}upgrade/" data-link>Start your 14-day free trial now</a>`
+    : ended ? `Your free trial has ended, so you’re on Free and pay for each filing. <a href="${BASE}upgrade/" data-link>Choose a plan</a>`
+    : pl.trial && left <= 3 ? `Your ${esc(pl.name)} trial ends in ${left} day${left === 1 ? '' : 's'}. <a href="${BASE}upgrade/" data-link>Keep ${esc(pl.name)}</a>` : '';
+  let bar = document.querySelector('[data-plbar]');
+  if (msg) {
+    if (!bar) { bar = document.createElement('div'); bar.className = 'pb1'; bar.dataset.plbar = ''; bar.setAttribute('role', 'note'); head.after(bar); }
+    bar.innerHTML = `<p>${msg}</p><button type="button" class="pb1-x" aria-label="Hide for a week">${ic('Close', 16)}</button>`;
+    bar.querySelector('.pb1-x').onclick = () => { store.set(key, String(Date.now() + 7 * 864e5)); bar.remove(); };
+  } else bar?.remove();
   head.innerHTML = `<div class="ah1-m">${mob}</div><div class="ah1-bc"><button class="ib1 menu" type="button" data-openside aria-label="Open menu">${ic('Menu', 18)}</button>${crumbs.map(([t, h], i) => `${i ? '<span class="sl" aria-hidden="true">/</span>' : ''}${h ? `<a href="${h}" data-link>${esc(t)}</a>` : `<span>${esc(t)}</span>`}`).join('')}</div>
-    <div class="ah1-r"><button class="ib1 ms" type="button" data-search aria-label="Search">${ic('Search', 18)}</button><a class="ib1 hp" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
+    <div class="ah1-r">${cta}<button class="ib1 ms" type="button" data-search aria-label="Search">${ic('Search', 18)}</button><a class="ib1 hp" href="${BASE}support/" data-link aria-label="Help">${ic('Help', 18)}</a><a class="ib1" href="${BASE}new/" data-link aria-label="Start something new">${ic('Plus', 18)}</a><span style="position:relative"><button class="av1" type="button" data-me aria-haspopup="menu" aria-expanded="false" aria-label="Account">${esc(initials(name))}</button><div class="k-menu" role="menu" hidden data-memenu><a role="menuitem" href="${BASE}settings/" data-link>${ic('User', 16)}Account settings</a><button type="button" role="menuitem" data-signout>${ic('Log out', 16)}Log out</button></div></span></div>`;
 }
 
 // Phones: bottom tab bar (Figma App / Mobile / Tab bar): Home, Compass, Alerts, Email, Menu.
