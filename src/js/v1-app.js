@@ -681,7 +681,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installV
   }
   D.profile = pr.data || {};
   // Staff see a shortcut to review their own business verifications in the console.
-  if (!VA) sb.rpc('enc_is_staff').then((r) => { D.staff = r.data === true; }, () => {});
+  if (!VA) sb.rpc('enc_is_staff').then((r) => { D.staff = r.data === true; if (D.staff && document.querySelector('.lk1')) render(); }, () => {});
   D.personInvites = (Array.isArray(pinv?.data) ? pinv.data : []).filter((x) => x.status === 'invited');
   // Directors invited to someone else's company can see it even before setting up their own Encirco.
   const dirBiz = (bz.data || []).filter((x) => x.owner_id && x.owner_id !== D.user.id);
