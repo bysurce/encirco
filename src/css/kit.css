@@ -1769,3 +1769,8 @@ button.bk-d{cursor:pointer}button.bk-d:hover{background:#ededef}
 .bk-ai{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:14px 16px;border:1px solid #ececec;border-radius:8px;background:#fff}.bk-ai>b{font-size:14px;line-height:20px;font-weight:600}
 .bk-ai .r{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid #f2f2f2}.bk-ai .r span{font-size:14px;line-height:20px;font-weight:500}.bk-ai .r small,.bk-ai .h{margin:0;font-size:12px;line-height:16px;color:#616161}
 .bk-ai .a{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.bk-ai .st{margin:0;font-size:13px;line-height:19px;color:#616161}.bk-ai .st:empty{display:none}.bk-ai.done .st{color:#1d6b34}
+/* "Made with Encirco" (Figma 711:35916) */
+.made1{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px 0 15px;border:1px solid #ececec;border-radius:16px;background:#fff;color:#111;font-size:12px;line-height:16px;text-decoration:none;flex:none}
+.made1 span{color:#616161}.made1 svg{display:block}.made1:hover{border-color:#d4d4d4}.made1:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
+.ip1-made.made1{gap:7px;padding:0 14px 0 15px;font-size:12px;border-radius:16px}
+@media print{.made1{display:none!important}}

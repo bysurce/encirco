@@ -5,7 +5,7 @@
 import cfg from './config.js';
 import { ic } from './v1-icons.js';
 import { esc, ngn, priceTxt, len, dayKey, todayKey, tm, hm12, dYear, dLong, dShort, at, PLACES, placeName, placeMark, bgCss, bgIsPlain,
-  calHTML, monthOf, shiftMonth, ics, initials } from './book-shared.js';
+  calHTML, monthOf, shiftMonth, ics, initials, madeWith } from './book-shared.js';
 
 const $ = (s) => document.querySelector(s);
 const root = $('[data-root]'), wrap = $('[data-bg]');
@@ -35,7 +35,7 @@ function paint(page) {
   wrap.classList.toggle('photo', !bgIsPlain(bg));
   wrap.classList.toggle('dark', bg.card === 'dark');
 }
-const foot = (txt) => `<p class="bp-by${wrap.classList.contains('photo') ? ' pill' : ''}">${txt} <a href="/">Encirco</a></p>`;
+const foot = () => madeWith();
 const avatar = (pg, cls = '') => pg.logo ? `<img class="bp-av ${cls}" src="${esc(pg.logo)}" alt="">` : `<span class="bp-av ${cls}" aria-hidden="true">${esc(initials(pg.title))}</span>`;
 
 (async () => {
@@ -218,7 +218,7 @@ async function bookingPage(token) {
       : `<div class="bp-pop"><button type="button" class="bp-b sec" data-cal>${ic('Calendar check', 16)}Add to calendar</button></div><a class="bp-b ghost" href="/b/${encodeURIComponent(pg.slug)}/${encodeURIComponent(b.event_slug || '')}/?r=${encodeURIComponent(token)}"${b.event_slug ? '' : ' hidden'}>Reschedule</a><button type="button" class="bp-b ghost" data-cancel>Cancel</button>`}</div>
     <div class="bp-cx" hidden><label class="bp-f"><span>Tell ${esc(pg.title)} why (optional)</span><span class="bp-in ta"><textarea name="reason" rows="2" maxlength="500"></textarea></span></label>
       <div class="bp-act"><button type="button" class="bp-b ghost" data-keep>Keep my booking</button><button type="button" class="bp-b pri" data-docancel>Cancel booking</button></div></div>
-  </div>${foot('Booking by')}`;
+  </div>`;
   root.querySelectorAll('[data-cp]').forEach((x) => x.addEventListener('click', async () => { try { await navigator.clipboard.writeText(x.dataset.cp); alertMsg('Copied.'); } catch { alertMsg(x.dataset.cp); } }));
   root.querySelector('[data-claim]')?.addEventListener('click', async (e) => { e.currentTarget.setAttribute('aria-busy', 'true'); try { await rpc('enc_booking_claim', { p_token: token }); await bookingPage(token); } catch (x) { alertMsg(x.message); } });
   root.querySelector('[data-cal]')?.addEventListener('click', (e) => {
