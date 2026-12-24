@@ -4,7 +4,8 @@
 //  POST { mode: 'ask' | 'vault', q, history?, business_id? } with the user's session → { text, provider, cites }
 // Answers are built only from the signed-in user's own records (read with their session, so RLS applies),
 // plus, in Ask mode, the few sections of the Companies and Allied Matters Act that fit the question (cama.ts).
-// Compass can't file, pay or change anything; it points to the flow that does.
+// Compass can't file, pay or change anything; it points to the flow that does. The one exception is a booking setup it drafts,
+// which the owner creates with a tap (the app does the writing, with their session).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
 import { camaContext, SOURCE } from "./cama.ts";
@@ -104,7 +105,7 @@ async function publicContext() {
 
 async function records(token: string, uid: string, bizId?: string) {
   const u = createClient(URL_, ANON, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
-  const [pr, bz, fl, dc, px, iv, cu] = await Promise.all([
+  const [pr, bz, fl, dc, px, iv, cu, bp, et, bk] = await Promise.all([
     u.from("enc_profiles").select("full_name, plan, workspace_name").eq("id", uid).maybeSingle(),
     u.from("enc_businesses").select("id, name, kind, rc_number, status, industry, state, registered, created_at, kyb_status, kyb_note").order("created_at").limit(20),
     u.from("enc_filings").select("id, business_id, filing_slug, title, status, payment_status, amount_ngn, query_text, updated_at, rc_number, data").order("updated_at", { ascending: false }).limit(30),
@@ -112,8 +113,12 @@ async function records(token: string, uid: string, bizId?: string) {
     u.from("enc_filing_prices").select("slug, service, total_ngn, typical_time").eq("published", true),
     u.from("enc_invoices").select("id, number, customer_id, status, issue_date, due_date, items, vat_rate, wht_rate, paid_amount, paid_at").eq("owner_id", uid).neq("status", "draft").order("seq", { ascending: false }).limit(60),
     u.from("enc_customers").select("id, name").eq("owner_id", uid).limit(500),
+    u.from("enc_booking_pages").select("slug, title").eq("owner_id", uid).maybeSingle(),
+    u.from("enc_event_types").select("title, duration_min, price, locations, visible").eq("owner_id", uid).order("position").limit(20),
+    u.from("enc_bookings").select("id", { count: "exact", head: true }).eq("owner_id", uid).neq("status", "cancelled").gte("start_at", new Date().toISOString()),
   ]);
-  return shape({ profile: pr.data, businesses: bz.data || [], filings: fl.data || [], documents: dc.data || [], prices: px.data || [], invoices: iv.data || [], customers: cu.data || [] }, bizId);
+  return shape({ profile: pr.data, businesses: bz.data || [], filings: fl.data || [], documents: dc.data || [], prices: px.data || [], invoices: iv.data || [], customers: cu.data || [],
+    booking: { page: bp.data, events: et.data || [], upcoming: bk.count ?? 0 } }, bizId);
 }
 
 Deno.serve(async (req) => {
@@ -155,7 +160,7 @@ Deno.serve(async (req) => {
       mode === "ask" ? camaContext(`${q} ${prev.slice(0, 300)}`) : Promise.resolve({ text: "", sections: [] as number[] }),
       publicContext(),
     ]);
-    const text = await ask(p, SYSTEM(mode, data, law.text, SOURCE, extra), msgs);
+    const text = await ask(p, SYSTEM(mode, data, law.text, SOURCE, { ...extra, bookingSetup: mode === "ask" }), msgs);
     await admin.from("enc_ai_usage").insert({ user_id: uid, mode, provider: p.name });
     return json({ text: text || "I couldn’t come up with an answer to that. Try asking another way.", provider: p.name, cites: law.sections });
   } catch (e) {

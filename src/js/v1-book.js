@@ -3,13 +3,80 @@
 // The owner's page, event types and bookings are their own rows (RLS). People book on the public page
 // (/b/<slug>/, book-public.js) through security-definer RPCs. Payment is a bank transfer straight to the owner.
 import { esc, ngn, priceTxt, len, lenLong, dayKey, todayKey, tm, dShort, addDays, PLACES, placeName, placeMark, PHOTOS, GRADIENTS, photoUrl, bgCss,
-  calHTML, monthOf, shiftMonth, pageAddr, pageUrl, PAGE_HOST, hm12, initials } from './book-shared.js';
+  calHTML, monthOf, shiftMonth, pageAddr, pageUrl, PAGE_HOST, SUBDOMAINS, hm12, initials } from './book-shared.js';
 
 let C;
-export function install(ctx) { C = ctx; C.ROUTES.bookings = route; }
+export function install(ctx) {
+  C = ctx; C.ROUTES.bookings = route;
+  // "Set it up" on a booking setup Compass proposed (sb.js bookingCard), wherever Compass answered.
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-bkai-go]'); if (b) aiSetup(b.closest('[data-bkai]'), b); });
+}
+
+// Creates what Compass proposed: page hours and rules, then each event type. Returns the booking page link.
+const KINDS = ['meet', 'zoom', 'whatsapp', 'phone', 'in_person'];
+const HM = /^([01]\d|2[0-3]):[0-5]\d$|^23:59$/;
+async function aiSetup(card, btn) {
+  if (!card || btn.getAttribute('aria-busy') === 'true') return;
+  let spec; try { spec = JSON.parse(decodeURIComponent(card.dataset.bkai)); } catch { return; }
+  const st = card.querySelector('.st'); btn.setAttribute('aria-busy', 'true'); st.textContent = 'Setting it up…';
+  try {
+    const me = C.D.user.id;
+    let { data: page } = await C.sb.from('enc_booking_pages').select('*').eq('owner_id', me).maybeSingle();
+    if (!page) page = await firstPage();
+    const pg = spec.page || {}, patch = {};
+    if (Array.isArray(pg.hours)) {
+      const hours = [1, 2, 3, 4, 5, 6, 7].map((d) => { const x = pg.hours.find((h) => Number(h.d) === d); const r = (x?.on ? (x.r || []) : []).filter((p) => HM.test(p[0]) && HM.test(p[1]) && p[1] > p[0]).slice(0, 4); return { d, on: !!(x?.on && r.length), r }; });
+      if (hours.some((h) => h.on)) patch.hours = hours;
+    }
+    const num = (v, lo, hi) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined; };
+    for (const [k, lo, hi] of [['min_notice_min', 0, 20160], ['buffer_min', 0, 240], ['horizon_days', 1, 365], ['daily_limit', 0, 50], ['cancel_hours', 0, 336]]) { const n = num(pg[k], lo, hi); if (n !== undefined) patch[k] = n; }
+    if (typeof pg.block_holidays === 'boolean') patch.block_holidays = pg.block_holidays;
+    if (typeof pg.confirm_manual === 'boolean') patch.confirm_manual = pg.confirm_manual;
+    if (pg.about && !page.about) patch.about = String(pg.about).slice(0, 300);
+    if (pg.title && !page.title) patch.title = String(pg.title).slice(0, 80);
+    if (pg.phone) patch.phone = String(pg.phone).slice(0, 30);
+    if (pg.address) patch.address = String(pg.address).slice(0, 200);
+    if (pg.slug && pg.slug !== page.slug) { const sl = slugify(pg.slug); const { data: free } = await C.sb.rpc('enc_booking_slug_free', { p_slug: sl }); if (free) patch.slug = sl; }
+    if (Object.keys(patch).length) { const { data, error } = await C.sb.from('enc_booking_pages').update(patch).eq('owner_id', me).select().single(); if (error) throw error; page = data; }
+    const { data: have } = await C.sb.from('enc_event_types').select('slug').eq('owner_id', me);
+    const taken = new Set((have || []).map((x) => x.slug));
+    const rows = (Array.isArray(spec.events) ? spec.events : []).slice(0, 8).map((e, i) => {
+      const kind = KINDS.includes(e.location) ? e.location : 'meet';
+      let slug = slugify(e.slug || e.title) || `booking-${i + 1}`; const base = slug; let n = 2; while (taken.has(slug)) slug = `${base}-${n++}`; taken.add(slug);
+      const loc = { kind, ...(kind === 'in_person' ? { detail: String(e.address || pg.address || page.address || '').slice(0, 200) || undefined } : {}), ...((kind === 'meet' || kind === 'zoom') && /^https:\/\/\S+$/.test(e.link || '') ? { link: e.link } : {}) };
+      return { owner_id: me, slug, title: String(e.title || 'Booking').slice(0, 80), description: e.description ? String(e.description).slice(0, 500) : null,
+        duration_min: num(e.duration_min, 5, 720) || 30, price: Math.max(0, Math.min(1e8, Number(e.price) || 0)), locations: [loc], visible: e.visible !== false, position: (have || []).length + i };
+    });
+    let made = [];
+    if (rows.length) { const { data, error } = await C.sb.from('enc_event_types').insert(rows).select(); if (error) throw error; made = data || []; }
+    S.page = null; // fresh next time Bookings opens
+    const { data: cn } = await C.sb.rpc('enc_my_connections'); const has = (p) => (cn || []).some((c) => c.provider === p);
+    const needs = [...new Set(made.flatMap((e) => e.locations).filter((l) => PROV[l.kind] && !l.link && !has(PROV[l.kind])).map((l) => PLACES[l.kind].name))];
+    const url = page.slug ? pageUrl(page.slug) : '';
+    card.querySelector('.a').innerHTML = `${url ? `<a class="iv-b pri" href="${url}" target="_blank" rel="noopener">Open my booking page</a><button type="button" class="iv-b sec" data-bkai-copy="${esc(url)}">Copy link</button>` : ''}<a class="iv-b ghost" href="${B()}setup/" data-link>Edit in Bookings</a>`;
+    st.innerHTML = `${url ? `Done. People can book you at <b>${esc(pageAddr(page.slug))}</b>.` : 'Done. Add your page address in Bookings to share it.'}${needs.length ? ` Connect ${needs.join(' and ')} in Bookings so each booking gets its own meeting link.` : ''}`;
+    card.querySelector('[data-bkai-copy]')?.addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.bkaiCopy); C.toast('Link copied.'); } catch { C.toast(url); } });
+    card.classList.add('done');
+  } catch (x) { btn.removeAttribute('aria-busy'); st.textContent = C.friendly(x); }
+}
 
 const B = () => `${C.BASE}bookings/`;
-const S = { page: null, ev: null, bk: null, bank: null, loading: false, err: null };
+const S = { page: null, ev: null, bk: null, bank: null, conn: [], loading: false, err: null };
+// Google (Meet and Calendar) and Zoom connections, made once in enc-connect.
+const conn = (p) => (S.conn || []).find((c) => c.provider === p);
+const PROV = { meet: 'google', zoom: 'zoom' };
+async function connect(provider) {
+  try {
+    const { data, error } = await C.sb.functions.invoke('enc-connect', { body: { action: 'start', provider, back: location.pathname } });
+    if (error) { const ctx = await error.context?.json?.().catch(() => null); throw new Error(ctx?.error === 'not_configured' ? `${provider === 'google' ? 'Google Meet' : 'Zoom'} isn’t switched on for Encirco yet. Paste your own link for now.` : 'Couldn’t start connecting. Try again.'); }
+    location.href = data.url;
+  } catch (x) { C.toast(x.message); }
+}
+async function disconnect(provider) {
+  const { error } = await C.sb.functions.invoke('enc-connect', { body: { action: 'disconnect', provider } });
+  if (error) return C.toast('Couldn’t disconnect. Try again.');
+  S.conn = S.conn.filter((c) => c.provider !== provider); C.toast(`${provider === 'google' ? 'Google' : 'Zoom'} disconnected.`); C.render();
+}
 const W = { tab: 'upcoming', day: null, mo: null, menu: null, modal: null, form: null, formFor: null, hours: null, rules: null, pg: null, bg: null, saving: false, slugOk: null, slugT: 0 };
 const ic = (n, s = 16) => C.ic(n, s);
 const btn = (kind, label, icon, attrs = '') => `<button class="iv-b ${kind}" type="button" ${attrs}>${icon ? ic(icon) : ''}${label}</button>`;
@@ -26,14 +93,15 @@ async function load() {
   try {
     const me = C.D.user.id;
     const since = new Date(Date.now() - 400 * 864e5).toISOString();
-    const [p, e, b, s] = await Promise.all([
+    const [p, e, b, s, cn] = await Promise.all([
       C.sb.from('enc_booking_pages').select('*').eq('owner_id', me).maybeSingle(),
       C.sb.from('enc_event_types').select('*').eq('owner_id', me).order('position').order('created_at'),
       C.sb.from('enc_bookings').select('*').eq('owner_id', me).gte('start_at', since).order('start_at').limit(2000),
       C.sb.from('enc_invoice_settings').select('bank,account_no,account_name,email').eq('owner_id', me).maybeSingle(),
+      C.sb.rpc('enc_my_connections'),
     ]);
     const err = [p, e, b, s].find((r) => r.error)?.error; if (err) throw err;
-    S.page = p.data || (await firstPage()); S.ev = e.data || []; S.bk = b.data || []; S.bank = s.data || null; S.err = null;
+    S.page = p.data || (await firstPage()); S.ev = e.data || []; S.bk = b.data || []; S.bank = s.data || null; S.conn = Array.isArray(cn.data) ? cn.data : []; S.err = null;
   } catch (x) { S.err = x; }
   S.loading = false; C.render();
 }
@@ -70,7 +138,9 @@ function route(parts) {
   // Moving to another screen drops what wasn't saved on the last one.
   const key = parts.join('/');
   if (key !== W.key) { W.key = key; W.menu = null; W.modal = null; if (a !== 'event') { W.form = null; W.formFor = null; } W.hours = W.rules = W.pg = W.bg = null; W.slugOk = null;
-    const t = new URLSearchParams(location.search).get('tab'); if (!a && t) W.tab = t; }
+    const q = new URLSearchParams(location.search), t = q.get('tab'); if (!a && t) W.tab = t;
+    const ok = q.get('connected'), bad = q.get('connect_error');
+    if (ok || bad) { setTimeout(() => C.toast(ok ? `${ok === 'google' ? 'Google' : 'Zoom'} connected. New bookings get their own meeting link.` : bad === 'access_denied' || bad === 'cancelled' ? 'Connecting was cancelled.' : 'That didn’t connect. Try again.'), 300); q.delete('connected'); q.delete('connect_error'); history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '')); } }
   if (!a) return upcoming();
   if (a === 'setup') return setup(b || 'events');
   if (a === 'event') return editEvent(b);
@@ -172,7 +242,8 @@ function side() {
     <div class="bk-pagec"><span>Your booking page</span>
       <div class="ad">${ic('Globe', 14)}<b>${esc(addr())}</b><span class="sp"></span>${S.page?.slug ? `<button type="button" class="iv-x" data-copylink aria-label="Copy link">${ic('Copy', 14)}</button>` : ''}</div>
       <div class="bt">${S.page?.slug ? btn('sec', 'Share', 'Share', 'data-share') : ''}${lnk('ghost', 'Edit page', '', `${B()}setup/page/`)}</div></div>
-    <div class="bk-sync">${ic('Calendar check', 16)}<div><b>Calendar sync isn’t on yet</b><small>Turn off times you’re busy in Availability</small></div></div>
+    ${conn('google') ? `<div class="bk-sync on">${ic('Calendar check', 16)}<div><b>Google Calendar connected</b><small>${conn('google').error ? 'We couldn’t reach it last time. Reconnect it in Settings.' : 'Busy times are blocked automatically'}</small></div></div>`
+      : `<div class="bk-sync">${ic('Calendar check', 16)}<div><b>Connect Google Calendar</b><small>Block your busy times and get a Meet link for every booking</small><button type="button" class="iv-lk2" data-connect="google">Connect Google</button></div></div>`}
   </aside>`;
 }
 function bindUpcoming() {
@@ -180,6 +251,7 @@ function bindUpcoming() {
   root.querySelectorAll('[data-tab]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); W.tab = a.dataset.tab; W.menu = null; C.render(); }));
   root.querySelectorAll('[data-day]').forEach((d) => d.addEventListener('click', () => { const k = d.dataset.day || null; W.day = W.day === k ? null : k; if (k) W.mo = monthOf(k); C.render(); }));
   root.querySelectorAll('[data-mo]').forEach((x) => x.addEventListener('click', () => { W.mo = shiftMonth(W.mo || monthOf(W.day || todayKey()), Number(x.dataset.mo)); C.render(); }));
+  root.querySelectorAll('[data-connect]').forEach((x) => x.addEventListener('click', () => connect(x.dataset.connect)));
   root.querySelectorAll('[data-copylink]').forEach((x) => x.addEventListener('click', () => S.page?.slug ? copy(pageUrl(S.page.slug), 'Link copied.') : C.nav(`${B()}setup/page/`)));
   root.querySelector('[data-share]')?.addEventListener('click', async () => { const url = pageUrl(S.page.slug); if (navigator.share) { try { await navigator.share({ title: S.page.title || 'Book a time', url }); } catch { /* closed */ } } else copy(url, 'Link copied. Paste it on WhatsApp, Instagram or your email signature.'); });
   root.querySelectorAll('[data-more]').forEach((x) => x.addEventListener('click', (e) => { e.stopPropagation(); W.menu = W.menu === x.dataset.more ? null : x.dataset.more; C.render(); }));
@@ -301,16 +373,18 @@ function editEvent(id) {
     const p = PLACES[k], on = has(k), l = loc(k);
     const mark = p.logo ? `<img src="${p.logo}" alt="" width="${p.round ? 28 : 29}" height="${p.round ? 28 : 24}">` : ic(p.icon, 22);
     const sub = k === 'phone' ? (S.page?.phone ? `You call them, or they call ${esc(S.page.phone)}` : p.sub) : k === 'in_person' ? (l.detail ? esc(l.detail) : p.sub) : p.sub;
-    const badge = (k === 'meet' || k === 'zoom') ? (on && /^https:\/\//.test(l.link || '') ? '<span class="bk-tag green">Link added</span>' : '') : '';
-    const extra = on && (k === 'meet' || k === 'zoom') ? `<span class="iv-in bk-locin"><input name="link-${k}" value="${esc(l.link || '')}" placeholder="${k === 'meet' ? 'https://meet.google.com/abc-defg-hij' : 'https://zoom.us/j/1234567890'}" inputmode="url" aria-label="Your ${p.name} link"></span>`
+    const cx = PROV[k] && conn(PROV[k]);
+    const badge = PROV[k] ? (cx ? '<span class="bk-tag green">Connected</span>' : `<button type="button" class="iv-b sec" data-connect="${PROV[k]}">Connect</button>`) : '';
+    const sub2 = PROV[k] ? (cx ? `A new ${p.name} link for every booking${cx.email ? ` · ${esc(cx.email)}` : ''}` : k === 'meet' ? 'Connect once and every booking gets its own Meet link' : 'Connect your Zoom account once') : null;
+    const extra = on && PROV[k] && !cx ? `<span class="iv-in bk-locin"><input name="link-${k}" value="${esc(l.link || '')}" placeholder="Or paste your own ${p.name} link" inputmode="url" aria-label="Your ${p.name} link"></span>`
       : on && k === 'in_person' ? `<span class="iv-in bk-locin"><input name="addr" value="${esc(l.detail || S.page?.address || '')}" placeholder="12 Admiralty Way, Lekki Phase 1" aria-label="Address"></span>`
       : on && k === 'phone' ? `<span class="iv-in bk-locin"><input name="ownphone" value="${esc(S.page?.phone || '')}" placeholder="Your number, if they should call you (optional)" inputmode="tel" aria-label="Your phone number"></span>` : '';
     return `<div class="bk-loc${on ? ' on' : ''}" data-loc="${k}" role="${f.multi ? 'checkbox' : 'radio'}" aria-checked="${on}" tabindex="0">
       <span class="rd${f.multi ? ' sq' : ''}" aria-hidden="true">${f.multi && on ? ic('Check', 12) : ''}</span><span class="lg">${mark}</span>
-      <span class="tx"><b>${p.name}</b><small>${sub}</small></span>${badge}</div>${extra}`;
+      <span class="tx"><b>${p.name}</b><small>${sub2 || sub}</small></span>${badge}</div>${extra}`;
   };
   const html = `<div class="iv-pg bk-edit">
-    <div class="iv-hd"><div><h1>${esc(f.title || 'New event type')}</h1><p>${esc(pageAddr(S.page?.slug) || PAGE_HOST + 'yourpage')}/${esc(slugShown)}</p></div><span class="sp"></span>
+    <div class="iv-hd"><div><h1>${esc(f.title || 'New event type')}</h1><p>${esc(pageAddr(S.page?.slug) || pageAddr('yourpage'))}/${esc(slugShown)}</p></div><span class="sp"></span>
       <span class="bk-vis">On your page</span>${tog('visible', f.visible, 'Show on your page')}
       ${!isNew && S.page?.slug ? `<a class="iv-b sec" href="${pageUrl(S.page.slug, e.slug)}" target="_blank" rel="noopener">${ic('Eye')}Preview</a>` : ''}
       ${btn('pri', 'Save', '', 'data-save')}</div>
@@ -320,7 +394,7 @@ function editEvent(id) {
         ${field('Description', `<span class="iv-in"><input name="description" value="${esc(f.description)}" maxlength="500" placeholder="A 30 minute call to talk through your brand and leave with a plan."></span>`)}
         <div class="iv-2">${field('Length', sel('duration', LENGTHS.concat(LENGTHS.includes(Number(f.duration)) ? [] : [Number(f.duration)]).sort((a, b) => a - b).map((m) => [m, lenLong(m)]), f.duration))}
           ${field('Price', `<span class="iv-in"><span class="pre">₦</span><input name="price" value="${esc(f.price ? Number(f.price).toLocaleString('en-NG') : '')}" inputmode="decimal" placeholder="0 for free"></span>`)}</div>
-        ${field('Link', `<span class="iv-in"><span class="pre">${esc(pageAddr(S.page?.slug) || PAGE_HOST + 'yourpage')}/</span><input name="slug" value="${esc(f.slug)}" placeholder="${esc(slugify(f.title) || 'consultation')}" maxlength="50"></span>`)}
+        ${field('Link', `<span class="iv-in"><span class="pre">${esc(pageAddr(S.page?.slug) || pageAddr('yourpage'))}/</span><input name="slug" value="${esc(f.slug)}" placeholder="${esc(slugify(f.title) || 'consultation')}" maxlength="50"></span>`)}
         ${Number(String(f.price).replace(/[^\d.]/g, '')) > 0 && S.page?.take_payment && !S.bank?.account_no ? `<p class="iv-tip">${ic('Info', 16)}<span>People pay you by bank transfer. <a href="${C.BASE}invoices/settings/" data-link>Add your bank details</a> so they know where to send it.</span></p>` : ''}
       </form>
       <div class="bk-where"><h3>Where it happens</h3><p>${f.multi ? 'People pick one when they book.' : 'We add this to the booking and the confirmation email.'}</p>
@@ -342,6 +416,7 @@ function bindEdit(id) {
   root.addEventListener('input', (e) => { keep(); if (e.target.name === 'title') { root.querySelector('.iv-hd h1').textContent = f.title || 'New event type'; } });
   root.querySelector('[name="price"]').addEventListener('change', () => { keep(); C.render(); });
   root.querySelector('[data-tg="visible"]').addEventListener('click', (e) => { f.visible = !f.visible; e.currentTarget.setAttribute('aria-checked', String(f.visible)); });
+  root.querySelectorAll('[data-connect]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); keep(); connect(b.dataset.connect); }));
   root.querySelectorAll('[data-loc]').forEach((c) => {
     const pick = () => {
       keep(); const k = c.dataset.loc, on = f.locations.some((l) => l.kind === k);
@@ -358,9 +433,10 @@ function bindEdit(id) {
     const slug = (f.slug || slugify(f.title)).replace(/^-+|-+$/g, '').slice(0, 50);
     if (!slug) { C.toast('Add a link.'); return root.querySelector('[name="slug"]').focus(); }
     if (S.ev.some((x) => x.slug === slug && x.id !== id)) { C.toast('You already have an event type with that link.'); return root.querySelector('[name="slug"]').focus(); }
-    const bad = f.locations.find((l) => (l.kind === 'meet' || l.kind === 'zoom') && !/^https:\/\/\S+\.\S+/.test(l.link || ''));
-    if (bad) { C.toast(`Paste your ${PLACES[bad.kind].name} link so people can join.`); return root.querySelector(`[name="link-${bad.kind}"]`)?.focus(); }
+    const bad = f.locations.find((l) => PROV[l.kind] && !conn(PROV[l.kind]) && !/^https:\/\/\S+\.\S+/.test(l.link || ''));
+    if (bad) { C.toast(`Connect ${PLACES[bad.kind].name}, or paste your own link, so people can join.`); return root.querySelector(`[name="link-${bad.kind}"]`)?.focus(); }
     if (f.locations.some((l) => l.kind === 'in_person' && !l.detail)) { C.toast('Add the address people come to.'); return root.querySelector('[name="addr"]')?.focus(); }
+    f.locations = f.locations.map((l) => (PROV[l.kind] && conn(PROV[l.kind]) ? { kind: l.kind } : l));
     const row = { title: f.title.trim(), description: f.description.trim() || null, duration_min: f.duration, price: Number(f.price) || 0, slug, visible: f.visible, locations: f.locations };
     e.currentTarget.setAttribute('aria-busy', 'true');
     try {
@@ -434,7 +510,7 @@ function pageTab() {
   return `<div class="iv-pg bk-set">${setupHead('page', `${p.slug ? `<a class="iv-b sec" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">${ic('External link')}View page</a>` : ''}${btn('pri', 'Save', '', 'data-save')}`)}
     <div class="bk-pg"><div class="bk-pgf">
       <div class="bk-blk"><b>Page address</b><p>Your own link on encir.co. Share it on WhatsApp, Instagram or your email signature.</p>
-        <div class="bk-sub"><span class="pre">${PAGE_HOST}</span><input name="slug" value="${esc(g.slug)}" maxlength="40" placeholder="yourbusiness" aria-label="Page address" autocapitalize="off" spellcheck="false"></div>${slugMsg}</div>
+        <div class="bk-sub${SUBDOMAINS ? ' sfx' : ''}">${SUBDOMAINS ? '' : `<span class="pre">${PAGE_HOST}</span>`}<input name="slug" value="${esc(g.slug)}" maxlength="40" placeholder="yourbusiness" aria-label="Page address" autocapitalize="off" spellcheck="false">${SUBDOMAINS ? `<span class="post">${PAGE_HOST}</span>` : ''}</div>${slugMsg}</div>
       <div class="bk-dom"><div class="h"><b>Use your own domain</b><span class="bk-tag">Growth plan</span></div><p>Point book.yourbusiness.ng at your page. Ask Queen and we’ll set up the records for you if your domain is with Encirco.</p>
         <a class="iv-b sec" href="${C.BASE}compass/?q=${encodeURIComponent('I want my booking page on my own domain')}" data-link>Connect a domain</a></div>
       <div class="iv-2">${field('Page title', `<span class="iv-in"><input name="title" value="${esc(g.title)}" maxlength="80"></span>`)}
@@ -559,12 +635,15 @@ function settingsTab() {
       <div class="bk-sw"><div><b>Confirm each booking yourself</b><small>New bookings wait in Needs a reply until you accept them</small></div>${tog('confirm_manual', p.confirm_manual, 'Confirm each booking yourself')}</div>
       ${field('Free cancellation', sel('cancel_hours', [[0, 'Any time before'], [2, 'Up to 2 hours before'], [12, 'Up to 12 hours before'], [24, 'Up to 24 hours before'], [48, 'Up to 48 hours before'], [168, 'Up to a week before']], p.cancel_hours))}
       <p class="iv-muted sm">Shown to people when they book. You decide refunds; Encirco never holds the money.</p>
+      <div class="bk-apps"><b>Connected apps</b>${[['google', 'Google Meet and Calendar', '/assets/book/meet.png', 'A Meet link for every booking, bookings in your calendar, busy times blocked'], ['zoom', 'Zoom', '/assets/book/zoom.png', 'A Zoom link for every booking']].map(([k, n, img, d]) => { const c = conn(k); return `<div class="bk-app"><span class="lg"><img src="${img}" alt="" width="24" height="${k === 'zoom' ? 24 : 20}"></span><div><b>${n}</b><small>${c ? `Connected${c.email ? ` as ${esc(c.email)}` : ''}${c.error ? ' · couldn’t reach it last time, reconnect' : ''}` : d}</small></div>${c ? `${c.error ? `<button type="button" class="iv-b sec" data-connect="${k}">Reconnect</button>` : ''}<button type="button" class="iv-b ghost" data-disconnect="${k}">Disconnect</button>` : `<button type="button" class="iv-b sec" data-connect="${k}">Connect</button>`}</div>`; }).join('')}</div>
       ${field('Phone number for phone calls (optional)', `<span class="iv-in"><input name="phone" value="${esc(p.phone || '')}" inputmode="tel" maxlength="30" placeholder="0803 555 0192"></span>`)}
       ${field('Address for in-person bookings (optional)', `<span class="iv-in"><input name="address" value="${esc(p.address || '')}" maxlength="200" placeholder="12 Admiralty Way, Lekki Phase 1"></span>`)}
     </div></div>`;
 }
 function bindSettings() {
   const root = document.querySelector('.bk-set'); if (!root) return;
+  root.querySelectorAll('[data-connect]').forEach((x) => x.addEventListener('click', () => connect(x.dataset.connect)));
+  root.querySelectorAll('[data-disconnect]').forEach((x) => x.addEventListener('click', () => disconnect(x.dataset.disconnect)));
   let manual = S.page.confirm_manual;
   root.querySelector('[data-tg="confirm_manual"]').addEventListener('click', (e) => { manual = !manual; e.currentTarget.setAttribute('aria-checked', String(manual)); });
   root.querySelector('[data-save]').addEventListener('click', async (e) => {

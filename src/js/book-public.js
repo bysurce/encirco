@@ -21,8 +21,10 @@ const say = (t) => { root.innerHTML = `<p class="bp-msg" role="status">${t}</p>`
 const mq = matchMedia('(max-width:720px)');
 
 // /b/<slug>/<event>/ (or <slug>.encir.co/<event> once subdomains point here)
-const segs = location.pathname.replace(/^\/b\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-const sub = location.hostname.endsWith('.encir.co') && !/^(www|app)\./.test(location.hostname) ? location.hostname.split('.')[0] : null;
+// encir.co/b/<slug>/<event>/ always works; on <slug>.encir.co the path is just /<event>.
+const onB = location.pathname.startsWith('/b/');
+const segs = (onB ? location.pathname.slice(3) : location.pathname).split('/').filter(Boolean).map(decodeURIComponent);
+const sub = !onB && /^[a-z0-9-]+\.encir\.co$/.test(location.hostname) && !/^(www|app)\./.test(location.hostname) ? location.hostname.split('.')[0] : null;
 const [slug, evSlug] = sub ? [sub, segs[0]] : segs;
 const qs = new URLSearchParams(location.search);
 const P = { data: null, mo: null, day: null, slot: null, h24: false, step: 'pick', form: { name: '', email: '', phone: '', notes: '', guests: [], loc: null }, busy: false, err: '', moving: qs.get('r') || '' };

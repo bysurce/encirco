@@ -46,6 +46,16 @@
   ],
   "rewrites": [
     {
+      "source": "/((?!js/|css/|assets/|fonts/|favicon|icon-|apple-touch|site\\.webmanifest|robots\\.txt|b/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<sub>[a-z0-9-]+)\\.encir\\.co"
+        }
+      ],
+      "destination": "/b/"
+    },
+    {
       "source": "/r/:code",
       "destination": "/r/"
     },

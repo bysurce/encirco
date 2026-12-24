@@ -5,11 +5,12 @@ export const TZ = 'Africa/Lagos';
 export const ngn = (n) => `₦${Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 export const priceTxt = (n) => (Number(n) > 0 ? ngn(n) : 'Free');
 
-// The address people book at. encir.co/b/<slug> works today; <slug>.encir.co once *.encir.co points here.
-export const PAGE_HOST = 'encir.co/b/';
-export const pageAddr = (slug) => (slug ? `${PAGE_HOST}${slug}` : '');
-export const pageUrl = (slug, ev = '') => (slug ? `https://${PAGE_HOST}${slug}${ev ? `/${ev}` : ''}` : '');
-
+// The address people book at: <slug>.encir.co once *.encir.co points at Encirco (SUBDOMAINS), encir.co/b/<slug> until then.
+// Both keep working: encir.co/b/<slug> is always served.
+export const SUBDOMAINS = false;
+export const PAGE_HOST = SUBDOMAINS ? '.encir.co' : 'encir.co/b/';
+export const pageAddr = (slug) => (!slug ? '' : SUBDOMAINS ? `${slug}.encir.co` : `encir.co/b/${slug}`);
+export const pageUrl = (slug, ev = '') => (slug ? `https://${pageAddr(slug)}${ev ? `/${ev}` : ''}` : '');
 export const len = (m) => { m = Number(m) || 0; if (m < 60) return `${m} min`; const h = m / 60; return Number.isInteger(h) ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.floor(h)}h ${m % 60}m`; };
 export const lenLong = (m) => { m = Number(m) || 0; if (m < 60) return `${m} minutes`; const h = m / 60; return Number.isInteger(h) ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.floor(h)} hours ${m % 60} minutes`; };
 

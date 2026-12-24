@@ -111,7 +111,24 @@ export async function compass({ mode = 'ask', q, history = [], business_id } = {
   return data.text;
 }
 // Plain text from Compass → safe HTML: paragraphs, "- " lists, and /dashboard/… paths as in-app links.
+// Compass can propose a booking setup as [[booking]]{json}[[/booking]]; it shows as a card the owner taps to create
+// it (v1-book.js does the work, so nothing is set up without that tap).
+function bookingCard(raw) {
+  let j; try { j = JSON.parse(raw); } catch { return ''; }
+  const ev = Array.isArray(j?.events) ? j.events.slice(0, 8) : [];
+  if (!ev.length && !j?.page) return '';
+  const len = (m) => (m >= 60 && m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} min`);
+  const place = { meet: 'Google Meet', zoom: 'Zoom', whatsapp: 'WhatsApp call', phone: 'Phone call', in_person: 'In person' };
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const t12 = (t) => { const [h, m] = String(t).split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
+  const hours = Array.isArray(j?.page?.hours) ? j.page.hours.filter((d) => d.on && d.r?.length).map((d) => `${days[d.d - 1]} ${d.r.map((r) => `${t12(r[0])}–${t12(r[1])}`).join(', ')}`).join(' · ') : '';
+  return `<div class="bk-ai" data-bkai="${esc(encodeURIComponent(JSON.stringify(j)))}"><b>Your booking setup</b>
+    ${ev.map((e) => `<div class="r"><span>${esc(e.title || 'Booking')}</span><small>${esc([len(Number(e.duration_min) || 30), place[e.location] || 'Google Meet', Number(e.price) > 0 ? `₦${Number(e.price).toLocaleString('en-NG')}` : 'Free'].join(' · '))}</small></div>`).join('')}
+    ${hours ? `<p class="h">${esc(hours)}</p>` : ''}<div class="a"><button type="button" class="iv-b pri" data-bkai-go>Set it up</button><a class="iv-b ghost" href="/dashboard/bookings/setup/" data-link>Do it myself</a></div><p class="st" role="status"></p></div>`;
+}
 export function aiHtml(text) {
+  const cards = [];
+  text = String(text).replace(/\[\[booking\]\]([\s\S]*?)\[\[\/booking\]\]/g, (_, j) => { cards.push(bookingCard(j.trim().replace(/^```(?:json)?|```$/g, ''))); return `\n@@card${cards.length - 1}@@\n`; });
   const NAMES = { '': 'Home', new: 'Start something new', registrations: 'Registrations', 'registrations/new': 'Start a registration', scuml: 'SCUML', 'scuml/new': 'Get a SCUML certificate', trademarks: 'Trademarks', 'trademarks/new': 'Register a trademark', 'bank-accounts': 'Bank accounts', 'bank-accounts/new': 'Open a business bank account', 'business-email': 'Business email', invoices: 'Invoices', 'invoices/new': 'New invoice', 'invoices/customers': 'Customers', 'invoices/styles': 'Invoice styles', 'invoices/settings': 'Bank and tax details', vault: 'Vault', notifications: 'Notifications', settings: 'Settings', 'settings/billing': 'Plan and billing', upgrade: 'Change plan', support: 'Get help', compass: 'Compass' };
   const TYPE = { company: 'Register a company', 'business-name': 'Register a business name' };
   const SITE = { '/pricing/': 'See pricing', '/name-check/': 'Check a business name', '/refer/': 'Refer and earn', '/docs/mcp/': 'Use Encirco from Claude or ChatGPT', '/signup/': 'Create your account', '/call': 'Book a call' };
@@ -126,6 +143,8 @@ export function aiHtml(text) {
     const li = line.match(/^(?:[-•*]|\d+[.)])\s+(.*)$/);
     if (li) { (list ||= []).push(`<li>${link(esc(li[1]))}</li>`); continue; }
     if (list) { out.push(`<ul>${list.join('')}</ul>`); list = null; }
+    const cm = line.match(/^@@card(\d+)@@$/);
+    if (cm) { out.push(cards[Number(cm[1])] || ''); continue; }
     if (line) out.push(`<p>${link(esc(line))}</p>`);
   }
   if (list) out.push(`<ul>${list.join('')}</ul>`);

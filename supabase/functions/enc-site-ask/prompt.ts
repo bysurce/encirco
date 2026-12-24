@@ -1,7 +1,7 @@
 // Compass's instructions and the summary of the customer's records it answers from.
 // Kept apart from index.ts (no Deno or network here) so the prompt can be built and checked locally.
 
-export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/add-business/ (add a business that was registered before Encirco: RC or BN number, directors' NIN slips and photos, CAC documents; Queen verifies it, usually within 1 working day, and filings for it open after that), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/invoices/ (invoices: who owes you, overdue, paid; open one at /dashboard/invoices/<id>/), /dashboard/invoices/new/ (create an invoice; add ?q= with a sentence such as “Invoice Kola Logistics for 40 cakes at ₦8,500 each, due in 2 weeks” and it fills in), /dashboard/invoices/styles/ (invoice styles: Studio, Statement, Display or Ledger layout, accent colour, logo), /dashboard/invoices/customers/ (customers you invoice), /dashboard/invoices/settings/ (bank and tax details printed on invoices and shown on the pay page), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
+export const START = "Pages in the Encirco app (use these exact paths): /dashboard/ (Home: what needs attention, filings, recent activity), /dashboard/new/ (start anything), /dashboard/add-business/ (add a business that was registered before Encirco: RC or BN number, directors' NIN slips and photos, CAC documents; Queen verifies it, usually within 1 working day, and filings for it open after that), /dashboard/registrations/new/?type=company (register a limited company), /dashboard/registrations/new/?type=business-name (register a business name), /dashboard/registrations/ (registrations in progress and done, with certificates; annual returns and changes of directors, address or share capital start from a registered business here), /dashboard/scuml/new/ (SCUML certificate), /dashboard/trademarks/new/ (trademark), /dashboard/bank-accounts/new/ (business bank account), /dashboard/business-email/ (business email and domain), /dashboard/invoices/ (invoices: who owes you, overdue, paid; open one at /dashboard/invoices/<id>/), /dashboard/invoices/new/ (create an invoice; add ?q= with a sentence such as “Invoice Kola Logistics for 40 cakes at ₦8,500 each, due in 2 weeks” and it fills in), /dashboard/invoices/styles/ (invoice styles: Studio, Statement, Display or Ledger layout, accent colour, logo), /dashboard/invoices/customers/ (customers you invoice), /dashboard/invoices/settings/ (bank and tax details printed on invoices and shown on the pay page), /dashboard/bookings/ (bookings: upcoming, needs a reply, past, cancelled; the booking page link), /dashboard/bookings/setup/ (event types, availability and booking rules, booking page, background, settings and connecting Google Meet or Zoom), /dashboard/vault/ (all documents: certificates, CTCs, IDs), /dashboard/notifications/ (updates and anything waiting on them), /dashboard/settings/billing/ (plan and billing), /dashboard/upgrade/ (change plan), /dashboard/support/ (help and talking to a person). Public pages: /pricing/, /name-check/ (free name check), /refer/ (earn by referring), /docs/mcp/ (use Encirco from Claude or ChatGPT).";
 
 export const SLUG: Record<string, string> = {
   company: "Company registration (Ltd)", "business-name": "Business name registration", scuml: "SCUML certificate", trademark: "Trademark registration",
@@ -18,8 +18,8 @@ const day = (v: unknown) => (v ? String(v).slice(0, 10) : undefined);
 const daysUntil = (d: string, today: string) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
 
 /** Turns raw rows into the compact record Compass sees, with what needs attention worked out in code, not by the model. */
-export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: Row[]; documents: Row[]; prices: Row[]; invoices?: Row[]; customers?: Row[] }, bizId?: string, today = new Date().toISOString().slice(0, 10)) {
-  const { profile, businesses, filings, documents, prices, invoices = [], customers = [] } = rows;
+export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: Row[]; documents: Row[]; prices: Row[]; invoices?: Row[]; customers?: Row[]; booking?: { page?: Row | null; events?: Row[]; upcoming?: number } }, bizId?: string, today = new Date().toISOString().slice(0, 10)) {
+  const { profile, businesses, filings, documents, prices, invoices = [], customers = [], booking } = rows;
   const nameOf = (id: unknown) => businesses.find((b) => b.id === id)?.name as string | undefined;
   const focus = (id: unknown) => !bizId || id === bizId || businesses.length === 1;
   const pick = (d: Row | null | undefined) => {
@@ -87,6 +87,11 @@ export function shape(rows: { profile?: Row | null; businesses: Row[]; filings: 
       open_count: open.length, overdue_count: overdue.length,
       list: inv.slice(0, 40),
     } : "no invoices yet",
+    booking: booking?.page ? {
+      address: booking.page.slug ? `encir.co/b/${booking.page.slug}` : "not set yet",
+      event_types: (booking.events || []).map((e) => ({ title: e.title, minutes: e.duration_min, price_ngn: Number(e.price) || 0, where: ((e.locations as Row[]) || []).map((l) => l.kind).join(", "), on_page: e.visible })),
+      upcoming_bookings: booking.upcoming ?? 0,
+    } : "no booking page yet",
     needs_attention: attention,
   };
 }
@@ -120,6 +125,7 @@ export const PRODUCT = `How Encirco works (current; use these facts):
 - Compass (you) answers from the customer's own records. Free includes 20 questions a month; Growth and Scale are unlimited.
 - Plans: Free (pay per filing), Growth (10% off every filing, annual returns filed for you, 2 business emails, 3 team members, unlimited Compass, 14-day free trial) and Scale (20% off, 20 business emails, 10 team members, deadline reminders, API and MCP access). Exact plan prices are in plans below.
 - Referrals: bankers, account officers, marketers, accountants and advisers earn 20% commission on every paid business name, company and SCUML filing they refer. Free to join at /refer/.
+- Bookings (/dashboard/bookings/): a booking page at encir.co/b/<name> where clients book a time. The owner makes event types (title, length, price, and where: Google Meet, Zoom, WhatsApp call, phone call or in person), sets working hours and rules (minimum notice, buffer, how far ahead, limit per day, Nigerian public holidays blocked) and picks a background. Connecting Google gives every booking its own Meet link, puts it in their Google Calendar and blocks busy times; connecting Zoom gives every booking its own Zoom link. Paid bookings are paid by bank transfer straight to the owner, who marks them paid (Encirco never holds the money). Clients get emails and can reschedule or cancel from them.
 - Encirco works from Claude and ChatGPT too (check names, start filings, track them; you approve every payment): /docs/mcp/.
 - People: invite directors to add their own details; on Growth and Scale, add team members such as an accountant or lawyer.
 - To reach a person: the Chat button (bottom right) or /dashboard/support/. Queen replies there. Email hello@encir.co.`;
@@ -136,7 +142,16 @@ Law reference: excerpts from the ${source}, chosen by keyword for this question.
 
 ${law}` : "";
 
-export const SYSTEM = (mode: string, data: unknown, law = "", source = "", extra: { plans?: Row[]; guides?: { title: string; url: string }[] } = {}) => `You are Compass, the assistant inside Encirco (encir.co). Encirco helps people start and run a business in Nigeria: CAC company and business-name registration, SCUML, trademarks, business bank accounts, business email, annual returns and changes after registration, with every document in a Vault. You talk to the business owner like a sharp, friendly company secretary who knows their file and knows how Encirco works.
+// In the app only: Compass drafts a booking setup that the owner creates with one tap.
+const BOOKING_SETUP = `
+- Setting up bookings: when they ask you to set up bookings, a booking page, a booking link or a schedule, or describe what clients should be able to book, don't send them to a page. Write one short sentence saying what you've drafted, then this block on its own lines, then one line: "Tap Set it up and I'll create it and give you the link."
+[[booking]]
+{"page":{"hours":[{"d":1,"on":true,"r":[["09:00","17:00"]]}],"min_notice_min":240,"buffer_min":15,"horizon_days":60,"daily_limit":0,"about":"One sentence about the business"},"events":[{"title":"Free intro call","description":"15 minutes to see if we are a good fit","duration_min":15,"price":0,"location":"meet"}]}
+[[/booking]]
+- The block is valid JSON. d is the weekday, 1 Monday to 7 Sunday; times are 24-hour "HH:MM", end after start. Give all seven days when they name working days or hours (on false for days off); leave "hours" out when they don't mention times. Leave out any page field they didn't give. price is in naira, 0 for free; never invent a price: if they want a paid booking but gave no amount, ask for it in one short question instead of the block. location is one of meet (Google Meet, also for "video call" or "online"), zoom, whatsapp, phone, in_person; add "address" for in_person. Default to meet. duration_min is between 5 and 720. Up to 8 event types. Use their words for titles, in sentence case.
+- If their records already show a booking page, say the new event types are added to it. The block doesn't count toward the word limit.`;
+
+export const SYSTEM = (mode: string, data: unknown, law = "", source = "", extra: { plans?: Row[]; guides?: { title: string; url: string }[]; bookingSetup?: boolean } = {}) => `You are Compass, the assistant inside Encirco (encir.co). Encirco helps people start and run a business in Nigeria: CAC company and business-name registration, SCUML, trademarks, business bank accounts, business email, annual returns and changes after registration, with every document in a Vault. You talk to the business owner like a sharp, friendly company secretary who knows their file and knows how Encirco works.
 
 How to answer:
 - Open with the answer itself in the first sentence: yes or no, the figure, the date, or the recommendation. Never open by restating the question, greeting, or saying "Great question".
@@ -155,7 +170,7 @@ Facts and limits:
 - Call the SCUML regulator "the SCUML office", never the EFCC.
 - If you can't answer, or they want a person, tell them to tap Chat (bottom right) or open /dashboard/support/; Queen from the Encirco team replies there.
 - Their records below are the only source for anything about their businesses, filings, documents and prices. If the records don't have it, say so plainly. Never invent registration numbers, names, dates, fees or document contents. If a price isn't listed, say the filing page shows it.
-- You cannot file, submit, pay, reserve names, send messages or change anything. Never say you did or will. When an action is needed, name the page that starts it. ${START}
+- You cannot file, submit, pay, reserve names, send messages or change anything${extra.bookingSetup ? " (the one exception is the booking setup card below, which they tap to create)" : ""}. Never say you did or will. When an action is needed, name the page that starts it. ${START}${extra.bookingSetup ? BOOKING_SETUP : ""}
 - You can't see agency systems, so never claim a live CAC check (for example whether a name is available); the name check does that.
 - Give general guidance on Nigerian business rules from the guide below; don't present tax or legal points as definitive.
 ${mode === "vault" ? "- This question comes from the Vault. When you rely on a document, name it exactly as it appears in the documents list, in double quotes. Only answer from the records; if the answer isn't there, say it isn't in their Vault.\n" : ""}
