@@ -39,7 +39,7 @@ body.v1{font-family:var(--font);color:var(--text-primary);background:var(--bg-ca
 .skip:focus{left:8px}
 
 /* Kit / Button: pill. Large 56h 0 28, Medium 40h 0 16, gap 8 */
-.k-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--r-full);border:0;cursor:pointer;white-space:nowrap;font-weight:500;background:transparent;color:var(--text-primary);transition:background .15s,border-color .15s;text-decoration:none}
+.k-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:6px;border:0;cursor:pointer;white-space:nowrap;font-weight:500;background:transparent;color:var(--text-primary);transition:background .15s,border-color .15s;text-decoration:none}
 .k-btn.md{height:40px;padding:0 16px;font-size:15px}
 .k-btn.lg{height:56px;padding:0 28px;font-size:16px}
 .k-btn.primary{background:var(--bg-inverse);color:var(--text-inverse)}
