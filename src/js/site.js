@@ -29,6 +29,7 @@
   const burger = nav?.querySelector('.w-burger');
   const setMenu = (open) => {
     if (!burger) return;
+    if (open) nav.style.setProperty('--mnav-top', Math.max(0, Math.round(nav.getBoundingClientRect().bottom)) + 'px');
     nav.toggleAttribute('data-menu', open);
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
