@@ -471,7 +471,7 @@ async function drawPlans() {
   const yearly = form('plan').elements.bill.value === 'yearly';
   const trial = !S.profile.trial_used;
   $('[data-plans]').innerHTML = S.plans.map((p) => {
-    const price = p.price_monthly_ngn == null ? null : yearly ? (p.price_yearly_ngn ?? p.price_monthly_ngn) : p.price_monthly_ngn;
+    const price = p.price_monthly_ngn == null ? null : yearly ? Math.round((p.price_yearly_ngn ?? p.price_monthly_ngn * 12) / 12) : p.price_monthly_ngn;
     const paid = price != null;
     const badge = p.slug === 'growth' ? '<span class="ob-badge"><span class="lg">Most popular</span><span class="sm">Popular</span></span>' : '';
     const label = !paid ? 'Start free' : trial ? 'Start 14-day trial' : `Choose ${p.name}`;

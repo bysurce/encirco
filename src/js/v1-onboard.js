@@ -16,13 +16,13 @@ const PHOTO = { verify: 'v1-verify', about: 'v1-about', need: 'v1-need', busines
 const PROG = { verify: 1, about: 1, need: 2, business: 3, ready: 5, plan: 5, invite: 5 };
 const VAT = 0.075;
 // Plan prices (Figma "7 Choose a plan"); the yearly price is the total for 12 months.
-const PRICE = { growth: { m: 10000, y: 100000 }, firms: { m: 30000, y: 200000 } };
+const PRICE = { growth: { m: 10000, y: 96000 }, firms: { m: 30000, y: 200000 } };
 const STATES = ['Abia', 'Abuja (FCT)', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'];
 const INDUSTRIES = ['Fashion and retail', 'Food and drink', 'Technology', 'Professional services', 'Health and beauty', 'Logistics and transport', 'Real estate and construction', 'Agriculture', 'Education', 'Media and creative', 'Finance', 'Manufacturing', 'Non-profit or NGO', 'Other'];
 const ROLES = ['Founder or director', 'Co-founder', 'Accountant', 'Lawyer', 'Company secretary', 'Other'];
 const NEEDS = [
   ['register', 'Building', 'Register my business', 'Limited company or business name with CAC'],
-  ['email', 'Mail', 'Get a business email', 'Gmail on your own domain, with Google Workspace'],
+  ['email', 'Mail', 'Get a business email', 'Email on your own domain, read right here'],
   ['trademark', 'Trademark', 'Register a trademark', 'Protect your business name and logo'],
   ['scuml', 'Shield', 'Get a SCUML certificate', 'Needed by your bank for some businesses'],
   ['bank', 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank, Sterling, UBA or PremiumTrust'],
@@ -185,8 +185,8 @@ const VIEWS = {
     const why = needs.includes('email') && needs.includes('register') ? 'Growth fits you: you picked business email and a company registration, and Growth files your annual returns.'
       : needs.includes('register') ? 'Growth fits you: you picked a company registration, and Growth files your annual returns.'
         : needs.includes('email') ? 'Growth fits you: you picked business email, and Growth includes 2 business emails.' : '';
-    const price = (k) => (y ? `<b>${naira(PRICE[k].y)}</b><span>a year</span>` : `<b>${naira(PRICE[k].m)}</b><span>a month</span>`);
-    const alt = (k) => (y ? `or ${naira(PRICE[k].m)} a month` : `or ${naira(PRICE[k].y)} a year, save ${naira(PRICE[k].m * 12 - PRICE[k].y)}`);
+    const price = (k) => (y ? `<b>${naira(Math.round(PRICE[k].y / 12))}</b><span>a month</span>` : `<b>${naira(PRICE[k].m)}</b><span>a month</span>`);
+    const alt = (k) => (y ? `${naira(PRICE[k].y)} billed yearly` : `or ${naira(Math.round(PRICE[k].y / 12))} a month, billed yearly`);
     const li = (t) => `<li>${ic('Check', 16)}${t}</li>`;
     const trial = !S.profile?.trial_used;
     return `<div class="ob1-plans">

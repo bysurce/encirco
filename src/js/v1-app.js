@@ -277,7 +277,7 @@ function checklist() {
       }
       return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : 'Business name or limited company with CAC', done: Boolean(regDone), href: f ? fHref(f) : `${BASE}registrations/new/` };
     },
-    email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Gmail on your own domain, with Google Workspace', done: false, href: `${BASE}business-email/` }),
+    email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Email on your own domain, read right here', done: false, href: `${BASE}business-email/` }),
     trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? 'Filed, waiting on the registry' : 'Protect your business name and logo', done: Boolean(f), href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
     scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: Boolean(f), href: f ? fHref(f) : `${BASE}scuml/new/` }; },
     bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with Moniepoint, GTBank and 3 more', done: Boolean(f), href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },

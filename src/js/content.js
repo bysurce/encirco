@@ -93,7 +93,7 @@ export const render = {
   plans: (d) => (d.plans || []).filter((p) => p.slug !== 'enterprise').map((p) => {
     const priced = p.price_monthly_ngn != null;
     const price = priced
-      ? `<b data-monthly="${naira(p.price_monthly_ngn)}" data-yearly="${naira(p.price_yearly_ngn ?? p.price_monthly_ngn * 12)}">${naira(p.price_monthly_ngn)}</b><span data-monthly="/month" data-yearly="/year">/month</span><small class="w-plan-alt" data-monthly="or ${naira(p.price_yearly_ngn ?? p.price_monthly_ngn * 12)} a year" data-yearly="or ${naira(p.price_monthly_ngn)} a month">or ${naira(p.price_yearly_ngn ?? p.price_monthly_ngn * 12)} a year</small>`
+      ? (() => { const y = p.price_yearly_ngn ?? p.price_monthly_ngn * 12, ym = Math.round(y / 12); return `<b data-monthly="${naira(p.price_monthly_ngn)}" data-yearly="${naira(ym)}">${naira(p.price_monthly_ngn)}</b><span data-monthly="/month" data-yearly="/month">/month</span><small class="w-plan-alt" data-monthly="or ${naira(ym)} a month, billed yearly" data-yearly="${naira(y)} billed yearly">or ${naira(ym)} a month, billed yearly</small>`; })()
       : `<b>${esc(p.price_label || 'Free')}</b>`;
     return `<div class="w-plan${p.featured ? ' featured' : ''}"><div class="w-plan-h"><h2>${esc(p.name)}</h2>${p.badge ? `<span class="w-pill">${esc(p.badge)}</span>` : ''}</div><div class="w-plan-p">${price}</div><p>${esc(p.description)}</p><a class="w-btn ${p.featured ? 'w-btn-acc' : 'w-btn-white'} w-btn-block" href="${esc(p.cta_href)}">${esc(p.cta_label)}</a><ul>${(p.features || []).map((f) => `<li>${ico('check')}${esc(f)}</li>`).join('')}</ul></div>`;
   }).join(''),
