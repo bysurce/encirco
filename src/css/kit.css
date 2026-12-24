@@ -1022,7 +1022,7 @@ body.inv1-only .ah1-bc{display:flex!important}
 .nv1,.k-tile,.k-ocard,.k-box,.sb1-search,.tb1 a,.nl1 .it,.k-seg button,.k-check,.k-pill,.pl1-res a,.pl1-res button{transition:background-color .18s ease,box-shadow .18s ease,color .18s ease}
 .sb1{transition:transform .28s var(--ease-soft)}
 @media (prefers-reduced-motion:no-preference){
-  .v-in{animation:v-in .3s var(--ease-soft) both}
+  .v-in{animation:v-in .3s var(--ease-soft) backwards}
   .k-btn:active:not(:disabled){transform:scale(.98)}
   .k-ov,.pl1-ov{animation:v-fade .2s ease both}
   .k-modal,.pl1{animation:v-pop .26s var(--ease-soft) both}
@@ -1038,7 +1038,7 @@ body.inv1-only .ah1-bc{display:flex!important}
 .mo-sk.out{animation:none;opacity:0;transform:scale(.94);transition:opacity .3s ease,transform .4s var(--ease-soft)}
 @media (prefers-reduced-motion:no-preference){
   .ap1-in :is(.sb1,.ah1){animation:v-fade .5s ease .08s both}
-  .ap1-in [data-view].v-in{animation:v-rise .6s var(--ease-soft) .1s both}
+  .ap1-in [data-view].v-in{animation:v-rise .6s var(--ease-soft) .1s backwards}
 }
 @keyframes v-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* Same-screen changes: a short, soft blend between the old and new state (browser view transitions) */
@@ -1530,3 +1530,6 @@ a.inv1-st{color:inherit;text-decoration:none}a.inv1-st:hover{box-shadow:inset 0 
 .pb1-x{position:absolute;right:16px;top:50%;translate:0 -50%;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--text-accent,#0061fe);cursor:pointer}.pb1-x:hover{background:rgba(0,97,254,.08)}
 .pb1 a:focus-visible,.pb1-x:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
 @media (max-width:860px){.pb1{top:56px;padding:8px 44px 8px 16px;justify-content:flex-start}.pb1 p{text-align:left;font-size:13px}.ah1-tl{display:none}}
+
+/* Full-screen invoice pages and modals are position:fixed; a transform animation on the view would trap them. */
+[data-view]:has(.iv-ed,.iv-se,.iv-md){animation:none!important;transform:none!important}
