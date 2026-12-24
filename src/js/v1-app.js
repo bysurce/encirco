@@ -10,6 +10,7 @@ import { install as installAcct } from './v1-acct.js';
 import { install as installMail } from './v1-mail.js';
 import { install as installVault } from './v1-vault.js';
 import { install as installInv } from './v1-inv.js';
+import { install as installBook } from './v1-book.js';
 import { install as installKyb } from './v1-kyb.js';
 import { install as installChat } from './v1-chat.js';
 // Inside the Partner portal (a marketer registering a customer's business): same screens, without the app's own
@@ -118,7 +119,7 @@ function notes() {
 const NAV = [
   ['', 'Home', 'Home'], ['compass/', 'Compass', 'Sparkle', 'new'], ['notifications/', 'Notifications', 'Bell', 'count'],
   null,
-  ['registrations/', 'Registrations', 'Building'], ['scuml/', 'SCUML', 'Shield'], ['trademarks/', 'Trademarks', 'Trademark'], ['bank-accounts/', 'Bank accounts', 'Bank'], ['business-email/', 'Business email', 'Mail'], ['invoices/', 'Invoices', 'Invoice'], ['vault/', 'Vault', 'Vault'],
+  ['registrations/', 'Registrations', 'Building'], ['scuml/', 'SCUML', 'Shield'], ['trademarks/', 'Trademarks', 'Trademark'], ['bank-accounts/', 'Bank accounts', 'Bank'], ['business-email/', 'Business email', 'Mail'], ['invoices/', 'Invoices', 'Invoice'], ['bookings/', 'Bookings', 'Calendar'], ['vault/', 'Vault', 'Vault'],
 ];
 function drawSide(path) {
   const b = curBiz(), n = notes().filter((x) => x.unread).length, p = plan();
@@ -642,7 +643,7 @@ async function confirmPayment() {
 }
 const CTX = { bizVerified: verified, D, BASE, ROUTES, sb, ic, esc, naira, friendly, initials, first, curBiz, plan, toast, pill, status, SERVICE, store, compass, aiHtml, pay, payBox,
   nav: (h) => nav(h), render: () => render(), reload, agentLine: () => 'Queen replies in about 10 minutes' };
-installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installVault(CTX); installInv(CTX); installKyb(CTX);
+installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installVault(CTX); installInv(CTX); installBook(CTX); installKyb(CTX);
 
 (async function boot() {
   if (!configured) { view.innerHTML = '<div class="ct1"><p>Accounts aren’t switched on yet.</p></div>'; return; }

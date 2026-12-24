@@ -54,6 +54,22 @@
       "destination": "/r/"
     },
     {
+      "source": "/b/:slug/:ev/",
+      "destination": "/b/"
+    },
+    {
+      "source": "/b/:slug/:ev",
+      "destination": "/b/"
+    },
+    {
+      "source": "/b/:slug/",
+      "destination": "/b/"
+    },
+    {
+      "source": "/b/:slug",
+      "destination": "/b/"
+    },
+    {
       "source": "/call",
       "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/go/call"
     },
