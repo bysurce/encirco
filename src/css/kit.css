@@ -1774,3 +1774,5 @@ button.bk-d{cursor:pointer}button.bk-d:hover{background:#ededef}
 .made1 span{color:#616161}.made1 svg{display:block}.made1:hover{border-color:#d4d4d4}.made1:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
 .ip1-made.made1{gap:7px;padding:0 14px 0 15px;font-size:12px;border-radius:16px}
 @media print{.made1{display:none!important}}
+.bk-lim{margin:16px 0 0;font-size:13px;line-height:20px;color:#616161}.bk-lim a{color:#0061fe;text-decoration:none}.bk-lim a:hover{text-decoration:underline}
+.bk-lim-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}

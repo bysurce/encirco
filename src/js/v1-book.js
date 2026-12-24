@@ -47,6 +47,8 @@ async function aiSetup(card, btn) {
       return { owner_id: me, slug, title: String(e.title || 'Booking').slice(0, 80), description: e.description ? String(e.description).slice(0, 500) : null,
         duration_min: num(e.duration_min, 5, 720) || 30, price: Math.max(0, Math.min(1e8, Number(e.price) || 0)), locations: [loc], visible: e.visible !== false, position: (have || []).length + i };
     });
+    let skipped = 0;
+    if (onFree()) { const room = Math.max(0, FREE_LINKS - (have || []).length); skipped = Math.max(0, rows.length - room); rows.splice(room); }
     let made = [];
     if (rows.length) { const { data, error } = await C.sb.from('enc_event_types').insert(rows).select(); if (error) throw error; made = data || []; }
     S.page = null; // fresh next time Bookings opens
@@ -54,7 +56,7 @@ async function aiSetup(card, btn) {
     const needs = [...new Set(made.flatMap((e) => e.locations).filter((l) => PROV[l.kind] && !l.link && !has(PROV[l.kind])).map((l) => PLACES[l.kind].name))];
     const url = page.slug ? pageUrl(page.slug) : '';
     card.querySelector('.a').innerHTML = `${url ? `<a class="iv-b pri" href="${url}" target="_blank" rel="noopener">Open my booking page</a><button type="button" class="iv-b sec" data-bkai-copy="${esc(url)}">Copy link</button>` : ''}<a class="iv-b ghost" href="${B()}setup/" data-link>Edit in Bookings</a>`;
-    st.innerHTML = `${url ? `Done. People can book you at <b>${esc(pageAddr(page.slug))}</b>.` : 'Done. Add your page address in Bookings to share it.'}${needs.length ? ` Connect ${needs.join(' and ')} in Bookings so each booking gets its own meeting link.` : ''}`;
+    st.innerHTML = `${url ? `Done. People can book you at <b>${esc(pageAddr(page.slug))}</b>.` : 'Done. Add your page address in Bookings to share it.'}${needs.length ? ` Connect ${needs.join(' and ')} in Bookings so each booking gets its own meeting link.` : ''}${skipped ? ` I left out ${skipped === 1 ? 'one booking link' : `${skipped} booking links`}: ${LIMIT_MSG}` : ''}`;
     card.querySelector('[data-bkai-copy]')?.addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.bkaiCopy); C.toast('Link copied.'); } catch { C.toast(url); } });
     card.classList.add('done');
   } catch (x) { btn.removeAttribute('aria-busy'); st.textContent = C.friendly(x); }
@@ -85,6 +87,12 @@ const tog = (name, on, label) => `<button type="button" class="iv-tg" role="swit
 const field = (label, inner, cls = '') => `<label class="iv-f ${cls}"><span>${label}</span>${inner}</label>`;
 const sel = (name, opts, v) => `<span class="iv-in sel"><select name="${name}">${opts.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('Chevron down', 14)}</span>`;
 const slugify = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\b(limited|ltd|enterprises?|nigeria|nig)\b/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+// Free plan: up to 3 booking links (event types). The database refuses a 4th too (enc_event_types_limit).
+const FREE_LINKS = 3;
+const onFree = () => C.plan().slug === 'starter';
+const atLimit = () => onFree() && S.ev.length >= FREE_LINKS;
+const LIMIT_MSG = `The Free plan includes ${FREE_LINKS} booking links. Upgrade to add more.`;
+const newBtn = (attrs = '') => (atLimit() ? lnk('pri', 'Upgrade for more links', 'Arrow up circle', `${C.BASE}upgrade/`, attrs) : lnk('pri', 'New event type', 'Plus', `${B()}event/new/`, attrs));
 const bizName = () => { const b = C.curBiz(); const n = b?.name || C.D.profile?.workspace_name || C.D.profile?.full_name || ''; return n && n === n.toUpperCase() ? n.toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase()).replace(/ Limited$/, ' Ltd') : n; };
 
 // ---------- Data ----------
@@ -221,7 +229,7 @@ function upcoming() {
     : `<div class="iv-empty"><b>${W.day ? `Nothing on ${dShort(W.day)}` : { upcoming: 'No upcoming bookings', reply: 'Nothing needs a reply', past: 'No past bookings yet', cancelled: 'No cancelled bookings' }[tab]}</b>${tab === 'upcoming' && !W.day ? 'Share your booking page and bookings will show here.' : ''}</div>`;
   const html = `<div class="bk-up"><div class="bk-main">
     <div class="iv-hd"><div><h1>Bookings</h1><p>People book you at ${esc(addr())}</p></div><span class="sp"></span>
-      ${btn('sec', 'Copy link', 'Link', 'data-copylink')}${lnk('pri', 'New event type', 'Plus', `${B()}event/new/`)}</div>
+      ${btn('sec', 'Copy link', 'Link', 'data-copylink')}${newBtn()}</div>
     <nav class="iv-tabs bk-tabs" aria-label="Bookings">${tabs}</nav>
     <div class="bk-list">${list || empty}</div></div>
     ${side()}</div>`;
@@ -322,7 +330,8 @@ function eventsTab() {
       <button type="button" class="iv-x" data-evlink="${e.id}" aria-label="Copy the link to ${esc(e.title)}">${ic('Link', 16)}</button>
       <div class="iv-pop"><button type="button" class="iv-x" data-evmore="${e.id}" aria-label="More for ${esc(e.title)}">${ic('More', 16)}</button>${W.menu === `ev-${e.id}` ? `<div class="iv-menu right" role="menu"><a href="${B()}event/${e.id}/" data-link role="menuitem">Edit</a><button type="button" role="menuitem" data-evdup="${e.id}">Duplicate</button>${S.page?.slug ? `<a href="${pageUrl(S.page.slug, e.slug)}" target="_blank" rel="noopener" role="menuitem">Open booking page</a>` : ''}<hr><button type="button" role="menuitem" data-evdel="${e.id}">Delete</button></div>` : ''}</div>
     </div>`).join('');
-  return `<div class="iv-pg bk-set">${setupHead('events', lnk('pri', 'New event type', 'Plus', `${B()}event/new/`))}
+  return `<div class="iv-pg bk-set">${setupHead('events', newBtn())}
+    ${onFree() ? `<p class="bk-lim">${S.ev.length > FREE_LINKS ? `You have ${S.ev.length} booking links. Free includes ${FREE_LINKS}, so you can’t add more.` : `${S.ev.length} of ${FREE_LINKS} booking links on Free.`} <a href="${C.BASE}upgrade/" data-link>Upgrade</a> for as many as you need.</p>` : ''}
     ${S.ev.length ? `<div class="bk-evs">${rows}</div>` : `<div class="iv-empty"><b>No event types yet</b>Make one for each thing people can book, like a free intro call or a paid consultation.</div>`}</div>`;
 }
 function bindEvents() {
@@ -336,7 +345,7 @@ function bindEvents() {
   root.querySelectorAll('[data-evmore]').forEach((x) => x.addEventListener('click', (ev) => { ev.stopPropagation(); W.menu = W.menu === `ev-${x.dataset.evmore}` ? null : `ev-${x.dataset.evmore}`; C.render(); }));
   if (W.menu) { const off = (e) => { if (!e.target.closest('.iv-menu')) { removeEventListener('click', off); W.menu = null; C.render(); } }; setTimeout(() => addEventListener('click', off)); }
   root.querySelectorAll('[data-evdup]').forEach((x) => x.addEventListener('click', async () => {
-    W.menu = null; const e = S.ev.find((y) => y.id === x.dataset.evdup); let slug = `${e.slug}-2`.slice(0, 50), i = 2;
+    W.menu = null; if (atLimit()) { C.render(); return C.toast(LIMIT_MSG); } const e = S.ev.find((y) => y.id === x.dataset.evdup); let slug = `${e.slug}-2`.slice(0, 50), i = 2;
     while (S.ev.some((y) => y.slug === slug)) slug = `${e.slug}-${++i}`.slice(0, 50);
     const { data, error } = await C.sb.from('enc_event_types').insert({ owner_id: C.D.user.id, slug, title: `${e.title} (copy)`.slice(0, 80), description: e.description, duration_min: e.duration_min, price: e.price, locations: e.locations, visible: false, position: S.ev.length }).select().single();
     if (error) return C.toast(C.friendly(error)); S.ev.push(data); C.toast('Copied. The copy is hidden until you turn it on.'); C.render();
@@ -364,6 +373,7 @@ function formFor(id) {
 function editEvent(id) {
   const isNew = !id || id === 'new';
   const e = isNew ? null : S.ev.find((x) => x.id === id);
+  if (isNew && atLimit()) return { crumbs: [['Bookings', B()], ['New event type']], html: `<div class="ls1"><div class="cd2"><p class="q">You have ${S.ev.length} booking links</p><p>${LIMIT_MSG} You can also edit or delete one you have.</p><div class="bk-lim-a">${lnk('pri', 'Upgrade', 'Arrow up circle', `${C.BASE}upgrade/`)}${lnk('sec', 'Back to event types', '', `${B()}setup/events/`)}</div></div></div>` };
   if (!isNew && !e) return { crumbs: [['Bookings', B()], ['Not found']], html: `<div class="ls1"><div class="cd2"><p class="q">We couldn’t find that event type</p>${lnk('sec', 'Back to event types', '', `${B()}setup/`)}</div></div>` };
   const f = formFor(isNew ? 'new' : id);
   const slugShown = f.slug || slugify(f.title) || 'your-link';
