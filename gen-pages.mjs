@@ -138,6 +138,7 @@ page('trademarks', {
 
 // ---------- W19 · Business email ----------
 page('business-email', {
+  image: '/og-business-email.jpg',
   title: 'Business email at your own domain, Encirco', desc: 'Email at your own domain, with an inbox, shared inboxes and Compass. We buy the domain, create the mailboxes and connect everything for you.',
   html: [
     hero({ tag: 'Business email', h1: 'Look professional from day one.', lead: 'Email at your own domain, like chidera@chideraventures.ng. We buy the domain, create the mailboxes and connect everything for you.', ctas: [['dark', 'Set up business email', '/signup/?need=email'], ['white', 'See plans', '#plans']], img: 'sv-email.jpg', alt: 'Business email in Encirco' }),
