@@ -36,9 +36,9 @@ const COMMON = {
   refunds: ['How do refunds work?', 'Government fees already paid to an agency can’t be refunded. If a filing can’t be completed, we refund Encirco’s fee and any unused government fee.'],
 };
 
-const page = (file, { title, desc, html, script = '' }) => {
+const page = (file, { title, desc, html, script = '', image = '' }) => {
   mkdirSync(`src/pages/${file}`, { recursive: true });
-  writeFileSync(`src/pages/${file}/index.html`, `<!--@head title="${esc(title)}" desc="${esc(desc)}" body="w"-->
+  writeFileSync(`src/pages/${file}/index.html`, `<!--@head title="${esc(title)}" desc="${esc(desc)}" body="w"${image ? ` image="${image}"` : ''}-->
 <!--@nav-->
 <main id="main" class="w-c sv">
 ${html}
@@ -186,6 +186,7 @@ page('compass', {
 });
 // W22 · Bookings (Figma 724:10305)
 page('bookings', {
+  image: '/og-bookings.jpg',
   title: 'Booking page for your business, Encirco', desc: 'Your own booking page. Customers pick a time, pay by bank transfer and get the details by email. No more back and forth on WhatsApp.',
   html: [
     hero({ tag: 'Bookings', h1: 'Let customers book you, and pay before they come.', lead: 'Your own booking page at encir.co/b/yourname. Customers pick a time, pay by bank transfer and get the details by email. No more back and forth on WhatsApp.', ctas: [['dark', 'Create your booking page', '/signup/'], ['white', 'See an example', '#examples']], img: 'sv-bookings.jpg', alt: 'A booking page for Chidera Ventures with a calendar and open times' }),
