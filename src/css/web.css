@@ -1145,3 +1145,5 @@ body:has(.w-nav[data-menu]) .w-ai{display:none}
 .sv-ex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
 .sv-ex img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #ececec}
 @media (max-width:600px){html body .sv-ex{grid-template-columns:1fr;gap:16px}}
+.w-dmain .w-steps{list-style:decimal;margin:0 0 16px;padding-left:22px;display:flex;flex-direction:column;gap:10px}.w-dmain .w-steps li{font-size:16px;line-height:1.6}
+.w-dmain ul:not(.w-checks):not([class]){list-style:disc;margin:0 0 16px;padding-left:22px;display:flex;flex-direction:column;gap:6px}.w-dmain ul:not([class]) li{font-size:16px;line-height:1.6}.w-dmain .w-steps li::marker,.w-dmain ul:not([class]) li::marker{color:#616161}

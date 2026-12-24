@@ -1,0 +1,72 @@
+<!--@head title="Zoom for Encirco Bookings, add, use and remove" desc="Connect Zoom to Encirco Bookings so every booking gets its own Zoom meeting. How to add the app, use it, and remove it." body="w"-->
+<!--@nav-->
+<div class="w-c">
+<!--@docsnav-->
+<div class="w-docs" data-docpage="zoom">
+<!--@docsside-->
+<main class="w-dmain" id="main">
+  <p class="crumb">Integrations</p>
+  <h1 id="overview">Zoom for Encirco Bookings</h1>
+  <p class="w-lead">Encirco Bookings gives your business its own booking page. Connect Zoom once and Encirco creates a Zoom meeting on your Zoom account for every confirmed booking, so the person who booked you gets the join link in their confirmation email and on their booking page.</p>
+
+  <h2 id="what-it-does">What the app does</h2>
+  <ul class="w-checks">
+    <li>[[i:check]]<span><b>New booking:</b> creates a Zoom meeting on your account at the booked time, with the event name as its topic.</span></li>
+    <li>[[i:check]]<span><b>Booking moved:</b> moves that Zoom meeting to the new time.</span></li>
+    <li>[[i:check]]<span><b>Booking cancelled:</b> deletes that Zoom meeting.</span></li>
+    <li>[[i:check]]<span>It only changes meetings Encirco created. It doesn’t read your other meetings, recordings, chats or contacts.</span></li>
+  </ul>
+
+  <h2 id="requirements">Before you start</h2>
+  <ul>
+    <li>An Encirco account with Bookings set up. <a href="/signup/">Create one free</a>.</li>
+    <li>A Zoom account. A free Zoom account works; Zoom’s own limits, such as meeting length, still apply.</li>
+  </ul>
+
+  <h2 id="add">Add the app</h2>
+  <ol class="w-steps">
+    <li>Sign in to Encirco and open <b>Bookings</b>.</li>
+    <li>Go to <b>Setup</b>, then <b>Settings</b>, and find <b>Connected apps</b>. You can also click <b>Connect</b> next to Zoom when you edit an event type.</li>
+    <li>Click <b>Connect</b> next to Zoom. Zoom asks you to sign in and shows what Encirco will be able to do.</li>
+    <li>Click <b>Allow</b>. You come back to Encirco, and Zoom shows as <b>Connected</b> with your Zoom email.</li>
+    <li>Edit an event type, choose <b>Zoom</b> as the location and save. Every new booking for that event now gets its own Zoom meeting.</li>
+  </ol>
+
+  <h2 id="use">Use it</h2>
+  <p>You don’t need to do anything after connecting. When someone books you, Encirco creates the meeting and puts the join link in:</p>
+  <ul>
+    <li>the confirmation email to the person who booked, and their booking page,</li>
+    <li>the booking in your Encirco Bookings, with a <b>Join</b> button,</li>
+    <li>your Zoom account, under Meetings.</li>
+  </ul>
+  <p>If you move a booking in Encirco, or the person who booked moves it from their booking page, the Zoom meeting moves too and they get an email with the new time. If the booking is cancelled, the Zoom meeting is deleted.</p>
+  <p class="w-callout">If Encirco can’t create a meeting, for example because Zoom was disconnected, the booking still goes through and the confirmation goes out without a link. Reconnect Zoom, or paste your own meeting link on the event type.</p>
+
+  <h2 id="remove">Remove the app</h2>
+  <ol class="w-steps">
+    <li>In Encirco, go to <b>Bookings</b>, <b>Setup</b>, <b>Settings</b>, <b>Connected apps</b>.</li>
+    <li>Click <b>Disconnect</b> next to Zoom.</li>
+  </ol>
+  <p>Encirco revokes its access with Zoom and deletes your Zoom tokens straight away. Meetings already created stay in your Zoom account, and you can delete them in Zoom. New bookings for Zoom event types no longer get a Zoom meeting until you connect again or choose another location.</p>
+  <p>You can also remove Encirco from Zoom: sign in at <a href="https://marketplace.zoom.us/user/installed" target="_blank" rel="noopener">marketplace.zoom.us</a>, open <b>Manage</b>, then <b>Added apps</b>, and click <b>Remove</b> next to Encirco Bookings. Encirco then can’t create or change meetings on your account.</p>
+
+  <h2 id="data">Your data</h2>
+  <p>Encirco stores your Zoom account email, the access tokens Zoom gives it, and the ID and join link of each meeting it creates. Tokens are kept in our database, encrypted at rest and readable only by our servers. Read the <a href="/privacy/#google-and-zoom">privacy policy</a> for the full details.</p>
+
+  <h2 id="help">Help</h2>
+  <p>Questions or problems? <a href="/contact/">Contact us</a> or email <a href="mailto:hello@encir.co">hello@encir.co</a>.</p>
+</main>
+<nav class="w-toc" aria-label="On this page"><div class="w-toc-in">
+  <p>On this page</p>
+  <a href="#overview">Overview</a>
+  <a href="#what-it-does">What the app does</a>
+  <a href="#requirements">Before you start</a>
+  <a href="#add">Add the app</a>
+  <a href="#use">Use it</a>
+  <a href="#remove">Remove the app</a>
+  <a href="#data">Your data</a>
+  <a href="#help">Help</a>
+</div></nav>
+</div>
+</div>
+<!--@footer-->
