@@ -45,9 +45,9 @@ async function load(slug: string) {
 function meta(page: Page, ev: Ev | null) {
   const name = clean(page.title, 60);
   if (ev) return {
-    title: `${clean(ev.title, 70)} with ${name}`,
+    title: `${clean(ev.title, 70)} · ${name}`,
     desc: clean(ev.description, 180) || `${len(ev.duration)}${Number(ev.price) > 0 ? `, ${ngn(Number(ev.price))}` : ""}. Pick a time that suits you and book it in seconds.`,
-    head: `${clean(ev.title, 48)} with ${clean(page.title, 32)}.`,
+    head: / with /i.test(ev.title) || ev.title.toLowerCase().includes(page.title.toLowerCase()) ? `${clean(ev.title, 60)}.` : `${clean(ev.title, 48)} with ${clean(page.title, 32)}.`,
   };
   return {
     title: `Book ${name}`,

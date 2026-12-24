@@ -70,7 +70,7 @@ async function eventPage(month) {
   paint(d.page);
   if (!d.event) { root.innerHTML = `<div class="bp-card bp-done"><h1>This link has changed</h1><p>${esc(d.page.title)} doesn’t take this booking any more.</p><a class="bp-b sec" href="${sub ? '/' : `/b/${encodeURIComponent(slug)}/`}">See what you can book</a></div>${foot('Booking by')}`; return; }
   P.data = d; P.mo = d.month;
-  document.title = `${d.event.title} with ${d.page.title} | Encirco`;
+  document.title = `${d.event.title} · ${d.page.title} | Encirco`;
   if (!P.form.loc) P.form.loc = d.event.locations?.[0]?.kind || null;
   if (!P.day || monthOf(P.day) !== P.mo) { const days = Object.keys(d.days || {}).sort(); P.day = days.includes(P.day) ? P.day : days[0] || null; }
   draw();
@@ -188,7 +188,7 @@ async function bookingPage(token) {
   if (!/^[0-9a-f]{20,64}$/i.test(token)) return say('This link isn’t complete. Open it again from your confirmation email.');
   const b = await rpc('enc_booking_get', { p_token: token });
   if (!b) return say('We couldn’t find this booking. Check the link in your confirmation email.');
-  paint(b.page); document.title = `${b.title} with ${b.page.title} | Encirco`;
+  paint(b.page); document.title = `${b.title} · ${b.page.title} | Encirco`;
   const k = dayKey(b.start_at), pg = b.page, l = b.location || {};
   const cancelled = b.status === 'cancelled', past = new Date(b.end_at) < new Date(), pending = b.status === 'pending';
   const owes = ['waiting', 'claimed'].includes(b.pay_status);
