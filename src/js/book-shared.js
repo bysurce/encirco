@@ -5,9 +5,9 @@ export const TZ = 'Africa/Lagos';
 export const ngn = (n) => `₦${Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 export const priceTxt = (n) => (Number(n) > 0 ? ngn(n) : 'Free');
 
-// The address people book at: <slug>.encir.co once *.encir.co points at Encirco (SUBDOMAINS), encir.co/b/<slug> until then.
+// The address people book at: <slug>.encir.co (served by the Cloudflare Worker in cloudflare/booking-worker.js). encir.co/b/<slug> keeps working.
 // Both keep working: encir.co/b/<slug> is always served.
-export const SUBDOMAINS = false;
+export const SUBDOMAINS = true;
 export const PAGE_HOST = SUBDOMAINS ? '.encir.co' : 'encir.co/b/';
 export const pageAddr = (slug) => (!slug ? '' : SUBDOMAINS ? `${slug}.encir.co` : `encir.co/b/${slug}`);
 export const pageUrl = (slug, ev = '') => (slug ? `https://${pageAddr(slug)}${ev ? `/${ev}` : ''}` : '');
