@@ -3,7 +3,7 @@
 // The owner's page, event types and bookings are their own rows (RLS). People book on the public page
 // (/b/<slug>/, book-public.js) through security-definer RPCs. Payment is a bank transfer straight to the owner.
 import { esc, ngn, priceTxt, len, lenLong, dayKey, todayKey, tm, dShort, addDays, PLACES, placeName, placeMark, PHOTOS, GRADIENTS, photoUrl, bgCss,
-  calHTML, monthOf, shiftMonth, pageAddr, pageUrl, PAGE_HOST, SUBDOMAINS, hm12, initials } from './book-shared.js';
+  calHTML, monthOf, shiftMonth, dLong, pageAddr, pageUrl, PAGE_HOST, SUBDOMAINS, hm12, initials } from './book-shared.js';
 
 let C;
 export function install(ctx) {
@@ -145,13 +145,14 @@ function route(parts) {
   const [a, b] = parts;
   // Moving to another screen drops what wasn't saved on the last one.
   const key = parts.join('/');
-  if (key !== W.key) { W.key = key; W.menu = null; W.modal = null; if (a !== 'event') { W.form = null; W.formFor = null; } W.hours = W.rules = W.pg = W.bg = null; W.slugOk = null;
+  if (key !== W.key) { W.key = key; W.menu = null; W.modal = null; if (a !== 'event') { W.form = null; W.formFor = null; } W.mv = null; W.hours = W.rules = W.pg = W.bg = null; W.slugOk = null;
     const q = new URLSearchParams(location.search), t = q.get('tab'); if (!a && t) W.tab = t;
     const ok = q.get('connected'), bad = q.get('connect_error');
     if (ok || bad) { setTimeout(() => C.toast(ok ? `${ok === 'google' ? 'Google' : 'Zoom'} connected. New bookings get their own meeting link.` : bad === 'access_denied' || bad === 'cancelled' ? 'Connecting was cancelled.' : 'That didn’t connect. Try again.'), 300); q.delete('connected'); q.delete('connect_error'); history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '')); } }
   if (!a) return upcoming();
   if (a === 'setup') return setup(b || 'events');
   if (a === 'event') return editEvent(b);
+  if (a === 'b' && b) return parts[2] === 'edit' ? editBooking(b) : bookingView(b);
   return upcoming();
 }
 const loadingView = () => ({ crumbs: [['Bookings']], html: `<div class="ls1"><p class="em1">${S.err ? esc(C.friendly(S.err)) : 'Loading your bookings…'}</p>${S.err ? '<button class="iv-b sec" type="button" data-bkretry style="align-self:flex-start">Try again</button>' : ''}</div>`,
@@ -194,8 +195,8 @@ function row(b, tab) {
   const who = [b.name + ((b.guests || []).length ? ` and ${(b.guests || []).length} guest${b.guests.length === 1 ? '' : 's'}` : ''), b.email].filter(Boolean).map(esc).join(' · ');
   const href = joinHref(b);
   const act = tab === 'reply' ? `${btn('sec', 'Decline', '', `data-act="decline" data-id="${b.id}"`)}${btn('pri', 'Accept', '', `data-act="accept" data-id="${b.id}"`)}`
-    : tab === 'upcoming' && href ? `<a class="iv-b sec" href="${esc(href)}" target="_blank" rel="noopener">Join</a>` : '';
-  return `<div class="bk-row" data-bk="${b.id}">
+    : b.status !== 'cancelled' && new Date(b.start_at) > now() ? lnk('sec', 'Edit', '', `${B()}b/${b.id}/edit/`) : '';
+  return `<div class="bk-row go" data-bk="${b.id}" data-open="${B()}b/${b.id}/">
     <div class="t"><b>${tm(b.start_at)}</b><small>${len(b.duration_min)}</small></div>
     <div class="m"><b>${esc(b.title)}</b><span class="who">${who}</span><span class="wh">${whereLine(b)}${PAY(b)}${!b.seen_at && tab !== 'past' && tab !== 'cancelled' ? '<span class="bk-tag">New</span>' : ''}${b.status === 'cancelled' ? `<span class="bk-tag">Cancelled by ${b.cancelled_by === 'owner' ? 'you' : 'them'}</span>` : ''}</span></div>
     <div class="a">${act}</div>
@@ -265,6 +266,12 @@ function bindUpcoming() {
   root.querySelectorAll('[data-more]').forEach((x) => x.addEventListener('click', (e) => { e.stopPropagation(); W.menu = W.menu === x.dataset.more ? null : x.dataset.more; C.render(); }));
   if (W.menu) { const off = (e) => { if (!e.target.closest('.iv-menu')) { removeEventListener('click', off); W.menu = null; C.render(); } }; setTimeout(() => addEventListener('click', off)); }
   root.querySelectorAll('[data-act]').forEach((x) => x.addEventListener('click', (e) => { e.stopPropagation(); act(x.dataset.act, x.dataset.id); }));
+  // The whole row opens the booking; its own buttons, links and menu keep working.
+  root.querySelectorAll('.bk-row[data-open]').forEach((r) => {
+    r.tabIndex = 0; r.setAttribute('role', 'link'); r.setAttribute('aria-label', `Open ${r.querySelector('.m>b')?.textContent || 'booking'}`);
+    r.addEventListener('click', (e) => { if (e.target.closest('a,button,.iv-pop') || getSelection()?.toString()) return; C.nav(r.dataset.open); });
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === r) C.nav(r.dataset.open); });
+  });
   // Seen: bookings on screen lose their "New" tag next time.
   const unseen = (S.bk || []).filter((b) => !b.seen_at && root.querySelector(`[data-bk="${b.id}"]`));
   if (unseen.length) setTimeout(() => unseen.slice(0, 20).forEach((b) => C.sb.rpc('enc_booking_owner', { p_id: b.id, p_action: 'seen' }).then(() => { b.seen_at = new Date().toISOString(); }, () => {})), 1500);
@@ -302,6 +309,115 @@ function bindCancel() {
     catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
   addEventListener('keydown', function k(e) { if (e.key === 'Escape') { removeEventListener('keydown', k); close(); } });
+}
+
+// ---------- One booking: details and edit ----------
+const findBk = (id) => (S.bk || []).find((x) => x.id === id) || (S.one?.id === id ? S.one : null);
+function needOne(id) {
+  if (findBk(id) || S.oneLoading === id) return false;
+  S.oneLoading = id;
+  C.sb.from('enc_bookings').select('*').eq('id', id).maybeSingle().then(({ data }) => { S.one = data || { id, missing: true }; S.oneLoading = null; C.render(); });
+  return true;
+}
+const notFound = () => ({ crumbs: [['Bookings', B()], ['Not found']], html: `<div class="ls1"><div class="cd2"><p class="q">We couldn’t find that booking</p>${lnk('sec', 'Back to Bookings', '', B())}</div></div>` });
+function statusTags(b) {
+  const past = new Date(b.end_at) <= now();
+  const st = b.status === 'cancelled' ? `<span class="bk-tag">Cancelled by ${b.cancelled_by === 'owner' ? 'you' : 'them'}</span>`
+    : b.status === 'pending' ? '<span class="bk-tag orange">Needs a reply</span>' : past ? '<span class="bk-tag">Done</span>' : '<span class="bk-tag green">Confirmed</span>';
+  return `${st}${PAY(b)}`;
+}
+function bookingView(id) {
+  const b = findBk(id);
+  if (!b) { needOne(id); return S.one?.missing ? notFound() : { crumbs: [['Bookings', B()], ['Booking']], html: '<div class="ls1"><p class="em1">Loading the booking…</p></div>' }; }
+  if (b.missing) return notFound();
+  const href = joinHref(b), soon = b.status !== 'cancelled' && new Date(b.end_at) > now(), canEdit = b.status !== 'cancelled' && new Date(b.start_at) > now();
+  const l = b.location || {};
+  const where = `${whereLine(b)}${href && soon ? `<a href="${esc(href)}" target="_blank" rel="noopener" class="lk">${(l.kind === 'meet' || l.kind === 'zoom') ? esc(href.replace(/^https:\/\//, '')) : l.kind === 'in_person' ? 'Open in Maps' : 'Open'}</a>` : (l.kind === 'meet' || l.kind === 'zoom') && soon ? '<small>The meeting link is added when the booking is made. Connect Google or Zoom in Settings.</small>' : ''}`;
+  const rows = [
+    ['When', `${esc(dLong(dayKey(b.start_at)))}<br>${tm(b.start_at)} to ${tm(b.end_at)} · ${len(b.duration_min)}`],
+    ['Who', `${esc(b.name)}<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a>${b.phone ? `<br><a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>` : ''}`],
+    (b.guests || []).length ? ['Guests', (b.guests || []).map(esc).join('<br>')] : null,
+    ['Where', `<span class="bk-wh">${where}</span>`],
+    Number(b.price) > 0 ? ['Price', `${ngn(b.price)}${b.pay_status === 'paid' ? ' · Paid' : b.pay_status === 'claimed' ? ' · They say they’ve paid' : b.pay_status === 'waiting' ? ' · Waiting for payment' : ''}`] : null,
+    b.notes ? ['Their note', esc(b.notes).replace(/\n/g, '<br>')] : null,
+    b.status === 'cancelled' && b.cancel_reason ? ['Reason', esc(b.cancel_reason)] : null,
+    ['Booked', `${esc(dShort(dayKey(b.created_at)))} at ${tm(b.created_at)}${b.code ? ` · Code ${esc(b.code)}` : ''}`],
+  ].filter(Boolean);
+  const html = `<div class="iv-pg bk-one">
+    <div class="iv-hd"><div><h1>${esc(b.title)}</h1><p>${esc(dShort(dayKey(b.start_at)))}, ${tm(b.start_at)} with ${esc(b.name)}</p></div><span class="sp"></span>
+      ${b.status === 'pending' ? `${btn('sec', 'Decline', '', `data-act="decline" data-id="${b.id}"`)}${btn('pri', 'Accept', '', `data-act="accept" data-id="${b.id}"`)}` : ''}
+      ${href && soon && b.status === 'confirmed' ? `<a class="iv-b sec" href="${esc(href)}" target="_blank" rel="noopener">Join</a>` : ''}
+      ${canEdit ? lnk(b.status === 'pending' ? 'sec' : 'pri', 'Edit', 'Edit', `${B()}b/${b.id}/edit/`) : ''}
+      <div class="iv-pop"><button type="button" class="iv-x" data-more="${b.id}" aria-label="More for ${esc(b.name)}">${ic('More', 16)}</button>${W.menu === b.id ? menu(b) : ''}</div></div>
+    <div class="bk-tags">${statusTags(b)}</div>
+    <dl class="bk-dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+  </div>`;
+  return { crumbs: [['Bookings', B()], [b.title]], html, bind: bindOne };
+}
+function bindOne() {
+  const root = document.querySelector('.bk-one'); if (!root) return;
+  root.querySelectorAll('[data-more]').forEach((x) => x.addEventListener('click', (e) => { e.stopPropagation(); W.menu = W.menu === x.dataset.more ? null : x.dataset.more; C.render(); }));
+  if (W.menu) { const off = (e) => { if (!e.target.closest('.iv-menu')) { removeEventListener('click', off); W.menu = null; C.render(); } }; setTimeout(() => addEventListener('click', off)); }
+  root.querySelectorAll('[data-act]').forEach((x) => x.addEventListener('click', (e) => { e.stopPropagation(); act(x.dataset.act, x.dataset.id); }));
+  if (W.modal) bindCancel();
+}
+async function loadTimes(b, mo) {
+  const mv = W.mv; if (!mv || mv.got[mo] || mv.getting === mo) return;
+  mv.getting = mo;
+  const from = `${mo}-01`, to = addDays(`${shiftMonth(mo, 1)}-01`, -1);
+  const { data, error } = await C.sb.rpc('enc_booking_owner_times', { p_id: b.id, p_from: from, p_to: to });
+  if (W.mv !== mv) return;
+  mv.getting = null; if (error) { mv.err = C.friendly(error); } else { Object.assign(mv.days, data || {}); mv.got[mo] = true; }
+  C.render();
+}
+function editBooking(id) {
+  const b = findBk(id);
+  if (!b) { needOne(id); return S.one?.missing ? notFound() : { crumbs: [['Bookings', B()], ['Edit booking']], html: '<div class="ls1"><p class="em1">Loading the booking…</p></div>' }; }
+  if (b.missing) return notFound();
+  if (b.status === 'cancelled' || new Date(b.start_at) <= now()) return { crumbs: [['Bookings', B()], [b.title, `${B()}b/${b.id}/`], ['Edit']], html: `<div class="ls1"><div class="cd2"><p class="q">${b.status === 'cancelled' ? 'This booking was cancelled' : 'This booking has already started'}</p><p>You can only change bookings that haven’t started.</p>${lnk('sec', 'Back to the booking', '', `${B()}b/${b.id}/`)}</div></div>` };
+  const k0 = dayKey(b.start_at), t0 = (() => { const d = new Date(b.start_at); return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Lagos' }).format(d); })();
+  if (!W.mv || W.mv.id !== id) W.mv = { id, mo: monthOf(k0), day: k0, time: t0, k0, t0, days: {}, got: {}, getting: null, err: null, name: b.name, email: b.email, phone: b.phone || '' };
+  const mv = W.mv; loadTimes(b, mv.mo);
+  const t = todayKey();
+  const cal = calHTML(mv.mo, (k) => { const n = (mv.days[k] || []).length; return { cls: [k === mv.day ? 'on' : n ? 'has' : '', k < t ? 'old' : ''].join(' '), dot: k === t, attrs: n && k >= t ? `data-mvday="${k}" aria-label="${dLong(k)}, ${n} open times"${k === mv.day ? ' aria-pressed="true"' : ''}` : '' }; }, { prev: mv.mo > monthOf(t) });
+  const times = mv.days[mv.day] || [];
+  const tl = !mv.got[mv.mo] ? '<p class="bk-none">Finding open times…</p>' : !times.length ? '<p class="bk-none">No open times on this day. Pick another day.</p>'
+    : `<div class="bk-times">${times.map((x) => `<button type="button" class="bk-time${x === mv.time ? ' on' : ''}" data-mvtime="${x}" aria-pressed="${x === mv.time}">${hm12(x)}${mv.day === mv.k0 && x === mv.t0 ? '<small>Now</small>' : ''}</button>`).join('')}</div>`;
+  const moved = mv.day !== mv.k0 || mv.time !== mv.t0;
+  const html = `<div class="iv-pg bk-mv">
+    <div class="iv-hd"><div><h1>Edit booking</h1><p>${esc(b.title)} with ${esc(b.name)}</p></div><span class="sp"></span>
+      ${lnk('sec', 'Cancel', '', `${B()}b/${b.id}/`)}${btn('pri', 'Save', '', 'data-mvsave')}</div>
+    <div class="bk-blk"><b>Time</b><p>Now ${esc(dShort(k0))} at ${hm12(t0)}. Pick a new open time to move it. We’ll email ${esc(b.name.split(' ')[0])} the new time${b.location?.meeting_id ? ' and move the meeting' : ''}.</p></div>
+    <div class="bk-mvg">${cal}<div class="bk-mvt"><b>${esc(dShort(mv.day))}</b>${mv.err ? `<p class="bk-no">${esc(mv.err)}</p>` : tl}</div></div>
+    ${moved ? `<p class="bk-ok">${ic('Check circle', 14)}New time: ${esc(dShort(mv.day))} at ${hm12(mv.time)}</p>` : ''}
+    <div class="bk-blk"><b>Their details</b></div>
+    <div class="iv-2">${field('Name', `<span class="iv-in"><input name="name" value="${esc(mv.name)}" maxlength="120" autocomplete="off"></span>`)}${field('Email', `<span class="iv-in"><input name="email" type="email" value="${esc(mv.email)}" maxlength="200" autocomplete="off"></span>`)}</div>
+    <div class="iv-2">${field('Phone', `<span class="iv-in"><input name="phone" type="tel" value="${esc(mv.phone)}" maxlength="30" autocomplete="off"></span>`)}<span></span></div>
+  </div>`;
+  return { crumbs: [['Bookings', B()], [b.title, `${B()}b/${b.id}/`], ['Edit']], html, bind: () => bindMove(b) };
+}
+function bindMove(b) {
+  const root = document.querySelector('.bk-mv'); if (!root) return;
+  const mv = W.mv;
+  root.addEventListener('input', (e) => { const n = e.target.name; if (['name', 'email', 'phone'].includes(n)) mv[n] = e.target.value; });
+  root.querySelectorAll('[data-mo]').forEach((x) => x.addEventListener('click', () => { mv.mo = shiftMonth(mv.mo, Number(x.dataset.mo)); C.render(); }));
+  root.querySelectorAll('[data-mvday]').forEach((x) => x.addEventListener('click', () => { mv.day = x.dataset.mvday; mv.dayPicked = mv.day; if (!(mv.days[mv.day] || []).includes(mv.time)) mv.time = (mv.days[mv.day] || [])[0] || mv.time; C.render(); }));
+  root.querySelectorAll('[data-mvtime]').forEach((x) => x.addEventListener('click', () => { mv.time = x.dataset.mvtime; mv.dayPicked = mv.day; C.render(); }));
+  root.querySelector('[data-mvsave]').addEventListener('click', async (e) => {
+    const btnEl = e.currentTarget;
+    const moved = mv.day !== mv.k0 || mv.time !== mv.t0;
+    if (moved && !(mv.days[mv.day] || []).includes(mv.time)) return C.toast('Pick one of the open times.');
+    if (!mv.name.trim()) return C.toast('Add their name.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mv.email.trim())) return C.toast('Check their email address.');
+    btnEl.setAttribute('aria-busy', 'true');
+    try {
+      const { data, error } = await C.sb.rpc('enc_booking_owner_edit', { p_id: b.id, p_start: moved ? new Date(`${mv.day}T${mv.time}:00+01:00`).toISOString() : null, p_name: mv.name, p_email: mv.email, p_phone: mv.phone });
+      if (error) throw error;
+      await refreshBookings(); S.one = null; W.mv = null;
+      C.toast(data?.moved ? `Moved to ${dShort(mv.day)} at ${hm12(mv.time)}. We emailed ${mv.name.split(' ')[0]}.` : 'Saved.');
+      C.nav(`${B()}b/${b.id}/`);
+    } catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
+  });
 }
 
 // ---------- Booking setup (696:489, 696:700, 696:930, 699:839) ----------

@@ -1776,3 +1776,22 @@ button.bk-d{cursor:pointer}button.bk-d:hover{background:#ededef}
 @media print{.made1{display:none!important}}
 .bk-lim{margin:16px 0 0;font-size:13px;line-height:20px;color:#616161}.bk-lim a{color:#0061fe;text-decoration:none}.bk-lim a:hover{text-decoration:underline}
 .bk-lim-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+/* One booking: rows open it; details and edit */
+.bk-row.go{cursor:pointer;margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:10px;transition:background .12s}
+.bk-row.go:hover{background:#fafafa}.bk-row.go:focus-visible{outline:2px solid #0061fe;outline-offset:-2px}
+.bk-one .bk-tags{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 20px}
+.bk-dl{margin:0;border:1px solid #ececec;border-radius:12px;max-width:760px}
+.bk-dl>div{display:grid;grid-template-columns:160px 1fr;gap:16px;padding:14px 20px;border-bottom:1px solid #f2f2f2}.bk-dl>div:last-child{border-bottom:0}
+.bk-dl dt{font-size:13px;line-height:20px;color:#616161}.bk-dl dd{margin:0;font-size:14px;line-height:22px;color:#111;min-width:0;overflow-wrap:anywhere}
+.bk-dl a{color:#0061fe;text-decoration:none}.bk-dl a:hover{text-decoration:underline}
+.bk-wh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.bk-wh .k-i{width:16px;height:16px;color:#616161}.bk-wh .lk{flex-basis:100%}.bk-wh small{flex-basis:100%;font-size:12px;line-height:18px;color:#616161}
+.bk-mv .bk-blk{margin-top:8px}
+.bk-mvg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,260px);gap:32px;align-items:start;margin:12px 0 8px}
+.bk-mvt>b{display:block;font-size:14px;line-height:20px;font-weight:500;margin-bottom:10px}
+.bk-times{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto;padding:2px}
+.bk-time{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border:1px solid #e3e3e3;border-radius:8px;background:#fff;font:inherit;font-size:14px;font-weight:500;color:#111;cursor:pointer}
+.bk-time:hover{border-color:#bdbdbd}.bk-time.on{background:#111;border-color:#111;color:#fff}.bk-time small{font-size:11px;font-weight:400;opacity:.7}
+.bk-time:focus-visible{outline:2px solid #0061fe;outline-offset:2px}
+.bk-mv .bk-none{font-size:13px;color:#616161;margin:0}
+.bk-mv .iv-2{max-width:760px}
+@media (max-width:760px){.bk-mvg{grid-template-columns:1fr;gap:20px}.bk-dl>div{grid-template-columns:1fr;gap:2px}.bk-row.go{margin:0;padding-left:0;padding-right:0}}
