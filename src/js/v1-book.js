@@ -57,7 +57,7 @@ async function aiSetup(card, btn) {
     const url = page.slug ? pageUrl(page.slug) : '';
     card.querySelector('.a').innerHTML = `${url ? `<a class="iv-b pri" href="${url}" target="_blank" rel="noopener">Open my booking page</a><button type="button" class="iv-b sec" data-bkai-copy="${esc(url)}">Copy link</button>` : ''}<a class="iv-b ghost" href="${B()}setup/" data-link>Edit in Bookings</a>`;
     st.innerHTML = `${url ? `Done. People can book you at <b>${esc(pageAddr(page.slug))}</b>.` : 'Done. Add your page address in Bookings to share it.'}${needs.length ? ` Connect ${needs.join(' and ')} in Bookings so each booking gets its own meeting link.` : ''}${skipped ? ` I left out ${skipped === 1 ? 'one booking link' : `${skipped} booking links`}: ${LIMIT_MSG}` : ''}`;
-    card.querySelector('[data-bkai-copy]')?.addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.bkaiCopy); C.toast('Link copied.'); } catch { C.toast(url); } });
+    card.querySelector('[data-bkai-copy]')?.addEventListener('click', async (e) => { const btnEl = e.currentTarget; try { await navigator.clipboard.writeText(btnEl.dataset.bkaiCopy); C.toast('Link copied.'); } catch { C.toast(url); } });
     card.classList.add('done');
   } catch (x) { btn.removeAttribute('aria-busy'); st.textContent = C.friendly(x); }
 }
@@ -296,10 +296,10 @@ function bindCancel() {
   const close = () => { W.modal = null; host.remove(); };
   host.querySelectorAll('[data-close],[data-scrim]').forEach((x) => x.addEventListener('click', close));
   host.querySelector('textarea')?.focus();
-  host.querySelector('[data-go]')?.addEventListener('click', async (e) => {
-    const m = W.modal; e.currentTarget.setAttribute('aria-busy', 'true');
+  host.querySelector('[data-go]')?.addEventListener('click', async (e) => { const btnEl = e.currentTarget;
+    const m = W.modal; btnEl.setAttribute('aria-busy', 'true');
     try { const { error } = await C.sb.rpc('enc_booking_owner', { p_id: m.id, p_action: m.k, p_reason: host.querySelector('textarea').value }); if (error) throw error; await refreshBookings(); C.toast(m.k === 'decline' ? 'Declined. We let them know.' : 'Cancelled. We let them know.'); close(); C.render(); }
-    catch (x) { C.toast(C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
   addEventListener('keydown', function k(e) { if (e.key === 'Escape') { removeEventListener('keydown', k); close(); } });
 }
@@ -437,7 +437,7 @@ function bindEdit(id) {
     c.addEventListener('click', pick); c.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pick(); } });
   });
   root.querySelector('[data-multi]').addEventListener('click', () => { keep(); f.multi = !f.multi; if (!f.multi) f.locations = f.locations.slice(0, 1); C.render(); });
-  root.querySelector('[data-save]').addEventListener('click', async (e) => {
+  root.querySelector('[data-save]').addEventListener('click', async (e) => { const btnEl = e.currentTarget;
     keep();
     if (!f.title.trim()) { C.toast('Add a title.'); return root.querySelector('[name="title"]').focus(); }
     const slug = (f.slug || slugify(f.title)).replace(/^-+|-+$/g, '').slice(0, 50);
@@ -448,14 +448,14 @@ function bindEdit(id) {
     if (f.locations.some((l) => l.kind === 'in_person' && !l.detail)) { C.toast('Add the address people come to.'); return root.querySelector('[name="addr"]')?.focus(); }
     f.locations = f.locations.map((l) => (PROV[l.kind] && conn(PROV[l.kind]) ? { kind: l.kind } : l));
     const row = { title: f.title.trim(), description: f.description.trim() || null, duration_min: f.duration, price: Number(f.price) || 0, slug, visible: f.visible, locations: f.locations };
-    e.currentTarget.setAttribute('aria-busy', 'true');
+    btnEl.setAttribute('aria-busy', 'true');
     try {
       if (f.ownphone !== undefined && f.ownphone !== (S.page?.phone || '')) await savePage({ phone: f.ownphone || null });
       const ip = f.locations.find((l) => l.kind === 'in_person'); if (ip?.detail && !S.page?.address) await savePage({ address: ip.detail });
       if (id) { const { data, error } = await C.sb.from('enc_event_types').update(row).eq('id', id).select().single(); if (error) throw error; S.ev[S.ev.findIndex((x) => x.id === id)] = data; }
       else { const { data, error } = await C.sb.from('enc_event_types').insert({ ...row, owner_id: C.D.user.id, position: S.ev.length }).select().single(); if (error) throw error; S.ev.push(data); }
       W.form = null; W.formFor = null; C.toast('Saved.'); C.nav(`${B()}setup/`);
-    } catch (x) { C.toast(/duplicate|unique/i.test(x.message || '') ? 'You already have an event type with that link.' : C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    } catch (x) { C.toast(/duplicate|unique/i.test(x.message || '') ? 'You already have an event type with that link.' : C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
 }
 
@@ -501,22 +501,23 @@ function bindAvailability() {
     if (e.target.name in R) R[e.target.name] = Number(e.target.value);
   });
   root.querySelector('[data-tg="block_holidays"]').addEventListener('click', (e) => { R.block_holidays = !R.block_holidays; e.currentTarget.setAttribute('aria-checked', String(R.block_holidays)); });
-  root.querySelector('[data-save]').addEventListener('click', async (e) => {
+  root.querySelector('[data-save]').addEventListener('click', async (e) => { const btnEl = e.currentTarget;
     for (const d of H) { if (!d.on) continue; for (const r of d.r) if (r[1] <= r[0]) { C.toast(`On ${DAYS[d.d - 1]}, the end time must be after the start time.`); return; } }
-    e.currentTarget.setAttribute('aria-busy', 'true');
+    btnEl.setAttribute('aria-busy', 'true');
     try { const hours = DAYS.map((_, i) => { const d = H.find((x) => x.d === i + 1) || { d: i + 1, on: false, r: [] }; return { d: i + 1, on: !!d.on, r: d.on ? d.r : [] }; }); await savePage({ hours, ...R }); W.hours = null; W.rules = null; C.toast('Saved. New bookings follow these hours.'); C.render(); }
-    catch (x) { C.toast(C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
 }
 const addHour = (t, n) => { const [h, m] = t.split(':').map(Number); return `${String(Math.min(23, h + n)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 
 // Booking page (696:930)
+const slugNote = (g, p) => (W.slugOk === null ? (g.slug && g.slug === p.slug ? `<p class="bk-ok">${ic('Check circle', 14)}${esc(pageAddr(g.slug))} is yours</p>` : '')
+  : W.slugOk ? `<p class="bk-ok">${ic('Check circle', 14)}${esc(pageAddr(g.slug))} is free</p>` : `<p class="bk-no">${ic('Warning circle', 14)}That address is taken or can’t be used. Use 3 to 40 letters, numbers or dashes.</p>`);
 function pageTab() {
   const p = S.page;
   if (!W.pg) W.pg = { slug: p.slug || '', title: p.title || bizName(), about: p.about || '', logo_url: p.logo_url || '', show_rc: p.show_rc, take_payment: p.take_payment };
   const g = W.pg, rc = C.curBiz()?.rc_number;
-  const slugMsg = W.slugOk === null ? (g.slug && g.slug === p.slug ? `<p class="bk-ok">${ic('Check circle', 14)}${esc(pageAddr(g.slug))} is yours</p>` : '')
-    : W.slugOk ? `<p class="bk-ok">${ic('Check circle', 14)}${esc(pageAddr(g.slug))} is free</p>` : `<p class="bk-no">${ic('Warning circle', 14)}That address is taken or can’t be used. Use 3 to 40 letters, numbers or dashes.</p>`;
+  const slugMsg = `<div data-slugmsg>${slugNote(g, p)}</div>`;
   return `<div class="iv-pg bk-set">${setupHead('page', `${p.slug ? `<a class="iv-b sec" href="${pageUrl(p.slug)}" target="_blank" rel="noopener">${ic('External link')}View page</a>` : ''}${btn('pri', 'Save', '', 'data-save')}`)}
     <div class="bk-pg"><div class="bk-pgf">
       <div class="bk-blk"><b>Page address</b><p>Your own link on encir.co. Share it on WhatsApp, Instagram or your email signature.</p>
@@ -546,7 +547,9 @@ function bindPage() {
     if (n === 'slug') {
       g.slug = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''); if (e.target.value !== g.slug) e.target.value = g.slug;
       clearTimeout(W.slugT); W.slugOk = null;
-      if (g.slug && g.slug !== S.page.slug) W.slugT = setTimeout(async () => { const { data } = await C.sb.rpc('enc_booking_slug_free', { p_slug: g.slug }); if (g.slug === e.target.value) { W.slugOk = !!data; C.render(); setTimeout(() => { const i = document.querySelector('.bk-sub input'); i?.focus(); i?.setSelectionRange(99, 99); }); } }, 400);
+      const note = () => { const m = root.querySelector('[data-slugmsg]'); if (m) m.innerHTML = slugNote(g, S.page); const pv = root.querySelector('.bk-prev'); if (pv) pv.innerHTML = `<span class="lb">Preview</span>${miniPage(g)}`; };
+      note();
+      if (g.slug && g.slug !== S.page.slug) { const want = g.slug; W.slugT = setTimeout(async () => { const { data } = await C.sb.rpc('enc_booking_slug_free', { p_slug: want }); if (g.slug === want) { W.slugOk = !!data; note(); } }, 400); }
       return;
     }
     g[n] = e.target.value; const pv = root.querySelector('.bk-prev'); if (pv) pv.innerHTML = `<span class="lb">Preview</span>${miniPage(g)}`;
@@ -561,12 +564,12 @@ function bindPage() {
     const { error } = await C.sb.storage.from('enc-logos').upload(path, f, { upsert: true, contentType: f.type }); if (error) return C.toast(C.friendly(error));
     g.logo_url = C.sb.storage.from('enc-logos').getPublicUrl(path).data.publicUrl; C.toast('Logo added. Save to put it on your page.'); C.render();
   });
-  root.querySelector('[data-save]').addEventListener('click', async (e) => {
+  root.querySelector('[data-save]').addEventListener('click', async (e) => { const btnEl = e.currentTarget;
     if (g.slug && g.slug !== S.page.slug) { const { data } = await C.sb.rpc('enc_booking_slug_free', { p_slug: g.slug }); if (!data) { W.slugOk = false; C.render(); return C.toast('Pick another page address.'); } }
     if (!g.slug) return C.toast('Add a page address.');
-    e.currentTarget.setAttribute('aria-busy', 'true');
+    btnEl.setAttribute('aria-busy', 'true');
     try { await savePage({ slug: g.slug, title: g.title.trim() || null, about: g.about.trim() || null, logo_url: g.logo_url || null, show_rc: g.show_rc, take_payment: g.take_payment, business_id: S.page.business_id || C.curBiz()?.id || null }); W.pg = null; W.slugOk = null; C.toast('Saved. Your page is up to date.'); C.render(); }
-    catch (x) { C.toast(/unique|duplicate/i.test(x.message || '') ? 'That address was just taken. Pick another.' : C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    catch (x) { C.toast(/unique|duplicate/i.test(x.message || '') ? 'That address was just taken. Pick another.' : C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
 }
 
@@ -630,10 +633,10 @@ function bindBg() {
     const { error } = await C.sb.storage.from('enc-logos').upload(path, f, { upsert: true, contentType: f.type }); if (error) return C.toast(C.friendly(error));
     g.kind = 'upload'; g.value = C.sb.storage.from('enc-logos').getPublicUrl(path).data.publicUrl; C.toast('Photo added. Save to use it.'); C.render();
   });
-  root.querySelector('[data-save]').addEventListener('click', async (e) => {
-    e.currentTarget.setAttribute('aria-busy', 'true');
+  root.querySelector('[data-save]').addEventListener('click', async (e) => { const btnEl = e.currentTarget;
+    btnEl.setAttribute('aria-busy', 'true');
     try { await savePage({ bg: { kind: g.kind, value: g.value, dim: Number(g.dim ?? 20), card: g.card || 'light' }, bg_all: !!g.all }); W.bg = null; C.toast('Saved. Your booking page has its new background.'); C.render(); }
-    catch (x) { C.toast(C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
 }
 
@@ -656,9 +659,9 @@ function bindSettings() {
   root.querySelectorAll('[data-disconnect]').forEach((x) => x.addEventListener('click', () => disconnect(x.dataset.disconnect)));
   let manual = S.page.confirm_manual;
   root.querySelector('[data-tg="confirm_manual"]').addEventListener('click', (e) => { manual = !manual; e.currentTarget.setAttribute('aria-checked', String(manual)); });
-  root.querySelector('[data-save]').addEventListener('click', async (e) => {
-    e.currentTarget.setAttribute('aria-busy', 'true');
+  root.querySelector('[data-save]').addEventListener('click', async (e) => { const btnEl = e.currentTarget;
+    btnEl.setAttribute('aria-busy', 'true');
     try { await savePage({ confirm_manual: manual, cancel_hours: Number(root.querySelector('[name="cancel_hours"]').value), phone: root.querySelector('[name="phone"]').value.trim() || null, address: root.querySelector('[name="address"]').value.trim() || null }); C.toast('Saved.'); C.render(); }
-    catch (x) { C.toast(C.friendly(x)); e.currentTarget?.removeAttribute('aria-busy'); }
+    catch (x) { C.toast(C.friendly(x)); btnEl?.removeAttribute('aria-busy'); }
   });
 }
