@@ -107,7 +107,7 @@ create policy "holidays: read" on public.enc_public_holidays for select to anon,
 -- Slugs that can't be booking pages (they would clash with encir.co itself).
 create or replace function public.enc_booking_reserved(p text) returns boolean language sql immutable set search_path to '' as $$
   select p = any (array['www','app','api','admin','mail','email','dashboard','login','signup','ops','help','support','docs','blog','b','i','r',
-    'encirco','book','booking','bookings','pricing','status','partners','static','assets','cdn','ns1','ns2','smtp','imap','ftp','test','staging','dev'])
+    'encirco','book','booking','bookings','pricing','status','partners','static','assets','cdn','ns1','ns2','smtp','imap','ftp','test','staging','dev','start','send']) -- start/send are live encir.co hosts
 $$;
 
 create or replace function public.enc_booking_pages_guard() returns trigger language plpgsql set search_path to '' as $$
