@@ -1142,3 +1142,6 @@ body:has(.w-nav[data-menu]) .w-ai{display:none}
   html body .w-mnav > .w-btn + .w-btn{margin-top:10px}
   html body:has(.w-nav[data-menu]) .w-ann:not([hidden]){display:flex}
 }
+.sv-ex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.sv-ex img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #ececec}
+@media (max-width:600px){html body .sv-ex{grid-template-columns:1fr;gap:16px}}

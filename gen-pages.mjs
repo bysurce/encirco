@@ -27,7 +27,7 @@ const faq = ({ h, qa }) => `<section class="w-sec w-faq sv-faq" id="faq">
   <div class="w-faq-l">${tag('Questions')}<h2 class="w-h2-36">${h}</h2></div>
   <div class="w-faq-r">${qa.map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
 </section>`;
-const cta = (h) => `<section class="sv-cta"><div><h2>${h}</h2><div class="w1-btns">${btn('w-btn-acc', 'Start your business ›', '/signup/')}${btn('w-btn-white', 'Talk to us', '/contact/')}</div></div></section>`;
+const cta = (h, [l, u] = ['Start your business ›', '/signup/']) => `<section class="sv-cta"><div><h2>${h}</h2><div class="w1-btns">${btn('w-btn-acc', l, u)}${btn('w-btn-white', 'Talk to us', '/contact/')}</div></div></section>`;
 
 // Answers shared with the home page FAQ.
 const COMMON = {
@@ -182,6 +182,18 @@ page('compass', {
   <div class="sv-plans">${[['Free', '20 questions a month'], ['Growth', 'Unlimited'], ['Scale', 'Unlimited for your whole team']].map(([a, b]) => `<div class="sv-plan sm"><h3>${a}</h3><p>${b}</p></div>`).join('')}</div></section>`,
     faq({ h: 'Compass questions', qa: [['Is Compass a lawyer?', 'No. Compass explains rules and your records. For legal advice we connect you to a lawyer.'], ['Can Compass file without asking me?', 'No. Compass can fill in a filing, but nothing is submitted or paid until you approve it.'], ['Which languages does it speak?', 'Ask in the language you are most comfortable with and Compass replies in it. Filings themselves are prepared in English.'], COMMON.cancel, COMMON.partners, COMMON.refunds] }),
     cta('Ask Compass your first question.'),
+  ].join('\n'),
+});
+// W22 · Bookings (Figma 724:10305)
+page('bookings', {
+  title: 'Booking page for your business, Encirco', desc: 'Your own booking page. Customers pick a time, pay by bank transfer and get the details by email. No more back and forth on WhatsApp.',
+  html: [
+    hero({ tag: 'Bookings', h1: 'Let customers book you, and pay before they come.', lead: 'Your own booking page at encir.co/b/yourname. Customers pick a time, pay by bank transfer and get the details by email. No more back and forth on WhatsApp.', ctas: [['dark', 'Create your booking page', '/signup/'], ['white', 'See an example', '#examples']], img: 'sv-bookings.jpg', alt: 'A booking page for Chidera Ventures with a calendar and open times' }),
+    cards({ t: 'What you get', h: 'Everything you need to take bookings', items: [['Globe', 'Your own page', 'encir.co/b/chideraventures, with your logo, your services and your prices.'], ['Calendar', 'Pick a time', 'A calendar with your open days and times. Customers choose, you get notified.'], ['Bank', 'Paid when they book', 'Customers pay by bank transfer into your account before the booking is confirmed.'], ['Video', 'Your meeting link', 'Paste your Google Meet or Zoom link, or meet by phone, WhatsApp or in person.'], ['Clock', 'Your working hours', 'Set your hours, gaps between bookings, and block Nigerian public holidays.'], ['Palette', 'A background you choose', 'Photos, gradients or your own image behind your page, with Made with Encirco.']] }),
+    `<section class="w-sec sv-sec sv-grey" id="examples">${head('', 'Looks like your brand', 'Pick a background for your page. Your details always sit on a clean white card.')}
+  <div class="sv-ex">${[['dunes', 'Dunes'], ['mist', 'Misty forest'], ['sage', 'Sage gradient']].map(([f, n]) => `<img src="/assets/img/bk-ex-${f}.jpg" alt="Chidera Ventures booking page on a ${n.toLowerCase()} background" width="756" height="472" loading="lazy">`).join('')}</div></section>`,
+    faq({ h: 'Booking questions', qa: [['Do my customers need an Encirco account?', 'No. They pick a time, add their name and phone number, and pay by bank transfer.'], ['How do customers pay?', 'By bank transfer into your own account. They see your bank details when they book, tell you once they have paid, and the booking is confirmed when you mark it paid.'], ['Can I use Google Meet or Zoom?', 'Yes. Connect Google Calendar or Zoom once and every booking gets its own meeting link, or paste a link you already use.']] }),
+    cta('Get your booking page today.', ['Create your booking page', '/signup/']),
   ].join('\n'),
 });
 console.log('service pages written');
