@@ -211,7 +211,7 @@ alter table public.enc_mail_mailboxes add column if not exists app_key_id text;
 create or replace function public.enc_mail_cron() returns void language plpgsql security definer set search_path to '' as $$
 declare secret text;
 begin
-  if not exists (select 1 from public.enc_mail_domains where status <> 'active') and not exists (select 1 from public.enc_mail_messages where status = 'scheduled' and send_at < now()) then return; end if;
+  if not exists (select 1 from public.enc_mail_domains where status <> 'active' or move->>'status' in ('waiting','mixed','stalled')) and not exists (select 1 from public.enc_mail_messages where status = 'scheduled' and send_at < now()) then return; end if;
   select decrypted_secret into secret from vault.decrypted_secrets where name = 'enc_notify_secret';
   begin
     perform net.http_post(url := 'https://fgppaqohseolxvskmymf.supabase.co/functions/v1/enc-mail', body := '{"action":"cron"}'::jsonb,
@@ -221,3 +221,22 @@ end $$;
 revoke all on function public.enc_mail_cron() from public, anon, authenticated;
 select cron.unschedule('enc-mail-check') where exists (select 1 from cron.job where jobname = 'enc-mail-check');
 select cron.schedule('enc-mail-check', '*/10 * * * *', 'select public.enc_mail_cron()');
+
+-- Easier setup: where the domain's DNS is hosted and who gets its mail today (enc-mail dns_host), and moving mail
+-- over from another provider (Delivrie receiving_move).
+alter table public.enc_mail_domains add column if not exists dns jsonb;
+alter table public.enc_mail_domains add column if not exists move jsonb;
+
+-- The same read rule for enc-mail acting for a customer signed in through Encirco's MCP (service role only).
+create or replace function public.enc_mail_can_read_as(p_box uuid, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.enc_mail_mailboxes m
+     where m.id = p_box and m.status <> 'suspended' and (
+       m.user_id = p_uid
+       or (m.owner_id = p_uid and m.kind = 'group')
+       or (m.kind = 'group' and exists (select 1 from public.enc_mail_mailboxes p where p.id = any(m.members) and p.user_id = p_uid))
+     ));
+$$;
+revoke execute on function public.enc_mail_can_read_as(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.enc_mail_can_read_as(uuid, uuid) to service_role;

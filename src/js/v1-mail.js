@@ -11,7 +11,7 @@ let C;
 export function install(ctx) { C = ctx; C.ROUTES['business-email'] = route; }
 
 const B = () => `${C.BASE}business-email/`;
-const S = [['domain', 'Domain'], ['plan', 'Mailboxes and billing'], ['mailboxes', 'Mailboxes'], ['review', 'Review and pay']];
+const S = [['email', 'Domain and mailboxes'], ['review', 'Review and pay']];
 const ALLOW = { starter: 0, growth: 2, firms: 20, enterprise: 20 };
 const allow = () => ALLOW[C.plan().slug] ?? 0;
 const GB30 = 30 * 1024 ** 3;
@@ -89,7 +89,7 @@ const boxName = (id) => { const m = M.boxes.find((x) => x.id === id); return m ?
 function route(p) {
   const [a = '', b = '', c = ''] = p;
   const id = new URLSearchParams(location.search).get('id');
-  if (a === 'new') { const f = id ? mine().find((x) => x.id === id) : mine().find((x) => x.status === 'draft'); return flow(f || null, S.some((s) => s[0] === b) ? b : 'domain'); }
+  if (a === 'new') { const f = id ? mine().find((x) => x.id === id) : mine().find((x) => x.status === 'draft'); return flow(f || null, b === 'review' && f ? 'review' : 'email'); }
   if (a === 'join') return join();
   if (!M.loaded) { if (!M.loading) load(); return { crumbs: [['Business email']], html: '<div class="ls1"><p class="em1">Loading your email…</p></div>' }; }
   const f = live();
@@ -109,7 +109,7 @@ function empty() {
   const draft = mine().find((x) => x.status === 'draft');
   return { crumbs: [['Business email']], html: `<div class="ls1"><div class="ep2"><span class="bg">${ic('Mail', 32)}</span><h1>Get email at your own domain</h1><p>Addresses like you@yourbusiness.ng, read right here in Encirco or in the mail app on your phone. We buy the domain, create the mailboxes and connect everything for you.</p>
     <div class="bf1">${[['Globe', 'Your own domain', '.ng, .com.ng or .com'], ['Inbox', 'Inbox, groups and shared inboxes', 'With Compass to draft replies'], ['Settings', 'We do the setup', 'DNS, security, logins']].map(([i, t, s]) => `<div><span class="k-ibox">${ic(i, 20)}</span><b>${t}</b><small>${s}</small></div>`).join('')}</div>
-    <div class="row">${btn('brand', draft ? 'Continue setup' : 'Set up business email', `${B()}new/${draft ? `${draft.step && S.some((s) => s[0] === draft.step) ? draft.step + '/' : ''}?id=${draft.id}` : ''}`)}${btn('secondary', 'Use a domain I own', `${B()}new/?own=1`)}</div>
+    <div class="row">${btn('brand', draft ? 'Continue setup' : 'Set up business email', `${B()}new/${draft ? `${draft.step === 'review' ? 'review/' : ''}?id=${draft.id}` : ''}`)}${btn('secondary', 'Use a domain I own', `${B()}new/?own=1`)}</div>
     <small>${allow() ? `${allow()} mailboxes included in ${C.plan().name}.` : '₦4,500 a mailbox a month on Free, or included in Growth and Scale.'} Domain from ₦9,500 a year.</small></div></div>` };
 }
 // An order exists but has no domain here yet: waiting for payment, or setup failed and can be retried.
@@ -135,83 +135,96 @@ function join() {
 
 // ---------- setup flow ----------
 function flow(f, step) {
-  const d = { domain_mode: new URLSearchParams(location.search).get('own') ? 'own' : 'new', billing: 'yearly', tier: 'starter', ...(f?.data || {}) };
-  const idx = S.findIndex((s) => s[0] === step), doneUpto = f ? S.findIndex((s) => s[0] === f.step) : 0;
-  const href = (k) => `${B()}new/${k === 'domain' ? '' : k + '/'}${f ? `?id=${f.id}` : ''}`;
-  const rail = steps('Set up business email', S, step, (k, i) => i < Math.max(doneUpto, idx), f ? href : null);
+  if (step !== 'review') step = 'email';
+  const q = new URLSearchParams(location.search);
+  const d = { domain_mode: q.get('own') ? 'own' : 'new', billing: 'yearly', tier: 'starter', connect: 'self', ...(f?.data || {}) };
+  if (q.get('own')) d.domain_mode = 'own';
+  const idx = S.findIndex((s) => s[0] === step);
+  const href = (k) => `${B()}new/${k === 'email' ? '' : k + '/'}${f ? `?id=${f.id}` : ''}`;
+  const rail = steps('Set up business email', S, step, (k, i) => i < idx, f ? href : null);
   const crumbs = [['Business email', B()], ['Set up business email']];
   const biz = C.D.biz.find((b) => b.id === (f?.business_id || C.curBiz()?.id));
   const guess = clean(biz?.name || '').replace(/\b(ltd|limited|plc|enterprises?)\b/g, '').replace(/[^a-z0-9]/g, '');
   const me = C.D.profile?.full_name || '';
   if (!d.domain && d.domain_mode === 'new' && guess) d.domain = `${guess}.ng`;
-  let body, title = 'Set up business email', next = 'Continue';
-  if (step === 'domain') {
+  if (step === 'email') {
     const own = d.domain_mode === 'own';
-    title = own ? 'Use a domain you already own' : 'Set up business email';
-    body = `<div class="cd2">${field(own ? 'Your domain' : 'Domain', 'domain', d.domain || (own ? '' : guess ? `${guess}.ng` : ''), { attrs: 'required maxlength="80" autocapitalize="off" spellcheck="false"', ph: 'yourbusiness.ng' })}
-      <div class="k-stack" role="radiogroup" aria-label="Domain">${[['new', 'Register a new domain', 'We buy it in your business’s name'], ['own', 'Use a domain I already own', 'We show you the records to add']].map(([k, t, s]) => `<label class="k-ocard"><input type="radio" name="mode" value="${k}"${d.domain_mode === k ? ' checked' : ''}>${ic(k === 'new' ? 'Globe' : 'Link', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>
-      ${own ? `<p class="q">How do you want to connect it?</p><div class="k-stack" role="radiogroup">${[['us', 'Connect it for me', 'Queen adds the records with you on a short call.'], ['self', 'I will add the records myself', 'We show you the records to copy into your domain settings.']].map(([k, t, s]) => `<label class="k-ocard"><input type="radio" name="connect" value="${k}"${(d.connect || 'self') === k ? ' checked' : ''}>${ic(k === 'us' ? 'Headphones' : 'Settings', 22)}<span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>${note('Info', 'Your website keeps working. We only add email records. If this domain already gets email somewhere else, that mail moves to Encirco once you switch the MX record.')}`
-      : note('Info', 'We check the domain is free before we buy it. If it is taken, Queen suggests the closest match before you pay anything. .ng and .com.ng domains are registered with NiRA in your company name.')}
-      ${field('First mailbox', 'first', (d.mailboxes?.[0]?.local) || C.first(me).toLowerCase() || 'hello', { attrs: 'required maxlength="40" autocapitalize="off"', ph: 'you', pre: '', hint: 'The part before the @' })}
-      ${note('Credit card', 'You see the exact price for your domain and mailboxes before you pay.')}</div>`;
-  } else if (step === 'plan') {
-    title = 'Mailboxes and billing';
-    body = `<div class="cd2"><div class="lr1"><span class="k-ibox">${ic('Mail', 20)}</span><span class="c"><b>Encirco Mail</b><small>30 GB a mailbox, read in Encirco or any mail app. ${allow() ? `${allow()} included in your ${C.plan().name} plan, then ₦4,500 a mailbox a month` : '₦4,500 a mailbox a month'}. Groups and extra addresses are free.</small></span></div><input type="hidden" name="tier" value="starter">
-      ${field('How many mailboxes?', 'count', String(Math.max(1, (d.mailboxes || []).length || 1)), { type: 'number', attrs: 'min="1" max="50" required' })}
-      <p class="q">Billing</p><div class="k-seg" role="radiogroup" aria-label="Billing">${[['monthly', 'Monthly'], ['yearly', 'Yearly, save 15%']].map(([k, t]) => `<label class="sg"><input type="radio" name="billing" value="${k}" class="sr"${d.billing === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
-      ${note('Info', 'You can add or remove mailboxes any time. We charge or credit the difference.')}</div>`;
-  } else if (step === 'mailboxes') {
-    title = 'Create your mailboxes';
-    const want = Math.max(1, Number(d.count) || (d.mailboxes || []).length || 1);
-    const list = Array.from({ length: want }, (_, i) => (d.mailboxes || [])[i] || (i === 0 ? { local: C.first(me).toLowerCase() || 'hello', owner: me, admin: true } : { local: i === 1 ? 'hello' : '', owner: i === 1 ? 'Shared inbox' : '' }));
-    body = `<div class="cd2">${list.map((m, i) => `<div class="mb1"><div class="h"><b data-addr="${i}">${esc(m.local || 'name')}@${esc(d.domain)}</b>${tag(i === 0 ? 'blue' : 'grey', i === 0 ? 'Admin' : 'Member')}</div><div class="f2">${field('Name before @', `local${i}`, m.local, { attrs: `required maxlength="40" autocapitalize="off" data-local="${i}"` })}${field('Who uses it', `owner${i}`, m.owner, { attrs: 'maxlength="80"', ph: i ? 'Full name, or Shared inbox' : 'Your name' })}</div></div>`).join('')}
+    const list = (d.mailboxes || []).length ? d.mailboxes : [{ local: C.first(me).toLowerCase() || 'hello', owner: me, admin: true }];
+    const row = (m, i) => `<div class="mb1" data-mb="${i}"><div class="h"><b data-addr="${i}">${esc(m.local || 'name')}@${esc(d.domain || 'yourbusiness.ng')}</b>${i === 0 ? tag('blue', 'You, admin') : `<button class="k-more" type="button" aria-label="Remove this mailbox" data-rmmb>${ic('Trash', 16)}</button>`}</div><div class="f2">${field('Name before @', `local${i}`, m.local, { attrs: `required maxlength="40" autocapitalize="off" spellcheck="false" data-local="${i}"` })}${field('Who uses it', `owner${i}`, m.owner, { attrs: 'maxlength="80"', ph: i ? 'Full name, or Shared inbox' : 'Your name' })}</div></div>`;
+    const body = `<div class="cd2"><div class="k-stack" role="radiogroup" aria-label="Domain">${[['new', 'Register a new domain', 'We buy it in your business’s name'], ['own', 'Use a domain I already own', 'We connect it, on Cloudflare in one click']].map(([k, t, sub]) => `<label class="k-ocard"><input type="radio" name="mode" value="${k}"${d.domain_mode === k ? ' checked' : ''}>${ic(k === 'new' ? 'Globe' : 'Link', 22)}<span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}</div>
+      ${field(own ? 'Your domain' : 'Domain', 'domain', d.domain || '', { attrs: 'required maxlength="80" autocapitalize="off" spellcheck="false"', ph: 'yourbusiness.ng' })}
+      <div class="mx-det1" data-det aria-live="polite">${own ? '' : note('Info', 'We check the domain is free before we buy it. If it is taken, Queen suggests the closest match before you pay. .ng and .com.ng domains are registered with NiRA in your company name.')}</div></div>
+    <div class="cd2"><div class="st2-bar"><b>Mailboxes</b><small class="lead" style="margin:0">${allow() ? `${allow()} included in ${C.plan().name}, then ₦4,500 a month each` : '₦4,500 a mailbox a month'}</small></div>
+      <div data-mbs>${list.map(row).join('')}</div>
       <button class="addl" type="button" data-addmb>${ic('Plus', 18)}Add another mailbox</button>
-      ${field('Your email for updates', 'send_to', d.send_to || C.D.user?.email || '', { type: 'email', attrs: 'required maxlength="120"', hint: 'Use an address you can read today, not the new one' })}
-      ${note('Lock', 'Each person gets an email with a link to open their mailbox in Encirco. They can also make a password for the mail app on their phone or computer.')}</div>`;
-  } else {
-    title = 'Review and pay'; const c = cost(d);
-    const pay = f?.payment_status && f.payment_status !== 'unpaid';
-    next = pay ? 'Payment requested' : c.total ? `Pay ${N(c.total)}` : 'Set up my email';
-    body = `<div class="cd2"><div>${dt('Domain', `${esc(d.domain)}${d.domain_mode === 'own' ? ', you own it' : ', 1 year'}`)}${dt('Plan', `Encirco Mail, ${d.billing === 'monthly' ? 'monthly' : 'yearly'}`)}${dt('Mailboxes', esc((d.mailboxes || []).map((m) => `${m.local}@`).join(', ')))}${dt('Registered to', esc(biz?.name || 'Your business'))}${dt('Updates to', esc(d.send_to || ''))}</div><hr>
-      ${orderSummary(d).replace('<div class="os1"><b>Order summary</b>', '<div class="os1 flat">')}
-      ${pay && c.total ? C.payBox(f) : note(c.total ? 'Lock' : 'Info', c.total ? 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. We set it up as soon as it is paid.' : 'Nothing to pay: your plan covers it. We set it up right away.')}</div>`;
-    return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>${title}</h1>${body}<div class="acts1">${btn('secondary', 'Back', href('mailboxes'))}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${next}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`, bind: () => bindFlow(f, step, d) };
+      <p class="lead" style="margin:0">Groups like sales@ and extra addresses are free. Add them after setup.</p></div>
+    <div class="cd2"><p class="q" style="margin:0">Billing</p><div class="k-seg" role="radiogroup" aria-label="Billing">${[['monthly', 'Monthly'], ['yearly', 'Yearly, save 15%']].map(([k, t]) => `<label class="sg"><input type="radio" name="billing" value="${k}" class="sr"${d.billing === k ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      ${field('Your email for updates', 'send_to', d.send_to || C.D.user?.email || '', { type: 'email', attrs: 'required maxlength="120"', hint: 'An address you can read today, not the new one' })}</div>`;
+    return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>${own ? 'Use a domain you already own' : 'Set up business email'}</h1>${body}<div class="acts1"><span class="sp"></span>${f ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">Review</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1" data-sum>${orderSummary(d)}${hand()}</aside></div>`, bind: () => bindFlow(f, step, d, row) };
   }
-  return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>${title}</h1>${body}<div class="acts1">${idx > 0 ? btn('secondary', 'Back', href(S[idx - 1][0])) : ''}<span class="sp"></span>${f ? '<button class="k-btn ghost md" type="button" data-draft>Save draft</button>' : ''}<button class="k-btn brand md" type="submit">${next}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1" data-sum>${orderSummary(d)}${hand()}</aside></div>`, bind: () => bindFlow(f, step, d) };
+  const c = cost(d);
+  const pay = f?.payment_status && f.payment_status !== 'unpaid';
+  const next = pay ? 'Payment requested' : c.total ? `Pay ${N(c.total)}` : 'Set up my email';
+  const body = `<div class="cd2"><div>${dt('Domain', `${esc(d.domain)}${d.domain_mode === 'own' ? ', you own it' : ', 1 year'}`)}${dt('Plan', `Encirco Mail, ${d.billing === 'monthly' ? 'monthly' : 'yearly'}`)}${dt('Mailboxes', esc((d.mailboxes || []).map((m) => `${m.local}@`).join(', ')))}${dt('Registered to', esc(biz?.name || 'Your business'))}${dt('Updates to', esc(d.send_to || ''))}${d.domain_mode === 'own' && d.dns?.host_name ? dt('Connecting', d.dns.host === 'cloudflare' ? 'Cloudflare, in one click after you pay' : `${esc(d.dns.host_name)}: we show you exactly where to add the records`) : ''}</div><hr>
+    ${orderSummary(d).replace('<div class="os1"><b>Order summary</b>', '<div class="os1 flat">')}
+    ${pay && c.total ? C.payBox(f) : note(c.total ? 'Lock' : 'Info', c.total ? 'You pay on the next screen by card, bank transfer or USSD, secured by Paystack. We set it up as soon as it is paid.' : 'Nothing to pay: your plan covers it. We set it up right away.')}</div>`;
+  return { crumbs, html: `<div class="fl1">${rail}<form class="fm1" novalidate data-mf><h1>Review and pay</h1>${body}<div class="acts1">${btn('secondary', 'Back', href('email'))}<span class="sp"></span><button class="k-btn brand md" type="submit"${pay ? ' disabled' : ''}>${next}</button></div><p class="k-err" role="alert" data-err></p></form><aside class="sd1">${hand()}</aside></div>`, bind: () => bindFlow(f, step, d) };
 }
 function collect(step, fm, d) {
   const o = { ...d };
-  if (step === 'domain') { o.domain = clean(fm.domain.value); o.domain_mode = fm.mode.value; if (fm.connect) o.connect = fm.connect.value; const first = fm.first.value.trim().toLowerCase(); o.mailboxes = [{ ...(d.mailboxes?.[0] || { owner: C.D.profile?.full_name || '', admin: true }), local: first }, ...(d.mailboxes || []).slice(1)]; }
-  if (step === 'plan') { o.tier = fm.tier.value; o.billing = fm.querySelector('[name=billing]:checked')?.value || 'yearly'; o.count = Math.max(1, Math.min(50, Number(fm.count.value) || 1)); const cur = o.mailboxes || []; o.mailboxes = Array.from({ length: o.count }, (_, i) => cur[i] || { local: '', owner: '' }); }
-  if (step === 'mailboxes') {
-    const n = fm.querySelectorAll('[data-local]').length;
-    o.mailboxes = Array.from({ length: n }, (_, i) => ({ local: fm[`local${i}`].value.trim().toLowerCase(), owner: fm[`owner${i}`].value.trim(), admin: i === 0 }));
-    o.count = n; o.send_to = fm.send_to.value.trim();
-  }
+  if (step !== 'email') return o;
+  o.domain = clean(fm.domain.value); o.domain_mode = fm.querySelector('[name=mode]:checked')?.value || 'new';
+  o.billing = fm.querySelector('[name=billing]:checked')?.value || 'yearly';
+  o.mailboxes = [...fm.querySelectorAll('[data-mb]')].map((el, i) => { const k = el.dataset.mb; return { local: fm[`local${k}`].value.trim().toLowerCase(), owner: fm[`owner${k}`].value.trim(), admin: i === 0 }; });
+  o.count = o.mailboxes.length; o.send_to = fm.send_to.value.trim();
   return o;
 }
 function check(step, d) {
-  if (step === 'domain') { if (!validDomain(d.domain || '')) return 'Enter a domain like yourbusiness.ng'; if (!/^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$/.test(d.mailboxes?.[0]?.local || '')) return 'Use letters, numbers, dots or dashes before the @.'; }
-  if (step === 'mailboxes') {
-    const ls = d.mailboxes.map((m) => m.local);
-    if (ls.some((l) => !/^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$/.test(l))) return 'Each mailbox needs a name before the @, using letters, numbers, dots or dashes.';
-    if (new Set(ls).size !== ls.length) return 'Two mailboxes have the same address.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.send_to || '')) return 'Add an email address for the login details.';
-    if (d.send_to.toLowerCase().endsWith('@' + d.domain)) return 'Use an address you can read today, not one on the new domain.';
-  }
+  if (step !== 'email') return '';
+  if (!validDomain(d.domain || '')) return 'Enter a domain like yourbusiness.ng';
+  const ls = d.mailboxes.map((m) => m.local);
+  if (!ls.length) return 'Add at least one mailbox.';
+  if (ls.some((l) => !LOCAL.test(l))) return 'Each mailbox needs a name before the @, using letters, numbers, dots or dashes.';
+  if (new Set(ls).size !== ls.length) return 'Two mailboxes have the same address.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.send_to || '')) return 'Add an email address for updates.';
+  if (d.send_to.toLowerCase().endsWith('@' + d.domain)) return 'Use an address you can read today, not one on the new domain.';
   return '';
 }
-function bindFlow(f, step, d0) {
+// What we found about a domain someone already owns: where its DNS is and who gets its mail today.
+function detectNote(dns) {
+  if (!dns) return '';
+  const where = dns.host === 'cloudflare' ? note('Check circle', 'Your DNS is on Cloudflare. After you pay, sign in to Cloudflare and we add the records for you.')
+    : dns.host_name ? note('Info', `Your DNS is at ${dns.host_name}. After you pay, we show you exactly where to add each record there.`)
+      : dns.ns?.length ? note('Info', 'After you pay, we show you the records to add where you manage this domain.') : note('Warning circle', 'We couldn’t find this domain online. Check the spelling, or register a new one.');
+  const mail = dns.provider ? note('Mail', `This domain gets email at ${dns.provider} today. Nothing is lost: make your mailboxes here first, then switch one record and we track the move until all mail arrives in Encirco.`) : '';
+  return where + mail;
+}
+function bindFlow(f, step, d0, row) {
   const fm = document.querySelector('[data-mf]'); if (!fm) return; bindCommon(fm);
-  const idx = S.findIndex((s) => s[0] === step);
   const err = (t) => { fm.querySelector('[data-err]').textContent = t || ''; };
-  const run = async (b, fn) => { const t = b.textContent; b.disabled = true; try { await fn(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };
+  const run = async (b, work) => { const t = b.textContent; b.disabled = true; try { await work(); } catch (e) { err(C.friendly(e)); } finally { if (b.isConnected) { b.disabled = false; b.textContent = t; } } };
   const sum = document.querySelector('[data-sum]');
-  const refresh = () => { if (!sum) return; try { const d = collect(step, fm, d0); sum.innerHTML = orderSummary(d) + hand(); } catch { /* partial form */ } };
-  fm.addEventListener('input', refresh); fm.addEventListener('change', (e) => { if (e.target.name === 'mode') { const d = collect(step, fm, d0); C.nav(`${B()}new/?${d.domain_mode === 'own' ? 'own=1&' : ''}${f ? `id=${f.id}` : ''}`); } refresh(); });
-  fm.querySelector('[data-2s]')?.addEventListener('click', (e) => { const b = e.currentTarget; b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); });
-  fm.querySelectorAll('[data-local]').forEach((inp) => inp.addEventListener('input', () => { const h = fm.querySelector(`[data-addr="${inp.dataset.local}"]`); if (h) h.textContent = `${inp.value.trim().toLowerCase() || 'name'}@${d0.domain}`; }));
-  fm.querySelector('[data-addmb]')?.addEventListener('click', (e) => run(e.currentTarget, async () => { const d = collect(step, fm, d0); d.mailboxes.push({ local: '', owner: '' }); d.count = d.mailboxes.length; await saveFiling(f, { data: d }); C.render(); }));
+  const refresh = () => { if (!sum) return; try { sum.innerHTML = orderSummary(collect(step, fm, d0)) + hand(); } catch { /* partial form */ } };
+  fm.addEventListener('input', refresh);
+  if (step === 'email') {
+    const paintAddr = () => { const dom = clean(fm.domain.value) || 'yourbusiness.ng'; fm.querySelectorAll('[data-mb]').forEach((el) => { const k = el.dataset.mb; el.querySelector(`[data-addr="${k}"]`).textContent = `${fm[`local${k}`].value.trim().toLowerCase() || 'name'}@${dom}`; }); };
+    const wire = (el) => { el.querySelector('[data-rmmb]')?.addEventListener('click', () => { el.remove(); refresh(); }); };
+    fm.querySelectorAll('[data-mb]').forEach(wire);
+    fm.addEventListener('input', paintAddr);
+    let n = fm.querySelectorAll('[data-mb]').length;
+    fm.querySelector('[data-addmb]').addEventListener('click', () => { const i = n++; const box = fm.querySelector('[data-mbs]'); box.insertAdjacentHTML('beforeend', row({ local: i === 1 && !fm.querySelector('[data-mb] input[value="hello"]') ? 'hello' : '', owner: i === 1 ? 'Shared inbox' : '' }, i)); const el = box.lastElementChild; wire(el); bindCommon(el); paintAddr(); refresh(); el.querySelector('input')?.focus(); });
+    fm.addEventListener('change', (e) => { if (e.target.name === 'mode') { const d = collect(step, fm, d0); C.nav(`${B()}new/?${d.domain_mode === 'own' ? 'own=1&' : ''}${f ? `id=${f.id}` : ''}`); } refresh(); });
+    // Own domain: look up where its DNS is and who gets its mail, as soon as it looks like a domain.
+    const det = fm.querySelector('[data-det]'); let last = '', timer;
+    const look = async () => {
+      const dom = clean(fm.domain.value);
+      if (fm.querySelector('[name=mode]:checked')?.value !== 'own' || dom === last || !validDomain(dom)) return;
+      last = dom; det.innerHTML = `<p class="lead" style="margin:0">Checking ${esc(dom)}…</p>`;
+      try { const r = await fn('dns_host', { domain: dom }); if (clean(fm.domain.value) === dom) { d0.dns = r.dns; det.innerHTML = detectNote(r.dns); } } catch { det.innerHTML = ''; last = ''; }
+    };
+    fm.domain.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(look, 700); });
+    if (d0.domain_mode === 'own' && d0.dns && clean(fm.domain.value) === d0.domain) { last = d0.domain; det.innerHTML = detectNote(d0.dns); } else look();
+  }
   fm.querySelector('[data-draft]')?.addEventListener('click', (e) => run(e.currentTarget, async () => { await saveFiling(f, { data: collect(step, fm, d0) }); C.toast('Draft saved.'); }));
   fm.addEventListener('submit', (e) => {
     e.preventDefault(); err('');
@@ -222,18 +235,18 @@ function bindFlow(f, step, d0) {
       const r2 = await C.sb.rpc('enc_submit_filing', { p_filing: f.id }); if (r2.error) throw r2.error;
       await C.reload();
       const g = C.D.filings.find((x) => x.id === f.id);
-      if (g && g.payment_status === 'awaiting' && Number(g.amount_ngn) > 0) { try { if (await C.pay(f.id, location.origin + `${B()}setup/`) === 'redirect') return; } catch (x) { C.toast(x.message); } }
+      if (g && g.payment_status === 'awaiting' && Number(g.amount_ngn) > 0) { try { if (await C.pay(f.id, location.origin + `${B()}dns/`) === 'redirect') return; } catch (x) { C.toast(x.message); } }
       try { await fn('provision', { filing_id: f.id }); M.loaded = false; } catch { /* the setup page tries again */ }
-      C.nav(`${B()}setup/`);
+      C.nav(`${B()}${f.data?.domain_mode === 'own' ? 'dns' : 'setup'}/`);
     });
     const d = collect(step, fm, d0); const m = check(step, d); if (m) return err(m);
     run(b, async () => {
       let ff = f;
       const title = `Business email, ${d.domain}`;
       if (!ff) ff = await createFiling('business-email', d, title);
-      ff.title = title; ff.step = S[idx + 1][0];
-      await saveFiling(ff, { data: d, title, step: S[idx + 1][0] });
-      C.nav(`${B()}new/${S[idx + 1][0]}/?id=${ff.id}`);
+      ff.title = title; ff.step = 'review';
+      await saveFiling(ff, { data: d, title, step: 'review' });
+      C.nav(`${B()}new/review/?id=${ff.id}`);
     });
   });
 }
@@ -706,19 +719,63 @@ function domainTab() {
     <div class="sd1"><div class="cd2"><b>Want a website on this domain?</b><p class="lead">Point it to Wix, Shopify or your own server. Email keeps working.</p>${btn('secondary', 'Ask Queen', `${C.BASE}support/new/?topic=email&s=${encodeURIComponent(`Connect a website to ${d.domain}`)}`)}</div><div class="cd2"><b>Add another domain</b><p class="lead">So both addresses reach the same people.</p>${btn('secondary', 'Ask Queen', `${C.BASE}support/new/?topic=email&s=${encodeURIComponent(`Add another domain next to ${d.domain}`)}`)}</div></div></div>`;
   return frame('domain', body);
 }
+// Where to add records at each DNS host, in their own words. Hosts add the domain to the name themselves.
+const HOST_GUIDE = {
+  whogohost: ['Sign in to your Whogohost client area', 'Open Domains, then My Domains, then Manage next to your domain', 'Choose DNS Management (or cPanel, then Zone Editor) and add each record below'],
+  qservers: ['Sign in to your QServers client area', 'Open Domains, then Manage Domain, then DNS Management', 'Add each record below'],
+  truehost: ['Sign in to your Truehost client area', 'Open Domains, choose your domain, then Manage DNS', 'Add each record below'],
+  web4africa: ['Sign in to your Web4Africa client area', 'Open Domains, then Manage, then DNS Management', 'Add each record below'],
+  domainking: ['Sign in to DomainKing', 'Open My Domains, choose your domain, then DNS Management', 'Add each record below'],
+  smartweb: ['Sign in to your SmartWeb client area', 'Open Domains, then Manage DNS', 'Add each record below'],
+  namecheap: ['Sign in to Namecheap and open Domain List', 'Click Manage next to your domain, then Advanced DNS', 'Add the TXT records under Host Records. Under Mail Settings choose Custom MX, then add the MX records'],
+  godaddy: ['Sign in to GoDaddy and open My Products', 'Next to your domain, choose DNS', 'Click Add New Record for each record below'],
+  hostinger: ['Sign in to hPanel and open Domains', 'Choose your domain, then DNS / Nameservers', 'Add each record below'],
+  route53: ['Open Route 53 in the AWS console, then Hosted zones', 'Choose your domain', 'Click Create record for each record below'],
+  google: ['Open Cloud DNS in the Google Cloud console', 'Choose your domain’s zone', 'Click Add standard for each record below'],
+  vercel: ['Open your Vercel dashboard, then Domains', 'Choose your domain, then DNS Records', 'Add each record below'],
+  wix: ['Open your Wix dashboard, then Domains', 'Next to your domain, choose Manage DNS records', 'Add each record below'],
+  squarespace: ['Open Squarespace, then Domains', 'Choose your domain, then DNS', 'Add each record below under Custom records'],
+  digitalocean: ['Open Networking, then Domains, in DigitalOcean', 'Choose your domain', 'Add each record below'],
+  bluehost: ['Sign in to Bluehost and open Domains', 'Choose your domain, then DNS', 'Add each record below'],
+};
+const CF_TOKEN_URL = 'https://dash.cloudflare.com/profile/api-tokens?' + new URLSearchParams({ permissionGroupKeys: JSON.stringify([{ key: 'zone', type: 'read' }, { key: 'dns', type: 'edit' }]), accountId: '*', zoneId: 'all', name: 'Encirco email setup' }).toString();
+const MOVE = { waiting: ['orange', 'Waiting for the switch'], mixed: ['blue', 'Moving: some mail still goes to the old provider'], done: ['green', 'Moved: all mail arrives here'], stalled: ['orange', 'Nothing has changed for 2 days'] };
 function dnsTab() {
-  const d = dom(), recs = d.records || [];
+  const d = dom(), recs = d.records || [], dns = d.dns || {}, mv = d.move;
+  const q = new URLSearchParams(location.search);
   const GROUP = { dkim: 'Signs your mail so it isn’t marked as spam', sending: 'Lets Encirco send for you', receiving: 'Brings your mail into Encirco', dmarc: 'Recommended: tells mail apps what to do with fakes' };
-  const st = (s) => (s === 'verified' ? tag('green', 'Found') : s === 'optional' ? tag('grey', 'Optional') : s === 'failed' ? tag('red', 'Not found') : tag('orange', 'Waiting'));
+  const st = (x) => (x === 'verified' ? tag('green', 'Found') : x === 'optional' ? tag('grey', 'Optional') : x === 'failed' ? tag('red', 'Not found') : tag('orange', 'Waiting'));
   const host = (n) => (n === '@' || !n ? '@' : n);
-  const body = `${d.mode === 'own' ? `<p class="lead">Sign in where you bought ${esc(d.domain)} (Whogohost, Namecheap, GoDaddy, Cloudflare) and add these records. We check every few minutes and switch your mail on when they’re found.</p>` : `<p class="lead">Queen adds these records for ${esc(d.domain)}. They’re here for reference.</p>`}
-    <div class="k-tool">${d.status === 'active' ? tag('green', 'All records found') : tag('orange', `${recs.filter((r) => r.status === 'verified').length} of ${recs.filter((r) => r.status !== 'optional').length} found`)}<small class="lead" style="margin:0 8px">${d.checked_at ? `Checked ${dm(d.checked_at, true)}` : ''}</small><span class="sp"></span><button class="k-btn secondary md" type="button" data-check>${ic('Refresh', 16)}Check now</button></div>
+  const need = recs.filter((r) => r.status !== 'optional'), found = need.filter((r) => r.status === 'verified').length;
+  const cf = dns.host === 'cloudflare';
+  const guide = HOST_GUIDE[dns.host];
+  const connect = d.mode !== 'own' ? '' : d.status === 'active' ? '' : cf ? `<div class="cd2 mx-cf"><div class="st2-bar"><span class="k-ibox">${ic('Globe', 20)}</span><span class="c"><b>Your DNS is on Cloudflare</b><small>Sign in and we add the records for you. Nothing you already have is changed.</small></span></div>
+      <div class="row"><button class="k-btn brand md" type="button" data-cf>Connect with Cloudflare</button><button class="k-btn ghost md" type="button" data-cftok>Use a token instead</button></div>
+      <form class="mx-tokf" data-cftf hidden novalidate>${field('Cloudflare API token', 'tok', '', { type: 'password', attrs: 'autocomplete="off" spellcheck="false"', hint: `<a href="${esc(CF_TOKEN_URL)}" target="_blank" rel="noopener">Create one on Cloudflare</a> with Zone read and DNS edit. We use it once and don’t keep it.` })}<button class="k-btn secondary md" type="submit">Add the records</button></form></div>`
+    : guide ? `<div class="cd2"><b>Add these records at ${esc(dns.host_name)}</b><ol class="ol1">${guide.map((g) => `<li>${esc(g)}</li>`).join('')}</ol><p class="lead" style="margin:0">Copy the Host exactly as shown: ${esc(dns.host_name)} adds .${esc(d.domain)} on its own.</p></div>`
+      : `<div class="cd2"><b>Add these records where you manage ${esc(d.domain)}</b><p class="lead" style="margin:0">${dns.ns?.length ? `Your domain’s DNS is at ${esc(dns.ns[0])}. ` : ''}Sign in there, open DNS settings and add each record. Most providers add .${esc(d.domain)} to the Host on their own.</p>${btn('ghost', 'Ask Queen to do it with you', `${C.BASE}support/new/?topic=email&s=${encodeURIComponent(`Help me add the DNS records for ${d.domain}`)}`)}</div>`;
+  const moving = d.mode === 'own' && (dns.provider || mv) && mv?.status !== 'done' ? `<div class="cd2"><div class="st2-bar"><span class="k-ibox">${ic('Mail', 20)}</span><span class="c"><b>${esc(d.domain)} gets email at ${esc(mv?.provider || dns.provider || 'another provider')} today</b><small>Move it without losing a message.</small></span>${mv ? tag(...(MOVE[mv.status] || MOVE.waiting)) : ''}</div>
+      <ol class="ol1"><li>Make a mailbox here for every address people use today. ${people().length ? `You have ${people().map((m) => `${m.local}@`).join(', ')}.` : ''}</li><li>Bring old emails over from Import, if you want them.</li><li>At ${esc(dns.host_name || 'your DNS host')}, delete the old MX records${(mv?.servers || dns.provider_servers || []).length ? ` (${esc((mv?.servers || dns.provider_servers).join(', '))})` : ''} and add the MX record above.</li></ol>
+      <div class="row">${mv ? `<button class="k-btn secondary md" type="button" data-mv="check">${ic('Refresh', 16)}Check the move</button><button class="k-btn ghost md" type="button" data-mv="cancel">Keep my old provider</button>` : `<button class="k-btn brand md" type="button" data-mv="start">I’m ready to move</button>`}</div>
+      <p class="lead" style="margin:0">${mv ? 'We check public DNS every 10 minutes and tell you when all mail arrives here.' : 'When you’re ready, we watch the switch and tell you when it’s done.'}</p></div>` : mv?.status === 'done' ? `<div class="bnr info">${ic('Check circle', 20)}<span class="c"><b>Moved from ${esc(mv.provider || 'your old provider')}</b><small>All mail for ${esc(d.domain)} now arrives in Encirco.</small></span></div>` : '';
+  const body = `${q.get('cf_error') ? `<div class="bnr warn">${ic('Alert', 20)}<span class="c"><b>Cloudflare didn’t finish</b><small>${q.get('cf_error') === 'denied' ? 'You cancelled on Cloudflare. Try again when you’re ready.' : 'Try again, or use a token instead.'}</small></span></div>` : ''}
+    ${d.mode === 'own' ? `<p class="lead">${d.status === 'active' ? `${esc(d.domain)} is connected.` : `Connect ${esc(d.domain)} and your mail switches on by itself. We check every 10 minutes.`}</p>` : `<p class="lead">Queen adds these records for ${esc(d.domain)}. They’re here for reference.</p>`}
+    ${connect}${moving}
+    <div class="k-tool">${d.status === 'active' ? tag('green', 'All records found') : tag('orange', `${found} of ${need.length} found`)}<small class="lead" style="margin:0 8px">${d.checked_at ? `Checked ${dm(d.checked_at, true)}` : ''}</small><span class="sp"></span><button class="k-btn secondary md" type="button" data-check>${ic('Refresh', 16)}Check now</button></div>
     <div class="tb2 dns1" role="table"><div class="tr th" role="row"><span>Type</span><span>Host</span><span>Value</span><span>Status</span><span></span></div>${recs.map((r) => `<div class="tr" role="row"><span><b>${esc(r.type)}</b></span><span><code>${esc(host(r.name))}</code></span><span class="v"><code>${esc(r.value)}</code><small>${esc(GROUP[r.group] || '')}${r.priority != null ? ` · priority ${r.priority}` : ''}</small></span><span>${st(r.status)}</span><button class="k-ib" type="button" aria-label="Copy ${esc(r.type)} value" data-copy="${esc(r.value)}">${ic('Copy', 16)}</button></div>`).join('') || '<p class="em1">Records appear here in a moment.</p>'}</div>
-    ${note('Warning circle', 'If this domain already gets email at Google, Zoho or Microsoft, the new MX record moves it to Encirco. Make your mailboxes here first so nothing bounces. On Cloudflare, set every record to DNS only.')}
+    ${cf ? note('Info', 'Adding them by hand on Cloudflare? Set every record to DNS only (grey cloud).') : ''}
     ${note('Clock', 'Records can take up to 48 hours to spread, usually minutes.')}`;
   return frame('dns', body, () => {
-    document.querySelector('[data-check]')?.addEventListener('click', (e) => busy(e.currentTarget, async () => { const r = await fn('verify', { domain_id: d.id }); Object.assign(d, r.domain); C.toast(r.domain.status === 'active' ? 'All records found. Your mail is on.' : 'Not everything is there yet. We keep checking.'); C.render(); }));
-    document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); C.toast('Copied.'); } catch { C.toast('Copy did not work. Select the value and copy it.'); } }));
+    const r = document.querySelector('.mx');
+    // Back from Cloudflare: read what was added.
+    const state = q.get('cf');
+    if (state && V.cfDone !== state) { V.cfDone = state; fn('cf_result', { domain_id: d.id, state }).then((x) => { Object.assign(d, x.domain); const n = x.result?.result?.cloudflare?.created?.length ?? x.result?.result?.records_total; C.toast(x.result?.status === 'done' ? `Cloudflare is connected${n ? `: ${n} records added` : ''}. We switch your mail on once they’re found.` : (x.result?.error || 'Cloudflare didn’t finish. Try again.')); history.replaceState(null, '', `${B()}dns/`); C.render(); }).catch((x) => C.toast(C.friendly(x))); }
+    r.querySelector('[data-cf]')?.addEventListener('click', (e) => busy(e.currentTarget, async () => { const x = await fn('cf_connect', { domain_id: d.id }); location.href = x.url; }));
+    r.querySelector('[data-cftok]')?.addEventListener('click', () => { const f = r.querySelector('[data-cftf]'); f.hidden = !f.hidden; if (!f.hidden) f.tok.focus(); });
+    r.querySelector('[data-cftf]')?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.currentTarget; if (!f.tok.value.trim()) { f.tok.focus(); return; } busy(f.querySelector('[type=submit]'), async () => { const x = await fn('cf_connect', { domain_id: d.id, api_token: f.tok.value }); f.tok.value = ''; Object.assign(d, x.domain); const n = x.cloudflare?.created?.length || 0; C.toast(n ? `${n} records added on Cloudflare.` : 'The records were already there.'); C.render(); }); });
+    r.querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => busy(b, async () => { const x = await fn('move', { domain_id: d.id, step: b.dataset.mv }); Object.assign(d, x.domain || {}, { move: x.move }); C.toast(b.dataset.mv === 'start' ? 'We’re watching for the switch.' : b.dataset.mv === 'cancel' ? `Kept. Put back ${(x.restore || []).join(', ') || 'your old MX records'} if you removed them.` : (MOVE[x.move?.status] || MOVE.waiting)[1] + '.'); C.render(); })));
+    r.querySelector('[data-check]')?.addEventListener('click', (e) => busy(e.currentTarget, async () => { const [x] = await Promise.all([fn('verify', { domain_id: d.id }), d.mode === 'own' ? fn('dns_host', { domain_id: d.id }).then((y) => { d.dns = y.dns; }).catch(() => {}) : null]); Object.assign(d, x.domain); C.toast(x.domain.status === 'active' ? 'All records found. Your mail is on.' : 'Not everything is there yet. We keep checking.'); C.render(); }));
+    r.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copy); C.toast('Copied.'); } catch { C.toast('Copy did not work. Select the value and copy it.'); } }));
   });
 }
 

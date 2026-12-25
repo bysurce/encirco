@@ -14,6 +14,10 @@
 //   attachment {message_id, i}     a short signed link to download an attachment
 //   signature {domain_id, signature, apply_to?} | signature_test {domain_id}
 //   import {mailbox_id, source, account}
+//   dns_host {domain_id | domain}      where the DNS is hosted and who gets the mail today
+//   cf_connect {domain_id, api_token?} Cloudflare adds the records: a sign-in link, or straight away with a token
+//   cf_result {domain_id, state}       after the Cloudflare sign-in comes back
+//   move {domain_id, step}             move mail over from Google, Zoho or Microsoft (start, check, cancel)
 // Delivrie webhook: POST /enc-mail/inbound?d=<domain id>   (email.received, signed per domain)
 // Database cron:   POST { action:'cron' } with x-enc-secret — re-checks domains that aren't live yet.
 //
@@ -36,7 +40,17 @@ const EMAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const INCLUDED: Record<string, number> = { starter: 0, growth: 2, firms: 20, enterprise: 20 };
 
 // ---------- people and plans ----------
-async function me(req: Request) {
+// Encirco's MCP server passes the customer's "Sign in with Encirco" token (enc_at_). We check it here ourselves.
+const sha256 = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function me(req: Request): Promise<{ id: string; email: string; sb: Any }> {
+  const at = req.headers.get("x-enc-at") || "";
+  if (at) {
+    if (!/^enc_at_[A-Za-z0-9_-]{20,80}$/.test(at)) throw new Oops("Sign in with Encirco again.", 401);
+    const { data: t } = await db.from("enc_oauth_tokens").select("user_id, kind, expires_at, revoked_at").eq("token_hash", await sha256(at)).maybeSingle();
+    if (!t || t.kind !== "access" || t.revoked_at || new Date(t.expires_at).getTime() < Date.now() || !t.user_id) throw new Oops("Sign in with Encirco again.", 401);
+    const { data: usr } = await db.auth.admin.getUserById(t.user_id);
+    return { id: t.user_id, email: usr?.user?.email || "", sb: null };
+  }
   const auth = req.headers.get("authorization") || "";
   const u = createClient(URL_, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const { data } = await u.auth.getUser();
@@ -55,7 +69,7 @@ async function allowance(owner: string) {
   return { plan, included: INCLUDED[plan] ?? 0, paid, used: count || 0, total: (INCLUDED[plan] ?? 0) + paid };
 }
 async function canRead(u: Awaited<ReturnType<typeof me>>, box: string) {
-  const { data } = await u.sb.rpc("enc_mail_can_read", { p_box: box });
+  const { data } = u.sb ? await u.sb.rpc("enc_mail_can_read", { p_box: box }) : await db.rpc("enc_mail_can_read_as", { p_box: box, p_uid: u.id });
   if (!data) throw new Oops("You can't use this mailbox.", 403);
 }
 async function ownDomain(uid: string, id: string) {
@@ -89,10 +103,64 @@ async function syncDomain(row: Any) {
   const ok = needed.length > 0 && needed.every((r: Any) => r.status === "verified");
   const some = needed.some((r: Any) => r.status === "verified");
   const status = ok ? "active" : some ? "verifying" : "pending";
-  const patch: Any = { records: recs, status, checked_at: new Date().toISOString(), error: null };
+  const patch: Any = { records: recs, status, checked_at: new Date().toISOString(), error: null, move: d.receiving_move || null };
   if (ok && !row.verified_at) patch.verified_at = new Date().toISOString();
   const { data } = await db.from("enc_mail_domains").update(patch).eq("id", row.id).select("*").single();
   return data;
+}
+
+// ---------- easier setup: where the DNS is, Cloudflare in one step, moving mail from another provider ----------
+const HOSTS: [RegExp, string, string][] = [
+  [/\.ns\.cloudflare\.com\.?$/, "cloudflare", "Cloudflare"], [/whogohost/, "whogohost", "Whogohost"], [/qservers/, "qservers", "QServers"],
+  [/truehost/, "truehost", "Truehost"], [/web4africa/, "web4africa", "Web4Africa"], [/domainking/, "domainking", "DomainKing"], [/smartweb/, "smartweb", "SmartWeb"],
+  [/registrar-servers\.com/, "namecheap", "Namecheap"], [/domaincontrol\.com/, "godaddy", "GoDaddy"], [/dns-parking\.com|hostinger/, "hostinger", "Hostinger"],
+  [/awsdns/, "route53", "Amazon Route 53"], [/googledomains\.com|ns-cloud-[a-z]\d*\.googledomains|google/, "google", "Google Cloud DNS"], [/vercel-dns\.com/, "vercel", "Vercel"],
+  [/wixdns\.net/, "wix", "Wix"], [/squarespacedns|squarespace/, "squarespace", "Squarespace"], [/digitalocean\.com/, "digitalocean", "DigitalOcean"], [/bluehost/, "bluehost", "Bluehost"],
+];
+const MAILERS: [RegExp, string][] = [[/zoho/, "Zoho Mail"], [/google|gmail/, "Google Workspace"], [/outlook|protection\.outlook|office365/, "Microsoft 365"], [/protonmail|proton\.ch/, "Proton Mail"], [/titan/, "Titan"], [/whogohost|qservers|truehost|web4africa|hostinger|namecheap|privateemail|secureserver|domaincontrol|cpanel|webmail/, "your web host"]];
+async function doh(name: string, type: string): Promise<string[]> {
+  try {
+    const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    return (j.Answer || []).filter((a: Any) => a.type === (type === "NS" ? 2 : 15)).map((a: Any) => String(a.data).toLowerCase().split(/\s+/).pop()!.replace(/\.$/, ""));
+  } catch { return []; }
+}
+async function detect(domain: string) {
+  const [ns, mx] = await Promise.all([doh(domain, "NS"), doh(domain, "MX")]);
+  const h = HOSTS.find(([re]) => ns.some((n) => re.test(n)));
+  const others = mx.filter((m) => !/inbound-smtp\.[a-z0-9-]+\.amazonaws\.com$/.test(m));
+  const prov = others.length ? (MAILERS.find(([re]) => others.some((m) => re.test(m)))?.[1] || "another provider") : null;
+  return { host: h?.[1] || (ns.length ? "other" : null), host_name: h?.[2] || null, ns, provider: prov, provider_servers: others, ours: mx.length > others.length, at: new Date().toISOString() };
+}
+async function dnsHost(u: Awaited<ReturnType<typeof me>>, b: Any) {
+  if (b.domain_id) { const d = await ownDomain(u.id, b.domain_id); const dns = await detect(d.domain); await db.from("enc_mail_domains").update({ dns }).eq("id", d.id); return { dns }; }
+  const name = String(b.domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9-]{2,63})+$/.test(name)) throw new Oops("Enter a domain like yourbusiness.ng.");
+  return { dns: await detect(name) };
+}
+async function cfConnect(u: Awaited<ReturnType<typeof me>>, b: Any) {
+  const d = await ownDomain(u.id, b.domain_id);
+  if (!d.dlv_domain_id) throw new Oops("This domain is still being added. Try again in a minute.");
+  if (b.api_token) {
+    const r = await dlv("POST", `/domains/${d.dlv_domain_id}/cloudflare`, { api_token: String(b.api_token).trim() }, d.owner_id);
+    return { domain: await syncDomain(d), cloudflare: r.cloudflare || null };
+  }
+  const back = `https://encir.co/dashboard/business-email/dns/?d=${d.id}`;
+  const r = await dlv("POST", `/domains/${d.dlv_domain_id}/cloudflare/authorize`, { return_to: back }, d.owner_id);
+  return { url: r.url };
+}
+async function cfResult(u: Awaited<ReturnType<typeof me>>, b: Any) {
+  const d = await ownDomain(u.id, b.domain_id);
+  const r = await dlv("GET", `/domains/cloudflare/result?state=${encodeURIComponent(String(b.state || ""))}`, undefined, d.owner_id);
+  return { result: r, domain: await syncDomain(d) };
+}
+async function move(u: Awaited<ReturnType<typeof me>>, b: Any) {
+  const d = await ownDomain(u.id, b.domain_id);
+  if (!d.dlv_domain_id) throw new Oops("This domain is still being added. Try again in a minute.");
+  const action = ["start", "check", "cancel"].includes(b.step) ? b.step : "check";
+  const r = await dlv("POST", `/domains/${d.dlv_domain_id}/receiving/move`, { action }, d.owner_id);
+  await db.from("enc_mail_domains").update({ move: r.receiving_move || null }).eq("id", d.id);
+  return { move: r.receiving_move || null, restore: r.restore || null, domain: await syncDomain(d) };
 }
 
 async function provision(u: Awaited<ReturnType<typeof me>>, filingId: string) {
@@ -143,6 +211,7 @@ async function provision(u: Awaited<ReturnType<typeof me>>, filingId: string) {
   }
   if (!adminId) adminId = (await db.from("enc_mail_mailboxes").select("id").eq("domain_id", row.id).eq("user_id", u.id).maybeSingle()).data?.id || null;
   for (const local of groups) await db.from("enc_mail_mailboxes").insert({ owner_id: u.id, domain_id: row.id, local, address: `${local}@${domain}`, kind: "group", name: "Shared inbox", shared: true, members: adminId ? [adminId] : [], description: "Shared inbox for customers" });
+  await db.from("enc_mail_domains").update({ dns: await detect(domain) }).eq("id", row.id).then(() => {}, () => {});
   await db.from("enc_filing_events").insert({ filing_id: f.id, kind: "status", title: "Email domain added", detail: row.mode === "own" ? `Add the DNS records for ${domain} and we switch your mailboxes on.` : `Queen registers ${domain} and connects it.` }).then(() => {}, () => {});
   return { domain: await syncDomain(row) };
 }
@@ -514,6 +583,121 @@ async function inbound(req: Request, url: URL) {
   return new Response("ok");
 }
 
+// ---------- Encirco MCP: set up and manage business email by name, for a signed-in customer ----------
+const APP = "https://encir.co/dashboard/business-email";
+async function mcpDomain(uid: string, name?: string) {
+  const { data } = await db.from("enc_mail_domains").select("*").eq("owner_id", uid).order("created_at");
+  const doms = data || [];
+  const want = String(name || "").trim().toLowerCase();
+  const d = want ? doms.find((x: Any) => x.domain === want) : doms[0];
+  if (!d) throw new Oops(want ? `${want} isn't set up on this Encirco account. Use email_overview to see your domains, or email_order to set one up.` : "No business email yet. Use email_order to set it up.", 404);
+  return d;
+}
+async function mcpBox(uid: string, address: string) {
+  const { data: m } = await db.from("enc_mail_mailboxes").select("*").eq("address", String(address || "").trim().toLowerCase()).maybeSingle();
+  if (!m || m.owner_id !== uid) throw new Oops(`${address} isn't a mailbox on this account.`, 404);
+  return m;
+}
+const boxOut = (m: Any) => ({ address: m.address, kind: m.kind === "group" ? (m.shared ? "shared inbox" : "group") : "mailbox", name: m.name, title: m.title, role: m.kind === "person" ? m.role : undefined, status: m.kind === "person" && !m.user_id && m.status !== "suspended" ? "invited" : m.status, other_addresses: (m.aliases || []).length ? m.aliases : undefined, forwarding: m.forward_to ? { to: m.forward_to, keep_copy: m.forward_keep } : undefined, out_of_office: m.ooo?.on ? m.ooo : undefined, storage_used_mb: Math.round((m.storage_bytes || 0) / 1048576) });
+function connectHow(d: Any) {
+  if (d.status === "active") return "Connected: mail is flowing.";
+  if (d.mode === "new") return "Queen is registering the domain and adding the records.";
+  if (d.dns?.host === "cloudflare") return "The DNS is on Cloudflare: call email_dns to get a one-click Cloudflare link for the user to open, or the user can open the DNS records page.";
+  return `Add the DNS records${d.dns?.host_name ? ` at ${d.dns.host_name}` : ""} (email_dns lists them), then email_check.`;
+}
+async function mcp(u: Awaited<ReturnType<typeof me>>, tool: string, a: Any) {
+  a = a || {};
+  switch (tool) {
+    case "email_overview": {
+      // A paid (or free) order that hasn't been set up yet gets set up now, as the app does when it's opened.
+      const { data: ready } = await db.from("enc_filings").select("id, amount_ngn, payment_status, status").eq("owner_id", u.id).eq("filing_slug", "business-email").not("status", "in", "(draft,rejected)");
+      for (const f of ready || []) {
+        if (Number(f.amount_ngn) > 0 && f.payment_status !== "paid") continue;
+        const { count } = await db.from("enc_mail_domains").select("id", { count: "exact", head: true }).eq("filing_id", f.id);
+        if (!count) await provision(u, f.id).catch((e) => console.error("provision", f.id, e?.message));
+      }
+      const { data: doms } = await db.from("enc_mail_domains").select("*").eq("owner_id", u.id).order("created_at");
+      const { data: boxes } = await db.from("enc_mail_mailboxes").select("*").eq("owner_id", u.id).order("created_at");
+      const al = await allowance(u.id);
+      const { data: open } = await db.from("enc_filings").select("id, title, status, payment_status, amount_ngn").eq("owner_id", u.id).eq("filing_slug", "business-email").in("status", ["draft", "submitted", "in_review"]).order("created_at", { ascending: false }).limit(3);
+      const ds = (doms || []).map((d: Any) => { const need = (d.records || []).filter((r: Any) => r.status !== "optional"); return { domain: d.domain, status: d.status, records_found: `${need.filter((r: Any) => r.status === "verified").length} of ${need.length}`, dns_host: d.dns?.host_name || null, mail_today_at: d.dns?.provider || null, move: d.move?.status || null, next: connectHow(d), mailboxes: (boxes || []).filter((m: Any) => m.domain_id === d.id).map(boxOut), manage: `${APP}/mailboxes/` }; });
+      const text = ds.length ? ds.map((d: Any) => `${d.domain}: ${d.status} (${d.records_found} records). ${d.next} ${d.mailboxes.length} addresses.`).join("\n") : "No business email yet. Use email_order to set it up.";
+      return { text: `${text}\nMailboxes on the ${al.plan === "starter" ? "Free" : al.plan} plan: ${al.used} of ${al.total} used. Groups and extra addresses are free.`, data: { domains: ds, mailboxes_included: al.included, mailboxes_paid: al.paid, mailboxes_used: al.used, open_orders: (open || []).map((f: Any) => ({ ...f, url: `${APP}/new/review/?id=${f.id}` })) } };
+    }
+    case "email_order": {
+      const domain = String(a.domain || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+      if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9-]{2,63})+$/.test(domain)) throw new Oops("Give a domain like yourbusiness.ng.");
+      const { data: taken } = await db.from("enc_mail_domains").select("owner_id").eq("domain", domain).maybeSingle();
+      if (taken) throw new Oops(taken.owner_id === u.id ? `${domain} is already set up. Use email_overview.` : `${domain} is set up on another Encirco account.`);
+      const mode = a.domain_mode === "new" ? "new" : "own";
+      const list = (Array.isArray(a.mailboxes) && a.mailboxes.length ? a.mailboxes : [{ local: (u.email.split("@")[0] || "hello") }]).slice(0, 50).map((m: Any, i: number) => ({ local: String(m.local || m.address || "").trim().toLowerCase().replace(/@.*$/, ""), owner: String(m.name || "").slice(0, 80), admin: i === 0 }));
+      for (const m of list) if (!LOCAL.test(m.local)) throw new Oops(`${m.local || "(empty)"}@ isn't a valid mailbox name. Use letters, numbers, dots or dashes.`);
+      if (new Set(list.map((m: Any) => m.local)).size !== list.length) throw new Oops("Two mailboxes have the same address.");
+      const dns = mode === "own" ? await detect(domain) : null;
+      const data = { domain, domain_mode: mode, mailboxes: list, count: list.length, billing: a.billing === "monthly" ? "monthly" : "yearly", tier: "starter", connect: "self", send_to: u.email, dns };
+      const { data: p } = await db.from("enc_profiles").select("plan").eq("id", u.id).maybeSingle();
+      const { data: free } = await db.rpc("enc_on_free", { p_uid: u.id });
+      const { data: total } = await db.rpc("enc_email_total", { p_data: data, p_plan: free ? "starter" : (p?.plan || "starter") });
+      const { data: biz } = await db.from("enc_businesses").select("id").eq("owner_id", u.id).order("created_at").limit(1).maybeSingle();
+      const { data: f, error } = await db.from("enc_filings").insert({ owner_id: u.id, business_id: biz?.id || null, filing_slug: "business-email", status: "draft", payment_status: "unpaid", title: `Business email, ${domain}`, step: "review", data }).select("id").single();
+      if (error) throw new Oops(error.message);
+      const url = `${APP}/new/review/?id=${f.id}`;
+      const price = Number(total || 0);
+      return { text: `Order ready for ${domain} with ${list.map((m: Any) => `${m.local}@`).join(", ")}. ${price ? `Total ₦${price.toLocaleString("en-NG")}, VAT included.` : "Nothing to pay: the plan covers it."} The user reviews and ${price ? "pays" : "confirms"} here: ${url}${dns?.host_name ? `\nTheir DNS is at ${dns.host_name}${dns.host === "cloudflare" ? ", so it connects in one click after that." : "; Encirco shows exactly where to add the records."}` : ""}${dns?.provider ? `\nThe domain gets mail at ${dns.provider} today: make every address they use there, then switch the MX record. Nothing is lost.` : ""}`, data: { order_id: f.id, review_url: url, total_ngn: price, dns } };
+    }
+    case "email_dns": {
+      const d = await mcpDomain(u.id, a.domain);
+      const recs = (d.records || []).map((r: Any) => ({ type: r.type, host: r.name || "@", value: r.value, priority: r.priority ?? undefined, status: r.status === "verified" ? "found" : r.status }));
+      let cf: string | null = null;
+      if (d.mode === "own" && d.status !== "active" && d.dns?.host === "cloudflare" && d.dlv_domain_id) { try { cf = (await cfConnect(u, { domain_id: d.id })).url; } catch { cf = null; } }
+      return { text: `${d.domain}: ${d.status}. ${cf ? `Their DNS is on Cloudflare. The user opens this link, signs in to Cloudflare and the records are added for them (it comes back to Encirco): ${cf}` : connectHow(d)}\n${recs.map((r: Any) => `${r.type} ${r.host} ${r.value}${r.priority != null ? ` (priority ${r.priority})` : ""}: ${r.status}`).join("\n")}\nRecords page: ${APP}/dns/`, data: { domain: d.domain, status: d.status, dns_host: d.dns?.host_name || null, cloudflare_link: cf, records: recs } };
+    }
+    case "email_check": {
+      const d = await syncDomain(await mcpDomain(u.id, a.domain));
+      const need = (d.records || []).filter((r: Any) => r.status !== "optional"), ok = need.filter((r: Any) => r.status === "verified").length;
+      return { text: d.status === "active" ? `${d.domain} is connected. Mail is flowing.` : `${ok} of ${need.length} records found for ${d.domain}. ${connectHow(d)} Encirco checks again every 10 minutes.`, data: { domain: d.domain, status: d.status, records_found: ok, records_needed: need.length } };
+    }
+    case "email_add_mailbox": {
+      const d = await mcpDomain(u.id, a.domain);
+      const r = await mailboxSave(u, { domain_id: d.id, kind: "person", local: String(a.local || a.address || "").replace(/@.*$/, ""), name: a.name, title: a.title, role: a.role, recovery_email: a.recovery_email });
+      let sent = 0; if (a.recovery_email && a.send_invite !== false) { try { sent = (await invite(u, [r.mailbox.id])).sent; } catch { /* the link can be sent again */ } }
+      return { text: `${r.mailbox.address} is ready.${sent ? ` A link to open it was emailed to ${a.recovery_email}.` : a.recovery_email ? "" : " Add recovery_email so they get a link to open it."}`, data: boxOut(r.mailbox) };
+    }
+    case "email_update_mailbox": {
+      const m = await mcpBox(u.id, a.address);
+      const b: Any = { id: m.id };
+      for (const k of ["name", "title", "role", "recovery_email", "status", "description"]) if (k in a) b[k] = a[k];
+      if ("other_addresses" in a) b.aliases = a.other_addresses;
+      if ("forward_to" in a) { b.forward_to = a.forward_to; if ("keep_copy" in a) b.forward_keep = a.keep_copy; }
+      if ("out_of_office" in a) b.ooo = a.out_of_office;
+      if ("members" in a) { const ids = []; for (const x of a.members || []) ids.push((await mcpBox(u.id, x)).id); b.members = ids; }
+      if ("shared" in a) b.shared = a.shared;
+      if ("who_can_email" in a) b.audience = a.who_can_email === "company" ? "company" : "anyone";
+      const r = await mailboxSave(u, b);
+      return { text: `${r.mailbox.address} updated.`, data: boxOut(r.mailbox) };
+    }
+    case "email_add_group": {
+      const d = await mcpDomain(u.id, a.domain);
+      const ids = []; for (const x of a.members || []) ids.push((await mcpBox(u.id, x)).id);
+      if (!ids.length) throw new Oops("Give at least one member's address.");
+      const r = await mailboxSave(u, { domain_id: d.id, kind: "group", local: String(a.local || a.address || "").replace(/@.*$/, ""), name: a.name, description: a.name, members: ids, shared: a.shared !== false, audience: a.who_can_email === "company" ? "company" : "anyone" });
+      return { text: `${r.mailbox.address} is ready${r.mailbox.shared ? " as a shared inbox" : ""}. Groups are free.`, data: boxOut(r.mailbox) };
+    }
+    case "email_send_invites": {
+      const ids = []; for (const x of a.addresses || []) ids.push((await mcpBox(u.id, x)).id);
+      const r = await invite(u, ids);
+      return { text: `Sent ${r.sent} ${r.sent === 1 ? "link" : "links"}.${r.skipped.length ? ` Skipped ${r.skipped.join(", ")} (already opened, or no recovery email).` : ""}`, data: r };
+    }
+    case "email_move": {
+      const d = await mcpDomain(u.id, a.domain);
+      const r = await move(u, { domain_id: d.id, step: a.step || "check" });
+      const st = r.move?.status;
+      return { text: st === "done" ? `All mail for ${d.domain} now arrives in Encirco.` : st ? `Move from ${r.move.provider || "the old provider"}: ${st}. ${st === "waiting" ? "Replace the old MX records with Encirco's (email_dns)." : st === "mixed" ? "Remove the old provider's MX records too." : ""}` : a.step === "cancel" ? `Kept the old provider. Put back ${(r.restore || []).join(", ") || "its MX records"} if they were removed.` : "No move in progress.", data: { move: r.move, restore: r.restore } };
+    }
+    default: throw new Oops(`Unknown tool: ${tool}`);
+  }
+}
+
 // ---------- server ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -524,7 +708,7 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     if (b.action === "cron") {
       if (req.headers.get("x-enc-secret") !== await secret("enc_notify_secret")) return json({ error: "no" }, 401);
-      const { data } = await db.from("enc_mail_domains").select("*").neq("status", "active").not("dlv_domain_id", "is", null).limit(50);
+      const { data } = await db.from("enc_mail_domains").select("*").or("status.neq.active,move->>status.in.(waiting,mixed,stalled)").not("dlv_domain_id", "is", null).limit(50);
       for (const d of data || []) await syncDomain(d).catch((e) => console.error("sync", d.domain, e?.message));
       // Scheduled emails Delivrie has sent: mark them sent.
       await db.from("enc_mail_messages").update({ status: "sent" }).eq("status", "scheduled").lt("send_at", new Date().toISOString());
@@ -535,6 +719,11 @@ Deno.serve(async (req) => {
       case "provision": return json(await provision(u, b.filing_id));
       case "verify": return json({ domain: await syncDomain(await ownDomain(u.id, b.domain_id)) });
       case "allowance": return json(await allowance(u.id));
+      case "dns_host": return json(await dnsHost(u, b));
+      case "mcp": return json(await mcp(u, String(b.tool || ""), b.args));
+      case "cf_connect": return json(await cfConnect(u, b));
+      case "cf_result": return json(await cfResult(u, b));
+      case "move": return json(await move(u, b));
       case "mailbox_save": return json(await mailboxSave(u, b));
       case "mailbox_delete": return json(await mailboxDelete(u, b.id));
       case "leave": return json(await leave(u, b));

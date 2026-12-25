@@ -128,6 +128,43 @@ const TOOLS = [
     inputSchema: { type: "object", required: ["incorporation_id", "status"], properties: { ...idArg, status: { type: "string", enum: ["submitted", "paid", "filed", "action_required", "registered", "rejected"] }, rc_number: { type: "string" } } } },
 ];
 
+// Business email (customers signed in with Encirco only): set up a domain with mailboxes, connect its DNS, add
+// mailboxes and groups. These go to the enc-mail function, which checks the sign-in token itself.
+const MAIL_URL = "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/enc-mail";
+const domainArg = { domain: { type: "string", description: "The email domain, e.g. chideraventures.ng. Optional when the account has one." } };
+const ooo = { type: "object", properties: { on: { type: "boolean" }, from: { type: "string", description: "YYYY-MM-DD" }, to: { type: "string", description: "YYYY-MM-DD" }, message: { type: "string", description: "Up to 500 characters" } } };
+const EMAIL_TOOLS = [
+  { name: "email_overview", title: "Show business email", annotations: RO,
+    description: "The account's business email: each domain, whether it's connected, how many DNS records are found, where its DNS is hosted, any move from another provider, every mailbox, group and shared inbox, and how many mailboxes the plan includes. Start here.",
+    inputSchema: { type: "object", properties: {} } },
+  { name: "email_order", title: "Set up business email", annotations: RW,
+    description: "Start business email for a domain the user owns (domain_mode own) or a new one Encirco registers (domain_mode new), with its first mailboxes. Creates an order and returns the price and a review link: the user confirms and pays on encir.co. Mailboxes start working once the domain is connected. For a domain they own, it also says where the DNS is hosted (Cloudflare connects in one click) and whether the domain already gets mail elsewhere.",
+    inputSchema: { type: "object", required: ["domain"], properties: { domain: { type: "string", description: "e.g. chideraventures.ng" }, domain_mode: { type: "string", enum: ["own", "new"], description: "own (default): a domain they already have. new: Encirco registers it." }, mailboxes: { type: "array", description: "The first is the user's own, as admin.", items: { type: "object", required: ["local"], properties: { local: { type: "string", description: "The part before the @" }, name: { type: "string", description: "Who uses it, or Shared inbox" } } } }, billing: { type: "string", enum: ["yearly", "monthly"] } } } },
+  { name: "email_dns", title: "Get the DNS records", annotations: RW,
+    description: "The DNS records to add for a domain, with which are found. When the DNS is on Cloudflare, also returns a one-click link: the user opens it, signs in to Cloudflare and the records are added for them.",
+    inputSchema: { type: "object", properties: { ...domainArg } } },
+  { name: "email_check", title: "Check the DNS records now", annotations: { ...RO, openWorldHint: true },
+    description: "Check the domain's DNS records now. Mail switches on by itself when they're all found; Encirco also checks every 10 minutes.",
+    inputSchema: { type: "object", properties: { ...domainArg } } },
+  { name: "email_add_mailbox", title: "Add a mailbox", annotations: RW_INVITE,
+    description: "Add a mailbox for a person. With recovery_email, they're emailed a link to open it in Encirco. Each plan includes some mailboxes (Growth 2, Scale 20); beyond that ask the user to add one from Billing. For an address several people answer, use email_add_group instead (free).",
+    inputSchema: { type: "object", required: ["local"], properties: { ...domainArg, local: { type: "string", description: "The part before the @" }, name: { type: "string" }, title: { type: "string", description: "Job title, used in the company signature" }, role: { type: "string", enum: ["member", "admin"] }, recovery_email: { type: "string", description: "An address they can read today" }, send_invite: { type: "boolean", description: "Default true" } } } },
+  { name: "email_update_mailbox", title: "Change a mailbox or group", annotations: EDIT,
+    description: "Change a mailbox or group by its address: name, job title, role, recovery email, other addresses that land in it, forwarding, out of office reply, suspend or turn back on; for groups also members, shared inbox and who can email it.",
+    inputSchema: { type: "object", required: ["address"], properties: { address: { type: "string", description: "e.g. emeka@chideraventures.ng" }, name: { type: "string" }, title: { type: "string" }, role: { type: "string", enum: ["member", "admin"] }, recovery_email: { type: "string" }, status: { type: "string", enum: ["active", "suspended"] }, other_addresses: { type: "array", items: { type: "string" }, description: "The full list of extra addresses, the part before the @ (e.g. info, ceo)" }, forward_to: { type: "string", description: "Empty to stop forwarding" }, keep_copy: { type: "boolean" }, out_of_office: ooo, members: { type: "array", items: { type: "string" }, description: "Groups: member addresses" }, shared: { type: "boolean" }, who_can_email: { type: "string", enum: ["anyone", "company"] } } } },
+  { name: "email_add_group", title: "Add a group or shared inbox", annotations: RW,
+    description: "One address that reaches several people, like sales@ or support@. Free. shared (default true) makes it a shared inbox: one conversation everyone sees, with assignment and notes.",
+    inputSchema: { type: "object", required: ["local", "members"], properties: { ...domainArg, local: { type: "string" }, name: { type: "string" }, members: { type: "array", items: { type: "string" }, description: "Member mailbox addresses" }, shared: { type: "boolean" }, who_can_email: { type: "string", enum: ["anyone", "company"] } } } },
+  { name: "email_send_invites", title: "Email login links", annotations: RW_INVITE,
+    description: "Email each person a link to open their mailbox in Encirco (to their recovery email).",
+    inputSchema: { type: "object", required: ["addresses"], properties: { addresses: { type: "array", items: { type: "string" } } } } },
+  { name: "email_move", title: "Move mail from another provider", annotations: RW,
+    description: "When the domain already gets mail at Google Workspace, Zoho, Microsoft 365 or a web host: start watching the switch (after the mailboxes exist and the MX record is changed), check it, or cancel and keep the old provider.",
+    inputSchema: { type: "object", properties: { ...domainArg, step: { type: "string", enum: ["start", "check", "cancel"] } } } },
+];
+TOOLS.push(...EMAIL_TOOLS);
+const CUSTOMER_ONLY = EMAIL_TOOLS.map((t) => t.name);
+
 // ChatGPT version (https://encir.co/chatgpt/mcp): OpenAI's app rules don't allow collecting government ID numbers,
 // so here the tools never take or return a NIN or NIN slip. Each person adds their NIN on encir.co (invite link or the app).
 const { nin: _nin, ...GPT_PERSON } = person.properties;
@@ -181,6 +218,13 @@ function summary(inc: Any, wallet?: Any, customer = false) {
 }
 
 async function callTool(key: string, name: string, a: Any, gpt = false): Promise<{ text: string; data?: unknown; isError?: boolean }> {
+  if (CUSTOMER_ONLY.includes(name)) {
+    if (!key.startsWith("enc_at_")) return { text: "Business email tools work when the user signs in with Encirco.", isError: true };
+    const r = await fetch(MAIL_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-enc-at": key }, body: JSON.stringify({ action: "mcp", tool: name, args: a || {} }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) return { text: j.error || `Request failed (${r.status})`, isError: true };
+    return { text: j.text, data: j.data };
+  }
   if (gpt) {
     a = { ...(a || {}) }; delete a.nin;
     if (Array.isArray(a.people)) a.people = a.people.map((p: Any) => { const { nin: _x, ...rest } = p || {}; return rest; });
@@ -256,12 +300,12 @@ async function handle(msg: Any, key: string | null, gpt = false): Promise<Any | 
         protocolVersion: SUPPORTED.includes(want) ? want : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "encirco", title: "Encirco", version: "1.0.0" },
-        instructions: gpt ? "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation → add people, using invite:true so each person adds their own details, National Identification Number and signature on encir.co → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true; the user then pays on encir.co. Never ask for or accept NIN numbers or ID documents here. Say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701, serving Nigeria." : "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701.",
+        instructions: gpt ? "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation → add people, using invite:true so each person adds their own details, National Identification Number and signature on encir.co → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true; the user then pays on encir.co. Never ask for or accept NIN numbers or ID documents here. Say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701, serving Nigeria. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft." : "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft.",
       } };
     }
     case "notifications/initialized": case "notifications/cancelled": return null;
     case "ping": return { jsonrpc: "2.0", id, result: {} };
-    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: (gpt ? GPT_TOOLS : key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS).map((t) => ({ ...t, annotations: { title: t.title, ...t.annotations } })) } };
+    case "tools/list": return { jsonrpc: "2.0", id, result: { tools: (gpt ? GPT_TOOLS : key?.startsWith("enc_at_") ? TOOLS.filter((t) => !PARTNER_ONLY.includes(t.name)) : TOOLS.filter((t) => !CUSTOMER_ONLY.includes(t.name))).map((t) => ({ ...t, annotations: { title: t.title, ...t.annotations } })) } };
     case "tools/call": {
       if (!key) return rpcErr(id, -32001, "Sign in with Encirco, or add a partner API key: Authorization: Bearer enc_… (or ?api_key=).");
       if ((gpt || key.startsWith("enc_at_")) && PARTNER_ONLY.includes(params?.name)) return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "This tool needs a partner API key." }], isError: true } };
