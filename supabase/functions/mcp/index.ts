@@ -13,11 +13,12 @@ const RESOURCE_META_GPT = "https://encir.co/.well-known/oauth-protected-resource
 const PARTNER_ONLY = ["get_wallet", "advance_test_incorporation"];
 const sha256 = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 // Is this OAuth access token live? (A dead one must get HTTP 401 so the client refreshes or signs in again.)
-async function tokenOk(tok: string) {
-  const r = await fetch(`${SB}/rest/v1/enc_oauth_tokens?select=kind,expires_at,revoked_at&token_hash=eq.${await sha256(tok)}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+async function tokenUser(tok: string): Promise<string | null> {
+  const r = await fetch(`${SB}/rest/v1/enc_oauth_tokens?select=kind,expires_at,revoked_at,user_id&token_hash=eq.${await sha256(tok)}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
   const [t] = r.ok ? await r.json() : [];
-  return !!t && t.kind === "access" && !t.revoked_at && new Date(t.expires_at).getTime() > Date.now();
+  return t && t.kind === "access" && !t.revoked_at && new Date(t.expires_at).getTime() > Date.now() ? t.user_id || null : null;
 }
+const tokenOk = async (tok: string) => !!(await tokenUser(tok));
 const PROTOCOL = "2025-06-18";
 const SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const CORS = {
@@ -163,7 +164,163 @@ const EMAIL_TOOLS = [
     inputSchema: { type: "object", properties: { ...domainArg, step: { type: "string", enum: ["start", "check", "cancel"] } } } },
 ];
 TOOLS.push(...EMAIL_TOOLS);
-const CUSTOMER_ONLY = EMAIL_TOOLS.map((t) => t.name);
+
+// Bookings (customers signed in with Encirco only): the business's booking page at <slug>.encir.co, its booking
+// links (event types) and its bookings. Written with the service key, always scoped to the signed-in owner, with the
+// same limits as the app (3 booking links on Free, enforced by the database too).
+const KINDS = ["meet", "zoom", "whatsapp", "phone", "in_person"];
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const hoursArg = { type: "object", description: "Weekly hours, Lagos time. Each day is a list of \"HH:MM-HH:MM\" ranges, or empty for closed, e.g. {\"mon\":[\"09:00-17:00\"],\"sat\":[\"10:00-14:00\"],\"sun\":[]}. Days left out stay as they are.", properties: Object.fromEntries(DAYS.map((d) => [d, { type: "array", items: { type: "string" } }])) };
+const eventArg = { type: "object", required: ["title"], properties: {
+  title: { type: "string", description: "e.g. Brand consultation" }, description: { type: "string" },
+  duration_min: { type: "number", description: "5 to 720. Default 30" }, price: { type: "number", description: "In naira. 0 for free" },
+  location: { type: "string", enum: KINDS, description: "meet (Google Meet), zoom, whatsapp, phone or in_person" },
+  address: { type: "string", description: "For in_person" }, link: { type: "string", description: "A fixed https meeting link, if they don't connect Google or Zoom" },
+  visible: { type: "boolean", description: "Shown on the page. Default true" } } };
+const BOOKING_TOOLS = [
+  { name: "booking_overview", title: "Show the booking page", annotations: RO,
+    description: "The business's booking page: its address (like southcircle.encir.co), hours and rules, every booking link with its length, price and where it happens, and the next bookings. Start here.",
+    inputSchema: { type: "object", properties: {} } },
+  { name: "booking_setup", title: "Set up the booking page", annotations: RW,
+    description: "Create the booking page if there isn't one, and set its name, description, address (slug), weekly hours, notice, buffer, how far ahead people can book, daily limit, public holidays, whether bookings need approval, cancellation window, phone and address. Can also add booking links in the same call. On Free the page can have 3 booking links.",
+    inputSchema: { type: "object", properties: { title: { type: "string" }, about: { type: "string", description: "Up to 300 characters" }, slug: { type: "string", description: "The page address before .encir.co" }, hours: hoursArg,
+      min_notice_min: { type: "number", description: "Minutes of notice needed" }, buffer_min: { type: "number", description: "Minutes kept free between bookings" }, horizon_days: { type: "number", description: "How many days ahead people can book" },
+      daily_limit: { type: "number", description: "Most bookings a day, 0 for no limit" }, block_holidays: { type: "boolean", description: "No bookings on Nigerian public holidays" }, confirm_manual: { type: "boolean", description: "Each booking waits for approval" },
+      cancel_hours: { type: "number", description: "Hours before the start when guests can still cancel or move" }, phone: { type: "string" }, address: { type: "string" },
+      events: { type: "array", items: eventArg, description: "Booking links to add" } } } },
+  { name: "booking_add_event", title: "Add a booking link", annotations: RW,
+    description: "Add one booking link (an event type people can book), with its length, price and where it happens.",
+    inputSchema: eventArg },
+  { name: "booking_update_event", title: "Change a booking link", annotations: EDIT,
+    description: "Change a booking link by its slug (from booking_overview): title, description, length, price, where it happens, or hide or show it.",
+    inputSchema: { type: "object", required: ["slug"], properties: { slug: { type: "string" }, ...eventArg.properties } } },
+  { name: "booking_list", title: "List bookings", annotations: RO,
+    description: "Bookings, soonest first: upcoming by default, or past. Filter by status (pending, confirmed, cancelled, declined).",
+    inputSchema: { type: "object", properties: { when: { type: "string", enum: ["upcoming", "past"] }, status: { type: "string" }, limit: { type: "number", description: "Up to 50" } } } },
+];
+TOOLS.push(...BOOKING_TOOLS);
+const CUSTOMER_ONLY = [...EMAIL_TOOLS, ...BOOKING_TOOLS].map((t) => t.name);
+
+async function rest(method: string, path: string, body?: unknown, prefer = "return=representation") {
+  const r = await fetch(`${SB}/rest/v1/${path}`, { method, headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, "Content-Type": "application/json", Prefer: prefer }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let j: Any = null; try { j = t ? JSON.parse(t) : null; } catch { j = t; }
+  if (!r.ok) throw new Error(String(j?.message || j?.hint || t || r.status).replace(/^.*?ERROR:\s*/, "").slice(0, 300));
+  return j;
+}
+const slugify = (x: unknown) => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\b(limited|ltd|enterprises?|nigeria|nig)\b/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+const pageAddr = (slug: string) => `${slug}.encir.co`;
+const naira = (n: number) => (Number(n) ? `₦${Number(n).toLocaleString("en-NG")}` : "Free");
+const HM = /^([01]\d|2[0-3]):[0-5]\d$|^23:59$/;
+async function slugFree(slug: string) { return slug.length >= 3 && !!(await rest("POST", "rpc/enc_booking_slug_free", { p_slug: slug })); }
+async function myPage(uid: string, create: boolean) {
+  const [p] = await rest("GET", `enc_booking_pages?owner_id=eq.${uid}&select=*`);
+  if (p || !create) return p || null;
+  const [biz] = await rest("GET", `enc_businesses?owner_id=eq.${uid}&select=id,name&order=created_at&limit=1`);
+  const [prof] = await rest("GET", `enc_profiles?id=eq.${uid}&select=full_name`);
+  const name = String(biz?.name || "").replace(/\b(LIMITED|LTD)\b\.?/gi, "").trim().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\B\w+/g, (w) => w.toLowerCase());
+  const base = slugify(name) || slugify(prof?.full_name) || "book";
+  let slug: string | null = null;
+  for (const c of [base, `${base}-ng`, `${base}-${Math.floor(100 + Math.random() * 900)}`]) if (await slugFree(c)) { slug = c; break; }
+  const [row] = await rest("POST", "enc_booking_pages", { owner_id: uid, business_id: biz?.id || null, slug, title: name || prof?.full_name || null });
+  return row;
+}
+function eventRow(e: Any, page: Any) {
+  const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined; };
+  const kind = KINDS.includes(e.location) ? e.location : "meet";
+  const loc: Any = { kind };
+  if (kind === "in_person") { const d = String(e.address || page?.address || "").slice(0, 200); if (d) loc.detail = d; }
+  if ((kind === "meet" || kind === "zoom") && /^https:\/\/\S+$/.test(e.link || "")) loc.link = e.link;
+  const row: Any = { locations: [loc] };
+  if ("title" in e) row.title = String(e.title || "Booking").slice(0, 80);
+  if ("description" in e) row.description = e.description ? String(e.description).slice(0, 500) : null;
+  if ("duration_min" in e) { const d = num(e.duration_min, 5, 720); if (d === undefined) throw new Error("A booking is 5 to 720 minutes long."); row.duration_min = d; }
+  if ("price" in e) { const pr = Number(e.price); if (!Number.isFinite(pr) || pr < 0 || pr > 1e8) throw new Error("Give the price in naira, 0 for free."); row.price = Math.round(pr); }
+  if ("visible" in e) row.visible = e.visible !== false;
+  if (!("location" in e) && !("address" in e) && !("link" in e)) delete row.locations;
+  return row;
+}
+const evOut = (e: Any, page: Any) => ({ slug: e.slug, title: e.title, duration_min: e.duration_min, price_ngn: Number(e.price) || 0, where: (e.locations || []).map((l: Any) => l.kind).join(", "), visible: e.visible, url: page?.slug ? `https://${pageAddr(page.slug)}/${e.slug}` : null });
+async function addEvents(uid: string, page: Any, evs: Any[]) {
+  const have = await rest("GET", `enc_event_types?owner_id=eq.${uid}&select=slug`);
+  const taken = new Set((have || []).map((x: Any) => x.slug));
+  const free = await rest("POST", "rpc/enc_on_free", { p_uid: uid });
+  const room = free ? Math.max(0, 3 - (have || []).length) : 50;
+  const rows = evs.slice(0, Math.min(8, room)).map((e, i) => {
+    let slug = slugify(e.slug || e.title) || `booking-${i + 1}`; const base = slug; let n = 2; while (taken.has(slug)) slug = `${base}-${n++}`; taken.add(slug);
+    return { owner_id: uid, slug, duration_min: 30, price: 0, visible: true, position: (have || []).length + i, ...eventRow({ location: "meet", ...e }, page) };
+  });
+  const made = rows.length ? await rest("POST", "enc_event_types", rows) : [];
+  return { made, skipped: evs.length - rows.length, free: !!free };
+}
+async function bookingTool(uid: string, name: string, a: Any): Promise<{ text: string; data?: unknown }> {
+  if (name === "booking_overview") {
+    const page = await myPage(uid, false);
+    if (!page) return { text: "No booking page yet. Use booking_setup to create one.", data: { page: null } };
+    const evs = await rest("GET", `enc_event_types?owner_id=eq.${uid}&select=*&order=position`);
+    const next = await rest("GET", `enc_bookings?owner_id=eq.${uid}&start_at=gte.${new Date().toISOString()}&status=in.(pending,confirmed)&select=code,title,start_at,name,status,pay_status,price&order=start_at&limit=10`);
+    const free = await rest("POST", "rpc/enc_on_free", { p_uid: uid });
+    const hours = Object.fromEntries((page.hours || []).map((h: Any) => [DAYS[h.d - 1], h.on ? (h.r || []).map((r: string[]) => `${r[0]}-${r[1]}`) : []]));
+    const url = page.slug ? `https://${pageAddr(page.slug)}` : null;
+    return { text: `${page.title || "Your booking page"}${url ? ` at ${url}` : " (no address yet)"}: ${evs.length} booking ${evs.length === 1 ? "link" : "links"}${free ? " of 3 on Free" : ""}, ${next.length} coming up.\n${evs.map((e: Any) => `- ${e.title}: ${e.duration_min} min, ${naira(e.price)}${e.visible ? "" : " (hidden)"}`).join("\n")}`,
+      data: { page: { title: page.title, about: page.about, url, slug: page.slug, hours, min_notice_min: page.min_notice_min, buffer_min: page.buffer_min, horizon_days: page.horizon_days, daily_limit: page.daily_limit, block_holidays: page.block_holidays, confirm_manual: page.confirm_manual, cancel_hours: page.cancel_hours, phone: page.phone, address: page.address }, events: evs.map((e: Any) => evOut(e, page)), upcoming: next, free_plan_link_limit: free ? 3 : null, manage: "https://encir.co/dashboard/bookings/" } };
+  }
+  if (name === "booking_setup") {
+    let page = await myPage(uid, true);
+    const patch: Any = {};
+    const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined; };
+    if (a.hours && typeof a.hours === "object") {
+      const cur = (page.hours?.length ? page.hours : [1, 2, 3, 4, 5, 6, 7].map((d) => ({ d, on: d <= 5, r: [["09:00", "17:00"]] }))).map((h: Any) => ({ ...h }));
+      for (const [k, v] of Object.entries(a.hours)) {
+        const d = DAYS.indexOf(k.slice(0, 3).toLowerCase()) + 1; if (!d) continue;
+        const r = (Array.isArray(v) ? v : []).map((x) => String(x).split("-").map((y) => y.trim())).filter((p) => p.length === 2 && HM.test(p[0]) && HM.test(p[1]) && p[1] > p[0]).slice(0, 4);
+        const i = cur.findIndex((h: Any) => h.d === d); const row = { d, on: r.length > 0, r };
+        if (i >= 0) cur[i] = row; else cur.push(row);
+      }
+      if (!cur.some((h: Any) => h.on)) throw new Error("Open at least one day, e.g. \"mon\": [\"09:00-17:00\"].");
+      patch.hours = cur.sort((x: Any, y: Any) => x.d - y.d);
+    }
+    for (const [k, lo, hi] of [["min_notice_min", 0, 20160], ["buffer_min", 0, 240], ["horizon_days", 1, 365], ["daily_limit", 0, 50], ["cancel_hours", 0, 336]] as [string, number, number][]) if (k in a) { const n = num(a[k], lo, hi); if (n === undefined) throw new Error(`${k} must be between ${lo} and ${hi}.`); patch[k] = n; }
+    for (const k of ["block_holidays", "confirm_manual"]) if (typeof a[k] === "boolean") patch[k] = a[k];
+    if (a.title) patch.title = String(a.title).slice(0, 80);
+    if (a.about) patch.about = String(a.about).slice(0, 300);
+    if (a.phone) patch.phone = String(a.phone).slice(0, 30);
+    if (a.address) patch.address = String(a.address).slice(0, 200);
+    let slugNote = "";
+    if (a.slug) { const sl = slugify(a.slug); if (sl && sl !== page.slug) { if (await slugFree(sl)) patch.slug = sl; else slugNote = ` ${sl}.encir.co is taken, so the address stays ${page.slug ? pageAddr(page.slug) : "unset"}.`; } }
+    if (Object.keys(patch).length) [page] = await rest("PATCH", `enc_booking_pages?owner_id=eq.${uid}`, patch);
+    const ev = Array.isArray(a.events) && a.events.length ? await addEvents(uid, page, a.events) : { made: [], skipped: 0, free: false };
+    const url = page.slug ? `https://${pageAddr(page.slug)}` : null;
+    const online = ev.made.some((e: Any) => (e.locations || []).some((l: Any) => (l.kind === "meet" || l.kind === "zoom") && !l.link));
+    return { text: `Booking page ready${url ? ` at ${url}` : ""}.${ev.made.length ? ` Added ${ev.made.map((e: Any) => e.title).join(", ")}.` : ""}${ev.skipped ? ` Left out ${ev.skipped}: the Free plan has 3 booking links (upgrade for more).` : ""}${slugNote}${online ? " To give each booking its own meeting link, connect Google or Zoom at https://encir.co/dashboard/bookings/setup/settings/." : ""}`,
+      data: { url, slug: page.slug, events: ev.made.map((e: Any) => evOut(e, page)), manage: "https://encir.co/dashboard/bookings/setup/" } };
+  }
+  if (name === "booking_add_event") {
+    const page = await myPage(uid, true);
+    const ev = await addEvents(uid, page, [a]);
+    if (!ev.made.length) throw new Error("The Free plan has 3 booking links. Upgrade for more, or change one with booking_update_event.");
+    return { text: `Added ${ev.made[0].title}${page.slug ? `: https://${pageAddr(page.slug)}/${ev.made[0].slug}` : ""}.`, data: evOut(ev.made[0], page) };
+  }
+  if (name === "booking_update_event") {
+    const page = await myPage(uid, false);
+    const [cur] = await rest("GET", `enc_event_types?owner_id=eq.${uid}&slug=eq.${enc(String(a.slug || ""))}&select=*`);
+    if (!cur) throw new Error(`No booking link called ${a.slug}. booking_overview lists them.`);
+    const { slug: _s, ...rest_ } = a;
+    if ("location" in rest_ && !("address" in rest_) && rest_.location === "in_person") rest_.address = cur.locations?.[0]?.detail;
+    const row = eventRow(rest_, page);
+    if (!Object.keys(row).length) return { text: "Nothing to change.", data: evOut(cur, page) };
+    const [up] = await rest("PATCH", `enc_event_types?id=eq.${cur.id}&owner_id=eq.${uid}`, row);
+    return { text: `${up.title} updated.`, data: evOut(up, page) };
+  }
+  if (name === "booking_list") {
+    const now = new Date().toISOString(), past = a.when === "past";
+    const lim = Math.max(1, Math.min(50, Number(a.limit) || 20));
+    const st = a.status ? `&status=eq.${enc(String(a.status))}` : "";
+    const rows = await rest("GET", `enc_bookings?owner_id=eq.${uid}&start_at=${past ? "lt" : "gte"}.${now}${st}&select=code,title,start_at,end_at,name,email,phone,status,pay_status,price,location&order=start_at.${past ? "desc" : "asc"}&limit=${lim}`);
+    const fmt = (t: string) => new Date(t).toLocaleString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    return { text: rows.length ? rows.map((b: Any) => `- ${fmt(b.start_at)}: ${b.title} with ${b.name} (${b.status}${Number(b.price) ? `, ${b.pay_status}` : ""}) · ${b.code}`).join("\n") : `No ${past ? "past" : "upcoming"} bookings.`, data: { bookings: rows } };
+  }
+  throw new Error(`Unknown tool: ${name}`);
+}
 
 // ChatGPT version (https://encir.co/chatgpt/mcp): OpenAI's app rules don't allow collecting government ID numbers,
 // so here the tools never take or return a NIN or NIN slip. Each person adds their NIN on encir.co (invite link or the app).
@@ -218,6 +375,12 @@ function summary(inc: Any, wallet?: Any, customer = false) {
 }
 
 async function callTool(key: string, name: string, a: Any, gpt = false): Promise<{ text: string; data?: unknown; isError?: boolean }> {
+  if (name.startsWith("booking_") && CUSTOMER_ONLY.includes(name)) {
+    if (!key.startsWith("enc_at_")) return { text: "Bookings tools work when the user signs in with Encirco.", isError: true };
+    const uid = await tokenUser(key);
+    if (!uid) return { text: "Sign in with Encirco again.", isError: true };
+    try { return await bookingTool(uid, name, a || {}); } catch (e) { return { text: String((e as Error).message || e), isError: true }; }
+  }
   if (CUSTOMER_ONLY.includes(name)) {
     if (!key.startsWith("enc_at_")) return { text: "Business email tools work when the user signs in with Encirco.", isError: true };
     const r = await fetch(MAIL_URL, { method: "POST", headers: { "Content-Type": "application/json", "x-enc-at": key }, body: JSON.stringify({ action: "mcp", tool: name, args: a || {} }) });
@@ -300,7 +463,7 @@ async function handle(msg: Any, key: string | null, gpt = false): Promise<Any | 
         protocolVersion: SUPPORTED.includes(want) ? want : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "encirco", title: "Encirco", version: "1.0.0" },
-        instructions: gpt ? "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation → add people, using invite:true so each person adds their own details, National Identification Number and signature on encir.co → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true; the user then pays on encir.co. Never ask for or accept NIN numbers or ID documents here. Say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701, serving Nigeria. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft." : "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft.",
+        instructions: gpt ? "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation → add people, using invite:true so each person adds their own details, National Identification Number and signature on encir.co → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true; the user then pays on encir.co. Never ask for or accept NIN numbers or ID documents here. Say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701, serving Nigeria. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft. Bookings (signed in with Encirco): booking_overview first; booking_setup creates the booking page at <name>.encir.co with hours, rules and booking links; booking_add_event and booking_update_event manage links; booking_list shows bookings." : "Encirco registers Nigerian companies and business names with the Corporate Affairs Commission. Typical flow: check_names → create_incorporation (with people, or invite them) → upload_document for each person's NIN slip, signature and passport photo → check_readiness → submit_incorporation. submit_incorporation needs the user's approval of the summary and price before confirm:true. Signed-in customers pay on encir.co after submitting; partner live keys are paid from the partner's prepaid wallet (get_wallet). Company names must end with Limited; shareholders must add up to 100%; say 'the SCUML office' rather than EFCC. Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm & Exists Partners, CAC-accredited agent no. 4858701. Business email (signed in with Encirco): email_overview first; email_order starts a domain with mailboxes and returns a review link the user pays on; then email_dns (a one-click Cloudflare link when the DNS is there) and email_check; email_add_mailbox, email_add_group and email_update_mailbox manage it; email_move follows a switch from Google, Zoho or Microsoft. Bookings (signed in with Encirco): booking_overview first; booking_setup creates the booking page at <name>.encir.co with hours, rules and booking links; booking_add_event and booking_update_event manage links; booking_list shows bookings.",
       } };
     }
     case "notifications/initialized": case "notifications/cancelled": return null;
