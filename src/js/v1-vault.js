@@ -28,7 +28,7 @@ const bizName = (d) => C.D.biz.find((b) => b.id === bizOf(d))?.name || 'All busi
 const fileType = (d) => (/pdf/i.test(d.mime || d.path || '') ? 'PDF' : /png/i.test(d.mime || d.path) ? 'PNG' : /jpe?g/i.test(d.mime || d.path) ? 'JPG' : /webp/i.test(d.mime || d.path) ? 'WEBP' : 'File');
 const size = (n) => (!n ? '' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const added = (s) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const clean = (n) => String(n || 'Document').replace(/\.(pdf|png|jpe?g|webp|heic)$/i, '');
+const clean = (n) => String(n || 'Document').replace(/\.(pdf|png|jpe?g|webp|heic)$/i, '').replace(/\b(nin|bvn|cac|rc|bn|tin|scuml|memart)\b/gi, (w) => w.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
 const tag = (d) => (d.verified ? (CERT.includes(d.kind) ? '<span class="k-pill green">From CAC</span>' : '<span class="k-pill green">Verified</span>') : '<span class="k-pill grey">Uploaded</span>');
 
 function route() {

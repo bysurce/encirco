@@ -758,14 +758,14 @@ function after(st) { if (flowOf(st.f).after) return flowOf(st.f).after(st);
     [paid ? 'done' : 'now', 'Payment received', paid ? `${money(f.amount_ngn)} · ${f.payment_method || ''}${f.paid_at ? ' · ' + clock(f.paid_at) : ''}` : `Waiting for your ${f.payment_method || ''} payment to land`],
     [st.d.signed ? 'done' : 'todo', 'Documents signed', st.d.signed ? `By ${st.d.signed.name} · ${clock(st.d.signed.at)}` : 'Waiting for signatures'],
     [atCAC ? 'done' : paid ? 'now' : 'todo', 'Submitted to CAC', f.registry_ref ? `Reference ${f.registry_ref}` : paid ? 'We file within 1 hour of payment' : 'After payment'],
-    [f.status === 'query' ? 'bad' : f.status === 'in_review' ? 'now' : 'todo', f.status === 'query' ? 'CAC raised a query' : 'CAC review', f.status === 'query' ? 'Needs your answer below' : f.status === 'in_review' ? 'An examiner is checking your MEMART' : 'Usually 24–48 hours'],
-    ['todo', 'Certificate issued', 'Usually within 48 hours'],
+    [f.status === 'query' ? 'bad' : f.status === 'in_review' ? 'now' : 'todo', f.status === 'query' ? 'CAC raised a query' : 'CAC review', f.status === 'query' ? 'Needs your answer below' : f.status === 'in_review' ? 'An examiner is checking your MEMART' : 'Usually 2–5 working days'],
+    ['todo', 'Certificate issued', 'Usually within 2–5 working days'],
     ['todo', 'TIN generated', 'FIRS issues it automatically after incorporation'],
   ];
   const pill = f.status === 'query' ? `<span class="pl a">${di('alert', 14)}Needs you</span>` : atCAC ? `<span class="pl b">${di('checkc', 14)}With CAC</span>` : `<span class="pl b">${di('clock', 14)}With Encirco</span>`;
   const phone = C.D.profile.phone;
   return `${crumbs}${ph(name, C.BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'CAC has a question' : atCAC ? `Your company is with CAC` : 'Your application is with Encirco'}</h1>
-    <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually approved in 24–48 hours</p>
+    <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually approved in 2–5 working days</p>
     <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${f.status === 'query' ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'CAC asked for a change')}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer or the corrected wording"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Resubmit to CAC</button></div></form>` : ''}
     <div class="dk-co green">${di('message', 16)}<span class="t"><b>We’ll update this page the moment CAC approves</b><p>${phone ? esc(phone) + ' · ' : ''}You can close this page.</p></span></div></div>`;

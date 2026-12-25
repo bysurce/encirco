@@ -64,7 +64,7 @@ const EDIT = { readOnlyHint: false, destructiveHint: true, idempotentHint: true,
 
 const TOOLS = [
   { name: "check_names", title: "Check business names", annotations: RO,
-    description: "Check up to 5 proposed names against Encirco records and CAC naming rules before registering. Results: likely_available, needs_consent (regulated words like Bank), unlikely (only generic words) or unavailable. Company names must end with Limited.",
+    description: "Check up to 5 proposed names against Encirco records, well-known business names and CAC naming rules before registering. Results: likely_available, needs_consent (regulated words like Bank), unlikely (only generic words) or unavailable. This does not search the CAC register, so never tell the user a name is free or available: say it passes the naming rules, and that the register is searched after payment (if CAC refuses it, they pick another for free or get a refund). Company names must end with Limited.",
     inputSchema: { type: "object", required: ["names"], properties: { type: { type: "string", enum: ["company", "business_name"], default: "company" }, names: { type: "array", items: { type: "string" }, maxItems: 5 } } } },
   { name: "get_wallet", title: "Check the wallet balance", annotations: RO,
     description: "The partner's prepaid Encirco wallet: balance in naira and recent top-ups and charges. Live submissions are paid from it; test keys never charge it.",

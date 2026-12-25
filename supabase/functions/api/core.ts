@@ -57,6 +57,8 @@ export async function invitePerson(ctx: Ctx, filing: string, person: string, ema
 }
 export async function event(fid: string, kind: string, title: string, detail?: string) { await db.from("enc_filing_events").insert({ filing_id: fid, kind, title: title.slice(0, 200), detail: detail?.slice(0, 2000) || null }); }
 
+const KNOWN = ['dangote', 'mtn', 'globacom', 'airtel', '9mobile', 'moniepoint', 'opay', 'palmpay', 'kuda', 'paystack', 'flutterwave', 'interswitch', 'remita', 'gtbank', 'gtco', 'guaranty trust', 'zenith bank', 'access bank', 'first bank', 'firstbank', 'uba', 'united bank for africa', 'sterling bank', 'fidelity bank', 'union bank', 'wema', 'ecobank', 'stanbic', 'stanbic ibtc', 'polaris bank', 'keystone bank', 'fcmb', 'first city monument', 'heritage bank', 'providus', 'jaiz', 'premiumtrust', 'nnpc', 'oando', 'seplat', 'conoil', 'ardova', 'totalenergies', 'chevron', 'exxonmobil', 'nestle', 'cadbury', 'unilever', 'guinness', 'nigerian breweries', 'flour mills', 'honeywell flour', 'bua', 'lafarge', 'jumia', 'konga', 'andela', 'piggyvest', 'cowrywise', 'fairmoney', 'renmoney', 'chipper cash', 'google', 'microsoft', 'apple inc', 'amazon', 'facebook', 'instagram', 'whatsapp', 'tiktok', 'netflix', 'coca cola', 'coca-cola', 'pepsi', 'indomie', 'dufil', 'innoson', 'air peace', 'arik air', 'ibom air', 'toyota', 'samsung', 'tecno', 'infinix', 'itel', 'transsion', 'mainone', 'leadway', 'aiico', 'axa mansard', 'glo mobile', 'dstv', 'multichoice', 'gotv', 'startimes', 'shoprite', 'chicken republic', 'mr biggs', 'kfc', 'mcdonald', 'starbucks', 'nike', 'adidas', 'gucci', 'louis vuitton', 'rolex', 'mastercard', 'paypal', 'western union', 'moneygram', 'encirco'];
+const knownHit = (s: string) => { const t = ` ${String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `; return KNOWN.find((k: string) => t.includes(` ${k.replace(/[^a-z0-9]+/g, ' ').trim()} `)) || null; };
 // ---------------------------------------------------------------- handlers
 export async function routes(req: Request, ctx: Ctx, parts: string[], body: Any, url: URL): Promise<[unknown, number]> {
   const m = req.method;
@@ -103,12 +105,14 @@ export async function routes(req: Request, ctx: Ctx, parts: string[], body: Any,
       if (type === "company" && !hasLtd(n)) reasons.push({ code: "missing_limited", message: "A company name must end with “Limited”." });
       if (core.length < 3) reasons.push({ code: "too_generic", message: "The name is only generic words. Add a distinctive word." });
       const consent = CONSENT.filter((w) => new RegExp(`\\b${w}\\b`, "i").test(n));
+      const famous = knownHit(n);
+      if (famous) reasons.push({ code: "well_known_name", message: `Too close to ${famous}, a well-known business. CAC refuses names that copy an existing business.` });
       const { data: taken } = await db.rpc("enc_api_name_taken", { p_name: n });
       if (taken) reasons.push({ code: "already_registered", message: "A business with this name is already registered or reserved." });
-      const verdict = reasons.some((r) => ["already_registered", "too_short", "missing_limited"].includes(r.code)) ? "unavailable" : reasons.length ? "unlikely" : consent.length ? "needs_consent" : "likely_available";
-      out.push({ object: "name_check", name: n, result: verdict, reasons, consent_words: consent });
+      const verdict = reasons.some((r) => ["already_registered", "too_short", "missing_limited", "well_known_name"].includes(r.code)) ? "unavailable" : reasons.length ? "unlikely" : consent.length ? "needs_consent" : "likely_available";
+      out.push({ object: "name_check", name: n, result: verdict, reasons, consent_words: consent, register_searched: false });
     }
-    return [{ object: "list", data: out, has_more: false, next_cursor: null, note: "Checked against Encirco records and CAC naming rules. The Corporate Affairs Commission makes the final decision when we reserve the name." }, 200];
+    return [{ object: "list", data: out, has_more: false, next_cursor: null, note: "Checked against Encirco records, well-known business names and CAC naming rules. The CAC register is not searched here: likely_available is not a guarantee. The register is searched after payment, and if CAC refuses the name the customer picks another for free or gets a refund." }, 200];
   }
 
   // Webhook endpoints

@@ -266,7 +266,8 @@ function checklist() {
   const b = curBiz(), mine = D.filings.filter((f) => !b || !f.business_id || f.business_id === b.id);
   const has = (slugs) => mine.filter((f) => slugs.includes(f.filing_slug) && f.status !== 'draft').sort((x, y) => new Date(y.created_at) - new Date(x.created_at))[0];
   const order = D.profile?.onboarding?.needs?.length ? [...D.profile.onboarding.needs, ...['register', 'email', 'trademark', 'scuml', 'bank'].filter((k) => !D.profile.onboarding.needs.includes(k))] : ['register', 'email', 'trademark', 'scuml', 'bank'];
-  const regDone = has(REG) || b?.kyb_status === 'approved' || b?.status === 'registered';
+  const regF = has(REG), regDone = regF?.status === 'approved' || b?.kyb_status === 'approved' || b?.status === 'registered';
+  // Done means finished (approved). A filing that's submitted but not approved yet shows as in progress.
   const items = {
     register: () => {
       const f = has(REG);
@@ -275,12 +276,12 @@ function checklist() {
         const KS = { submitted: 'Queen is verifying it, usually within 1 working day', needs_info: 'Queen needs one more thing from you', rejected: 'Not verified yet, see what to fix', approved: 'Verified on Encirco' };
         return { icon: 'Badge check', title: b.kyb_status === 'approved' ? `${bizName(b)} is verified` : `Verify ${bizName(b)}`, sub: KS[b.kyb_status] || 'Add its RC or BN number, directors and CAC documents', done: b.kyb_status === 'approved', href: b.kyb_status ? `${BASE}add-business/${b.id}/` : `${BASE}add-business/?biz=${b.id}` };
       }
-      return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : 'Business name or limited company with CAC', done: Boolean(regDone), href: f ? fHref(f) : `${BASE}registrations/new/` };
+      return { icon: 'Building', title: `Register ${bizName(b)}`, sub: f ? status(f)[2] : 'Business name or limited company with CAC', done: Boolean(regDone), prog: Boolean(f) && !regDone, href: f ? fHref(f) : `${BASE}registrations/new/` };
     },
     email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Email on your own domain, read right here', done: false, href: `${BASE}business-email/` }),
-    trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? 'Filed, waiting on the registry' : 'Protect your business name and logo', done: Boolean(f), href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
-    scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: Boolean(f), href: f ? fHref(f) : `${BASE}scuml/new/` }; },
-    bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with Moniepoint, GTBank and 3 more', done: Boolean(f), href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },
+    trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? (f.status === 'approved' ? 'Registered' : 'Filed, waiting on the registry') : 'Protect your business name and logo', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
+    scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}scuml/new/` }; },
+    bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with Moniepoint, GTBank and 3 more', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },
   };
   return order.map((k) => items[k]?.()).filter(Boolean);
 }
@@ -296,7 +297,9 @@ function home() {
   if (q) top += banner('warn', 'Alert', `A quick question about your filing for ${esc(D.biz.find((x) => x.id === q.business_id)?.name || bizName())}`, `${esc(q.query_text || 'They asked for a change to your filing.')} Reply soon so your filing keeps its place.`, `${btn('ghost', 'Not now', '', `data-notnow="${q.id}"`)}${btn('brand', 'Respond to CAC', fHref(q))}`);
   const count = (slugs) => fs.filter((f) => slugs.includes(f.filing_slug));
   const regs = count(REG.concat(['annual-returns', 'change-of-directors', 'change-of-address', 'share-capital'])), sc = count(['scuml']), tm = count(['trademark']), bk = count(['bank-account']);
-  const detail = (list, none) => { const o = list.find(OPEN) || list[0]; return o ? `${list.filter((x) => x.status === 'in_review').length && o.filing_slug !== 'scuml' ? `${list.filter((x) => x.status === 'in_review').length} in review with CAC` : status(o)[2]}` : none; };
+  // The same counts as the lists, for the selected business: drafts, in progress and done, named so they add up.
+  const detail = (list, none) => { if (!list.length) return none; const n = (fn) => list.filter(fn).length; const dr = n((x) => x.status === 'draft'), dn = n((x) => x.status === 'approved'), ip = list.length - dr - dn - n((x) => x.status === 'rejected');
+    const parts = [ip && `${ip} in progress`, dn && `${dn} done`, dr && `${dr} ${dr === 1 ? 'draft' : 'drafts'}`].filter(Boolean); return parts.join(', ') || status(list[0])[2]; };
   const items = checklist(), done = items.filter((i) => i.done).length;
   const up = fs.filter(OPEN).slice(0, 3);
   const ev = D.events.filter((e) => fs.some((f) => f.id === e.filing_id)).slice(0, 3);
@@ -305,12 +308,13 @@ function home() {
     ${b && b.owner_id && b.owner_id !== D.user.id ? `<div class="pi1 dir">${ic('Building', 20)}<span><b>You’re a director of ${esc(b.name)}</b><small>You can see its filings, activity and documents. The person who set it up on Encirco handles payments and changes.</small></span></div>` : ''}
     ${(D.personInvites || []).map((x) => `<a class="pi1" href="/dashboard/director/${x.id}/">${ic('User plus', 20)}<span><b>Add your details for ${esc(x.company)}</b><small>You were invited to this registration. It takes about 5 minutes.</small></span>${ic('Chevron right', 18)}</a>`).join('')}
     ${top}
+    ${b && D.biz.length > 1 ? `<p class="hm-for">Showing ${esc(bizName(b))}. Switch business from the menu to see the others.</p>` : ''}
     <div class="st1">${stat('Registrations', regs.length, detail(regs, 'None yet'), `${BASE}registrations/`)}${stat('SCUML', sc.length, sc.length ? detail(sc) : 'None yet', `${BASE}scuml/`)}${stat('Trademarks', tm.length, tm.length ? 'Filed with the registry' : 'None yet', `${BASE}trademarks/`)}${stat('Bank accounts', bk.length, bk.length ? detail(bk) : 'None yet', `${BASE}bank-accounts/`)}</div>
     <div class="hm2">
-      <section class="hm2-c" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map((i) => `<a class="hm2-ck${i.done ? ' done' : ''}" href="${i.href}" data-link><span class="ib">${ic(i.icon, 20)}</span><span class="t"><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></span>${i.done ? ic('Check circle solid', 22, 'ok') : '<span class="go">Start</span>'}</a>`).join('')}</section>
+      <section class="hm2-c" aria-labelledby="gs-h"><div class="hd"><b id="gs-h">Get started</b><span>${done} of ${items.length} done</span></div>${items.map((i) => `<a class="hm2-ck${i.done ? ' done' : ''}" href="${i.href}" data-link><span class="ib">${ic(i.icon, 20)}</span><span class="t"><b>${esc(i.title)}</b><small>${esc(i.sub)}</small></span>${i.done ? ic('Check circle solid', 22, 'ok') : i.prog ? '<span class="go prog">In progress</span>' : '<span class="go">Start</span>'}</a>`).join('')}</section>
       <div class="hm2-r">
         <section class="hm2-c" aria-labelledby="cu-h"><div class="hd"><b id="cu-h">Coming up</b></div>${up.length ? up.map((f) => `<a class="hm2-cu" href="${fHref(f)}" data-link><span class="t"><b>${fTitle(f)}</b><small>${status(f)[2]}</small></span>${pill(f)}</a>`).join('') : '<p class="em1">Nothing in progress yet. Filings you start show up here.</p>'}</section>
-        <section class="hm2-c ra" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
+        <section class="hm2-c ra" aria-labelledby="ra-h"><div class="hd"><b id="ra-h">Recent activity</b><a href="${BASE}notifications/updates/" data-link>See all</a></div>${ev.length ? ev.map((e) => `<div class="ra1">${e.actor ? '<img class="av1 s28" src="/assets/img/queen.png" alt="" width="28" height="28">' : `<span class="av1 s28">${esc(initials('Encirco'))}</span>`}<div><p>${esc(e.title)}</p><small>${(() => { const ff = D.filings.find((x) => x.id === e.filing_id), bn = ff && D.biz.find((x) => x.id === ff.business_id)?.name; return bn ? `${esc(bn)} · ` : ''; })()}${when(e.created_at)}</small></div></div>`).join('') : '<p class="em1">No activity yet. Updates on your filings and bank accounts appear here.</p>'}</section>
       </div>
     </div>
   </div>`;
@@ -322,13 +326,13 @@ function startNew() {
   return `<div class="ct1" style="gap:24px">
     <div><h1 class="h20">What do you want to start?</h1><p class="sub15">Pick one. We guide you through it on the next page and you only pay at the end.</p></div>
     <div class="nw-grid">
-      ${card(`${BASE}registrations/new/?type=business-name`, 'Building', 'Register a business name', 'For sole traders and partnerships. About 3 days.', P('business-name') ? `From ${naira(P('business-name'))}` : '')}
-      ${card(`${BASE}registrations/new/?type=company`, 'Briefcase', 'Register a company', 'Limited company with the Corporate Affairs Commission. About 5 days.', P('company') ? `From ${naira(P('company'))}` : '')}
+      ${card(`${BASE}registrations/new/?type=business-name`, 'Briefcase', 'Register a business name', `For sole traders and partnerships. Usually ${D.prices['business-name']?.typical_time || '1–3 days'}.`, P('business-name') ? `From ${naira(P('business-name'))}` : '')}
+      ${card(`${BASE}registrations/new/?type=company`, 'Building', 'Register a company', `Limited company with the Corporate Affairs Commission. Usually ${D.prices.company?.typical_time || '2–5 days'}.`, P('company') ? `From ${naira(P('company'))}` : '')}
       ${card(`${BASE}add-business/`, 'Badge check', 'Add a registered business', 'Already registered with the CAC? Bring it in with its documents.', 'Free')}
       ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
       ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
       ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
-      ${card(`${BASE}business-email/`, 'Mail', 'Business email', 'Gmail on your own domain. We set it all up.', 'From ₦4,500 a mailbox')}
+      ${card(`${BASE}business-email/`, 'Mail', 'Business email', 'Email at your own domain, with an inbox in Encirco. We set it all up.', 'From ₦4,500 a mailbox')}
     </div>
     <div class="bn1"><span class="bdg">${ic('Ask', 20)}</span><div class="c"><b>Not sure what you need?</b><small>Tell Compass about your business and it will suggest the right filings.</small></div>${btn('secondary', 'Compass', `${BASE}compass/`)}</div>
   </div>`;
@@ -493,6 +497,8 @@ function paint() {
   else { html = notFound(); crumbs = [['Page not found']]; }
   drawSide(path); drawHead(crumbs); drawTabs(path);
   view.innerHTML = html;
+  // Every screen has one main heading for screen readers, even when the design shows none.
+  if (!view.querySelector('h1')) view.insertAdjacentHTML('afterbegin', `<h1 class="sr-only">${esc(crumbs[crumbs.length - 1][0])}</h1>`);
   // A new screen settles in softly; re-draws of the same screen (data refreshes) stay still.
   if (render.last !== path) { render.last = path; view.classList.remove('v-in'); void view.offsetWidth; view.classList.add('v-in'); }
   document.title = `Encirco | ${crumbs[crumbs.length - 1][0]}`;
@@ -567,7 +573,7 @@ async function reload() {
   // Your own filings, plus the ones you filed for a customer as a marketer (those carry a partner too).
   // Filings a partner made through the API stay out of the app.
   const [{ data }, pm] = await Promise.all([
-    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
+    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('updated_at', { ascending: false })),
     sb.from('enc_payment_config').select('mode').maybeSingle().then((r) => r, () => ({})),
   ]);
   D.filings = (data || []).filter((x) => VIEW_AS || !x.owner_id || x.owner_id === D.user.id || D.dirF?.has(x.id));
@@ -666,7 +672,7 @@ installFlows(CTX); installSvc(CTX); installAcct(CTX); installMail(CTX); installV
   const [pr, bz, fs, pc, inv, acc, pinv, dB, dF] = await Promise.all([
     sb.from('enc_profiles').select('*').eq('id', D.user.id).maybeSingle(),
     own(sb.from('enc_businesses').select('id, owner_id, name, kind, rc_number, status, industry, state, registered, tin, address, logo_path, kyb_status, kyb, kyb_note, kyb_submitted_at, kyb_reviewed_at').is('partner_id', null).order('created_at')),
-    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('created_at', { ascending: false })),
+    own(sb.from('enc_filings').select('id, owner_id, business_id, filing_slug, status, title, step, data, amount_ngn, payment_status, payment_method, paid_at, submitted_at, registry_ref, rc_number, query_text, assignee, created_at, updated_at, livemode').or('partner_id.is.null,data->customer.not.is.null').order('updated_at', { ascending: false })),
     sb.from('enc_filing_prices').select('slug, total_ngn, typical_time, gov_fee_ngn, encirco_fee_ngn, vat_ngn').eq('published', true),
     sb.from('enc_invites').select('id, email, role, business_ids, note, created_at').eq('owner_id', D.user.id),
     VA ? { data: {} } : sb.rpc('enc_my_access'),

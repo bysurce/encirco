@@ -56,3 +56,15 @@ for (const n of ['v1-verify', 'v1-about', 'v1-need', 'v1-business', 'w1-hero-com
   const buf = await sharp(f).resize({ width: n.startsWith('w1-hero') || n.startsWith('sv-') ? 2432 : 1440, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true, progressive: true }).toBuffer();
   await sharp(buf).toFile(f);
 }
+
+// Newsletter avatars are shown about 28 px wide: keep 96 px. The platform screenshot is shown at most 1248 px wide.
+for (const n of ['avatar-1', 'avatar-2', 'avatar-3']) {
+  const f = `src/assets/img/${n}.jpg`;
+  if (!existsSync(f)) continue;
+  const buf = await sharp(f).resize(96, 96, { fit: 'cover' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+  await sharp(buf).toFile(f);
+}
+if (existsSync('src/assets/img/ec-platform.png')) {
+  const buf = await sharp('src/assets/img/ec-platform.png').resize({ width: 1248, withoutEnlargement: true }).png({ palette: true, quality: 85, compressionLevel: 9 }).toBuffer();
+  await sharp(buf).toFile('src/assets/img/ec-platform.png');
+}

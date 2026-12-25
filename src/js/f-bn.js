@@ -256,7 +256,7 @@ function after(st) {
     [paid ? 'done' : 'now', 'Payment received', paid ? `${money(f.amount_ngn)} · ${f.payment_method || ''}${f.paid_at ? ' · ' + clock(f.paid_at) : ''}` : `Waiting for your ${f.payment_method || ''} payment to land`],
     [ns === 'reserved' ? 'done' : ns === 'queried' ? 'bad' : ['queued', 'checking'].includes(ns) ? 'now' : 'todo', ns === 'queried' ? 'Name not available' : 'Name confirmed with CAC', ns === 'reserved' ? `${nc.reserved_name}${nc.reservation_no ? ' · ' + nc.reservation_no : ''}` : ns === 'queried' ? 'Pick another name below, retries are free' : ['queued', 'checking'].includes(ns) ? 'The Encirco name desk is checking it now' : 'Starts when payment clears'],
     [atCAC ? 'done' : ns === 'reserved' ? 'now' : 'todo', 'Submitted to CAC', f.registry_ref ? `Reference ${f.registry_ref}` : 'Within 1 hour of the name being confirmed'],
-    [f.status === 'query' ? 'bad' : f.status === 'in_review' ? 'now' : 'todo', f.status === 'query' ? 'CAC raised a query' : 'CAC review', f.status === 'query' ? 'Needs your answer below' : 'Usually 1–3 days'],
+    [f.status === 'query' ? 'bad' : f.status === 'in_review' ? 'now' : 'todo', f.status === 'query' ? 'CAC raised a query' : 'CAC review', f.status === 'query' ? 'Needs your answer below' : 'Usually 1–3 working days'],
     ['todo', 'Certificate issued', 'Saved to your Vault'],
   ];
   const needs = f.status === 'query' || ns === 'queried';
@@ -267,7 +267,7 @@ function after(st) {
     <div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-blue" type="submit">Check this name</button></div></form>` : '';
   const query = f.status === 'query' ? `<form class="dk-card" data-answer style="gap:12px;padding:16px 20px"><b class="dk-h2">${di('message', 16)} ${esc(f.query_text || 'CAC asked for a change')}</b><div class="dk-in"><textarea name="answer" rows="3" maxlength="2000" required placeholder="Your answer or the corrected wording"></textarea></div><div class="wz-foot" style="padding:0"><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-dark" type="submit">Resubmit to CAC</button></div></form>` : '';
   return `${crumbs}${ph(name, C().BASE + 'filings/')}<div class="trk">${pill}<h1>${f.status === 'query' ? 'CAC has a question' : ns === 'queried' ? 'Pick another name' : atCAC ? `${esc(name)} is with CAC` : 'Your business name is with Encirco'}</h1>
-    <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually registered in 1–3 days</p>
+    <p>Submitted ${f.submitted_at ? `${dmy(f.submitted_at)}, ${clock(f.submitted_at)}` : ''}${f.registry_ref ? ` · Reference ${esc(f.registry_ref)}` : ` · Ref ENC-${f.id.slice(0, 8).toUpperCase()}`} · usually registered in 1–3 working days</p>
     <div class="dk-card">${rows.map(([s, t, sub]) => `<div class="tl-r ${s}">${kit.tlIcon(s)}<span class="t"><b>${esc(t)}</b><small>${esc(sub)}</small></span></div>`).join('')}</div>
     ${retry}${query}
     <div class="dk-co green">${di('message', 16)}<span class="t"><b>We’ll update this page the moment CAC approves</b><p>${C().D.profile.phone ? esc(C().D.profile.phone) + ' · ' : ''}You can close this page.</p></span></div></div>`;

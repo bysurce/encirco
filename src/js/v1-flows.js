@@ -287,15 +287,19 @@ function list(B) {
 // CAC naming rules we can apply on the spot (the real check is done by an agent with CAC after payment)
 const WEAK = /\b(global|nigeria|nig|services|enterprises?|ventures?|international|limited|ltd)\b/gi;
 const CONSENT = ['bank', 'insurance', 'federal', 'national', 'state', 'government', 'university', 'polytechnic', 'church', 'mosque', 'foundation', 'microfinance', 'mortgage', 'pharmacy', 'security', 'investment', 'oil', 'gas', 'petroleum', 'chartered'];
+const KNOWN = ['dangote', 'mtn', 'globacom', 'airtel', '9mobile', 'moniepoint', 'opay', 'palmpay', 'kuda', 'paystack', 'flutterwave', 'interswitch', 'remita', 'gtbank', 'gtco', 'guaranty trust', 'zenith bank', 'access bank', 'first bank', 'firstbank', 'uba', 'united bank for africa', 'sterling bank', 'fidelity bank', 'union bank', 'wema', 'ecobank', 'stanbic', 'stanbic ibtc', 'polaris bank', 'keystone bank', 'fcmb', 'first city monument', 'heritage bank', 'providus', 'jaiz', 'premiumtrust', 'nnpc', 'oando', 'seplat', 'conoil', 'ardova', 'totalenergies', 'chevron', 'exxonmobil', 'nestle', 'cadbury', 'unilever', 'guinness', 'nigerian breweries', 'flour mills', 'honeywell flour', 'bua', 'lafarge', 'jumia', 'konga', 'andela', 'piggyvest', 'cowrywise', 'fairmoney', 'renmoney', 'chipper cash', 'google', 'microsoft', 'apple inc', 'amazon', 'facebook', 'instagram', 'whatsapp', 'tiktok', 'netflix', 'coca cola', 'coca-cola', 'pepsi', 'indomie', 'dufil', 'innoson', 'air peace', 'arik air', 'ibom air', 'toyota', 'samsung', 'tecno', 'infinix', 'itel', 'transsion', 'mainone', 'leadway', 'aiico', 'axa mansard', 'glo mobile', 'dstv', 'multichoice', 'gotv', 'startimes', 'shoprite', 'chicken republic', 'mr biggs', 'kfc', 'mcdonald', 'starbucks', 'nike', 'adidas', 'gucci', 'louis vuitton', 'rolex', 'mastercard', 'paypal', 'western union', 'moneygram', 'encirco'];
+const knownHit = (s) => { const t = ` ${String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `; return KNOWN.find((k) => t.includes(` ${k.replace(/[^a-z0-9]+/g, ' ').trim()} `)) || null; };
 function nameRules(n) {
   const v = String(n || '').trim();
   if (!v) return null;
   if (v.length < 3) return ['bad', 'Warning circle', 'Use at least 3 letters.'];
   const core = v.replace(WEAK, '').replace(/\s+/g, ' ').trim();
   if (!core) return ['bad', 'Warning circle', 'Add a distinctive word. Names made only of words like Global, Nigeria, Services or Enterprises are not accepted.'];
+  const famous = knownHit(v);
+  if (famous) return ['bad', 'Warning circle', `This is too close to ${famous.replace(/\b\w/g, (c) => c.toUpperCase())}, a well-known business. The Corporate Affairs Commission refuses names that copy an existing business.`];
   const hit = CONSENT.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(v));
   if (hit) return ['bad', 'Warning circle', `“${hit[0].toUpperCase() + hit.slice(1)}” needs consent from a regulator before the Corporate Affairs Commission accepts it.`];
-  return ['', 'Info', 'We check this name with the Corporate Affairs Commission after you pay, before anything is filed.'];
+  return ['', 'Info', 'We search the Corporate Affairs Commission register right after you pay, before anything is filed. If CAC won’t accept the name, you pick another for free or get a refund.'];
 }
 
 // Referral partners (bank marketers) register businesses for their customers with these same screens.
@@ -339,13 +343,13 @@ function newFlow(B, f, step) {
     return wrap('New registration', `${who}<div class="cd2"><p class="q">What would you like to register?</p>
       ${opt('business-name', 'Business name', P('business-name') ? `${N(P('business-name').total_ngn)} · usually ${P('business-name').typical_time}` : 'For sole traders and partnerships', slug === 'business-name')}
       ${opt('company', 'Limited company', P('company') ? `${N(P('company').total_ngn)} · usually ${P('company').typical_time}` : 'Shares, directors and MEMART', slug === 'company')}
-      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || (!own ? '' : co ? (C.curBiz()?.name ? addLtd(C.curBiz().name) : '') : C.curBiz()?.name?.replace(/\s+(ltd|limited)\.?$/i, '')) || '', { ph: co ? 'Chidera Ventures Limited' : 'Chidera Ventures', attrs: 'required maxlength="120"', hint: `<span data-ltdhint${co ? '' : ' hidden'}>End the name with “Limited”.</span>` })}
+      ${field(co ? 'Company name' : 'Business name', 'n1', d.names?.[0] || '', { ph: co ? 'Chidera Ventures Limited' : 'Chidera Ventures', attrs: 'required maxlength="120"', hint: `<span data-ltdhint${co ? '' : ' hidden'}>End the name with “Limited”.</span>` })}
       ${field('Second choice (optional)', 'n2', d.names?.[1] || '', { ph: co ? 'Chidera Fashion House Limited' : 'Chidera Fashion House', attrs: 'maxlength="120"' })}</div>`, { draft: Boolean(f) });
   }
   if (step === 'name') {
     const r1 = nameRules(d.names?.[0]), r2 = nameRules(d.names?.[1]);
     const sug = (d.names?.[0] || '').replace(WEAK, '').trim();
-    return wrap('Choose a name', `<div class="cd2"><p class="lead">The Corporate Affairs Commission asks for two names in case the first is not accepted. We check both after you pay.</p>
+    return wrap('Choose a name', `<div class="cd2"><p class="lead">The Corporate Affairs Commission asks for two names in case the first is not accepted. We check the naming rules now and search the register right after you pay. If neither name is accepted, you pick another for free or get a refund.</p>
       ${field('First choice', 'n1', d.names?.[0] || '', { attrs: 'required maxlength="120" data-rule', ph: slug === 'company' ? 'Chidera Ventures Limited' : '', hint: slug === 'company' ? 'End the name with “Limited”.' : '' })}<div data-r1>${r1 ? note(r1[1], esc(r1[2]), r1[0]) : ''}</div>
       ${field('Second choice', 'n2', d.names?.[1] || '', { attrs: 'maxlength="120" data-rule' })}<div data-r2>${r2 ? note(r2[1], esc(r2[2]), r2[0]) : ''}</div>
       ${r1?.[0] === 'bad' && sug ? `<p class="q" style="font-size:14px">Try one of these</p><div class="chips1">${[`${sug} Ventures`, `${sug} Atelier`, `${sug} Global Trading`].map((x) => (slug === 'company' ? addLtd(x) : x)).map((s) => `<button type="button" data-chip="${esc(s)}">${ic('Sparkle', 14)}${esc(s)}</button>`).join('')}</div>` : ''}
@@ -464,6 +468,12 @@ function bindFlow(B, f, step, S) {
       if (!d.customer.consent_at) return 'Tick the box to confirm the customer asked you to register this for them.';
     }
     if (step === 'type' && !d.names?.[0]) return 'Enter the name you want to register.';
+    if ((step === 'type' || step === 'name') && d.names?.[0]) {
+      const k = (x) => String(x || '').toLowerCase().replace(/\b(limited|ltd)\b\.?/g, '').replace(/[^a-z0-9]+/g, '');
+      const want = k(d.names[0]);
+      const dup = want && ((C.D.biz || []).find((x) => x.registered && k(x.name) === want) || (C.D.filings || []).find((x) => x.id !== f?.id && ['company', 'business-name'].includes(x.filing_slug) && x.status !== 'draft' && (x.data?.names || []).some((n) => k(n) === want)));
+      if (dup) return `${d.names[0]} is already registered or being registered in this account. Enter a different name.`;
+    }
     if (step === 'name') { if (!d.names?.[0]) return 'Enter your first choice.'; const r = nameRules(d.names[0]); if (r?.[0] === 'bad') return r[2]; }
     if (step === 'details') { if (!d.activity) return 'Say what the business does.'; if (d.description.length < 20) return 'Describe the business in a sentence or two. The Corporate Affairs Commission uses it to check the nature of business.'; if (!d.address?.street) return 'Add the registered address.'; if (!d.address?.state) return 'Add the state the address is in.'; if (!toState(d.address.state)) return `“${d.address.state}” isn’t a Nigerian state. Pick one from the list, for example Lagos or Abuja (FCT).`; if (f?.filing_slug === 'company' && d.share_capital < 100000) return 'Share capital starts at ₦100,000.'; if (d.bank_account?.want) { if (!d.bank_account.bank) return 'Pick a bank for your business account, or choose Not now.'; if (d.bank_account.bvn && !/^\d{11}$/.test(d.bank_account.bvn)) return 'A BVN has 11 digits. Check it, or leave it empty and add it later.'; } }
     if (step === 'people') {

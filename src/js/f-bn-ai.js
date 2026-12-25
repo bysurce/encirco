@@ -106,7 +106,7 @@ function feed(st, plan) {
   // AI-B5 · approve and pay
   const lines = (f.filing_prices?.lines || []).map(([t, n]) => `<div class="dk-kv"><span>${esc(t)}</span><span>${money(n)}</span></div>`).join('');
   if (f.status === 'draft') {
-    out.push(say('Ready to file. Approve and I’ll submit to CAC, most business names are approved in 1–3 days.'));
+    out.push(say('Ready to file. Approve and I’ll submit to CAC, most business names are approved in 1–3 working days.'));
     out.push(card('Approve and pay', 'Nothing is submitted until you approve.', `${lines}<div class="dk-kv"><span>Pay from</span><span></span></div>${payMethods(st)}<div class="dk-div"></div><div class="dk-kv tot"><span>Total</span><span>${money(price(st))}</span></div>`,
       `<span class="th-wa">${di('message', 14)}or reply YES here</span><span class="sp"></span><button class="b b-ghost b-sm" type="button" data-ai="later">Not now</button><button class="b b-blue b-sm" type="button" data-aib="approve">Approve & pay ${money(price(st))}</button>`, 'pay'));
     return out.join('');
@@ -190,7 +190,7 @@ ai.PANELS[SLUG] = (st, plan, tab) => {
   }
   if (tab === 'filing') {
     const head = f.status === 'approved' ? 'Registered' : f.status === 'query' ? 'CAC query' : f.status === 'draft' ? 'Draft' : 'With CAC';
-    return `<h2>${head}</h2><p class="th-mut">${f.registry_ref ? `Reference ${esc(f.registry_ref)} · ` : bnNo(f) ? `${esc(bnNo(f))} · ` : ''}${f.status === 'draft' ? 'Not submitted yet' : 'usually 1–3 days'}</p><ol class="th-steps">${st.ev.map((e) => `<li class="${e.kind === 'query' ? 'warn' : 'done'}">${stepIcon(e.kind === 'query' ? 'warn' : 'done')}<span>${esc(e.title)}</span><small>${dmy(e.created_at)}</small></li>`).join('') || '<li class="todo"><span>Nothing filed yet</span></li>'}</ol>`;
+    return `<h2>${head}</h2><p class="th-mut">${f.registry_ref ? `Reference ${esc(f.registry_ref)} · ` : bnNo(f) ? `${esc(bnNo(f))} · ` : ''}${f.status === 'draft' ? 'Not submitted yet' : 'usually 1–3 working days'}</p><ol class="th-steps">${st.ev.map((e) => `<li class="${e.kind === 'query' ? 'warn' : 'done'}">${stepIcon(e.kind === 'query' ? 'warn' : 'done')}<span>${esc(e.title)}</span><small>${dmy(e.created_at)}</small></li>`).join('') || '<li class="todo"><span>Nothing filed yet</span></li>'}</ol>`;
   }
   return `<h2>BN 1 preview</h2><div class="doc-card"><div class="pv" style="max-height:none">${bn1(st).map((l) => `<p>${esc(l)}</p>`).join('')}</div></div>`;
 };

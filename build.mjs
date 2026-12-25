@@ -160,6 +160,9 @@ function emit(path, html, meta) {
   html = html.replace(/href="\/blog\/#([a-z]+)"/g, 'href="/blog/$1/"'); // blog categories have their own pages
   html = html.replace(/<!--@live:(\w+)-->/g, (_, n) => render[n](data));
   html = html.replace(/\[\[i:([\w-]+)(?::(\d+))?\]\]/g, (_, n, sz) => helpers.ico(n, sz));
+  html = html.replaceAll('[[year]]', String(new Date().getFullYear()));
+  // Blog filters: hide categories with no published articles.
+  if (html.includes('data-filter')) { const used = new Set((data.posts || []).map((p) => p.category)); html = html.replace(/\s*<button class="w-chip" type="button" aria-pressed="false" data-cat="([a-z]+)">[^<]*<\/button>/g, (m, c) => (used.has(c) ? m : '')); }
   const out = join(OUT, path, 'index.html');
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, versioned(head({ ...meta, path, live: /data-(live|post)\b/.test(html) }) + html + '</body>\n</html>\n'));

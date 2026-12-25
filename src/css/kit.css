@@ -1918,3 +1918,15 @@ button.bk-d{cursor:pointer}button.bk-d:hover{background:#ededef}
 .mx .cd2 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mx-cf .k-ibox{flex:none}
 .mx-tokf{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}.mx-tokf .k-field{flex:1;min-width:240px}.mx-tokf>.k-btn{margin-top:28px}.mx-tokf[hidden]{display:none}
+.hm2-ck .go.prog{box-shadow:none;background:var(--bg-muted);color:var(--text-secondary)}
+.hm-for{font-size:13px;color:var(--text-secondary);margin:-4px 0 0}
+@media (max-width:860px){.ct1 .hm-title{align-self:stretch;width:100%;text-align:left}.ct1 .hm-title>div:first-child{align-self:flex-start;text-align:left}}
+/* Leave room under the content for the floating Chat button */
+.ap1 .ct1{padding-bottom:88px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.bp-lost{margin:auto;max-width:440px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px}
+.bp-lost h1{margin:0;font-size:24px;line-height:32px;font-weight:500;color:#111}
+.bp-lost p{margin:0;font-size:15px;line-height:22px;color:#616161}
+.bp-lost .a{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px}
+.bp-lb{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:6px;font-size:14px;font-weight:500;color:#111;background:#fff;box-shadow:inset 0 0 0 1px #e2e2e2;text-decoration:none}
+.bp-lb.pri{background:#111;color:#fff;box-shadow:none}

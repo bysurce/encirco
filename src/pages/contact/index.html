@@ -6,7 +6,7 @@
     <div class="contact-l">
       <p class="w-pill" style="align-self:flex-start">Contact</p>
       <h1 class="t-h1">Talk to a person, not a ticket queue.</h1>
-      <p class="t-lead">Tell us what you need and a member of the team replies within one working day, usually within the hour on weekdays.</p>
+      <p class="t-lead">Tell us what you need and a member of the team replies within one working day.</p>
       <dl>
         <dt>Email</dt><dd data-live="contactEmail"><!--@live:contactEmail--></dd>
         <dt>Hours</dt><dd>Monday to Friday, 9am – 6pm WAT</dd>
@@ -21,6 +21,7 @@
             <label class="choice"><input type="radio" name="topic" value="sales"><span>Plans and pricing</span></label>
             <label class="choice"><input type="radio" name="topic" value="migrate"><span>Move my filings to Encirco</span></label>
             <label class="choice"><input type="radio" name="topic" value="enterprise"><span>Enterprise</span></label>
+            <label class="choice"><input type="radio" name="topic" value="careers"><span>Careers</span></label>
             <label class="choice"><input type="radio" name="topic" value="general"><span>Something else</span></label>
           </div>
         </fieldset>
@@ -32,7 +33,7 @@
           <label class="field"><span>Phone <span class="c-3">(optional)</span></span><input class="input" type="tel" name="phone" autocomplete="tel" maxlength="40"></label>
           <label class="field"><span>Company <span class="c-3">(optional)</span></span><input class="input" name="company" autocomplete="organization" maxlength="200"></label>
         </div>
-        <label class="field"><span>Message</span><textarea class="input" name="message" rows="5" maxlength="4000" placeholder="A few lines about your business and what you need."></textarea></label>
+        <label class="field"><span>Message</span><textarea class="input" name="message" rows="5" minlength="10" maxlength="4000" required placeholder="A few lines about your business and what you need."></textarea></label>
         <p class="form-msg" role="status" aria-live="polite"></p>
         <button class="w-btn w-btn-lg w-btn-acc" type="submit">Send message</button>
       </form>

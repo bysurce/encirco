@@ -18,6 +18,9 @@ async function rpc(fn, body) {
 }
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const say = (t) => { root.innerHTML = `<p class="bp-msg" role="status">${t}</p>`; };
+// An address with no booking page: say so, and give a way out (encir.co, or make your own page).
+const lost = () => { document.title = 'Booking page not found, Encirco'; let m = document.querySelector('meta[name=robots]'); if (!m) { m = document.createElement('meta'); m.name = 'robots'; document.head.append(m); } m.content = 'noindex';
+  root.innerHTML = `<div class="bp-lost" role="status"><h1>There’s no booking page here</h1><p>Check the link with the business. The address may be mistyped, or the page may have moved.</p><div class="a"><a class="bp-lb pri" href="https://encir.co/bookings/">Make your own booking page</a><a class="bp-lb" href="https://encir.co/">Go to Encirco</a></div></div>`; };
 const mq = matchMedia('(max-width:720px)');
 
 // /b/<slug>/<event>/ (or <slug>.encir.co/<event> once subdomains point here)
@@ -50,7 +53,7 @@ const avatar = (pg, cls = '') => pg.logo ? `<img class="bp-av ${cls}" src="${esc
 // ---------- Business page (694:16106) ----------
 async function businessPage() {
   const d = await rpc('enc_booking_public', { p_slug: slug });
-  if (!d) return say('We couldn’t find this booking page. Check the link with the business.');
+  if (!d) return lost();
   const pg = d.page; paint(pg); document.title = `Book ${pg.title} | Encirco`;
   const chips = (e) => [`<span class="bp-chip">${ic('Clock', 12)}${len(e.duration)}</span>`, ...(e.locations || []).slice(0, 2).map((l) => `<span class="bp-chip">${PLACES[l.kind]?.logo ? placeMark(l, ic, 13) : ''}${esc(placeName(l))}</span>`)].join('');
   const rows = (d.events || []).map((e) => `<a class="bp-ev" href="${href(e.slug)}"><div><b>${esc(e.title)}</b>${e.description ? `<small>${esc(e.description)}</small>` : ''}<span>${chips(e)}</span></div><em>${priceTxt(e.price)}</em>${ic('Chevron right', 16)}</a>`).join('');
@@ -66,7 +69,7 @@ const href = (e) => (sub ? `/${encodeURIComponent(e)}` : `/b/${encodeURIComponen
 // ---------- Pick a time (694:500, 696:1184) and Your details (694:15962) ----------
 async function eventPage(month) {
   const d = await rpc('enc_booking_public_event', { p_slug: slug, p_event: evSlug, p_month: month ? `${month}-01` : null });
-  if (!d) return say('We couldn’t find this booking page. Check the link with the business.');
+  if (!d) return lost();
   paint(d.page);
   if (!d.event) { root.innerHTML = `<div class="bp-card bp-done"><h1>This link has changed</h1><p>${esc(d.page.title)} doesn’t take this booking any more.</p><a class="bp-b sec" href="${sub ? '/' : `/b/${encodeURIComponent(slug)}/`}">See what you can book</a></div>${foot('Booking by')}`; return; }
   P.data = d; P.mo = d.month;

@@ -206,7 +206,7 @@ function panel(st, plan) {
     body = `<h2>Steps</h2>${steps}<h3>Documents</h3><div class="th-docs">${rows.map(([n, s, c]) => `<div>${di('file', 16)}<span>${esc(n)}</span><small class="${c}">${esc(s)}</small></div>`).join('')}</div>`;
   } else if (t === 'filing') {
     const head = f.status === 'approved' ? 'Incorporated' : f.status === 'query' ? 'CAC query' : f.status === 'draft' ? 'Draft' : 'With CAC';
-    body = `<h2>${head}</h2><p class="th-mut">${f.registry_ref ? `Reference ${esc(f.registry_ref)} · ` : f.rc_number ? `RC ${esc(f.rc_number)} · ` : ''}${f.status === 'draft' ? 'Not submitted yet' : 'usually 24–48 hours'}</p><ol class="th-steps">${st.ev.map((e) => `<li class="${e.kind === 'query' ? 'warn' : 'done'}">${stepIcon(e.kind === 'query' ? 'warn' : 'done')}<span>${esc(e.title)}</span><small>${dmy(e.created_at)}</small></li>`).join('') || '<li class="todo"><span>Nothing filed yet</span></li>'}</ol>`;
+    body = `<h2>${head}</h2><p class="th-mut">${f.registry_ref ? `Reference ${esc(f.registry_ref)} · ` : f.rc_number ? `RC ${esc(f.rc_number)} · ` : ''}${f.status === 'draft' ? 'Not submitted yet' : 'usually 2–5 working days'}</p><ol class="th-steps">${st.ev.map((e) => `<li class="${e.kind === 'query' ? 'warn' : 'done'}">${stepIcon(e.kind === 'query' ? 'warn' : 'done')}<span>${esc(e.title)}</span><small>${dmy(e.created_at)}</small></li>`).join('') || '<li class="todo"><span>Nothing filed yet</span></li>'}</ol>`;
   } else {
     body = `<h2>MEMART preview</h2><div class="doc-card"><div class="pv" style="max-height:none">${st.d.reserved_name ? kit.VIEWS.review ? memartLines(st) : '' : '<p>Your MEMART appears here once the name is reserved.</p>'}</div></div>`;
   }
