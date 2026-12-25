@@ -103,9 +103,29 @@
     </table>
   </div>
 
+  <h2 id="email">Business email tools</h2>
+  <p>When you sign in with your Encirco account, your agent can also set up and run your business email. These tools aren’t available with partner API keys.</p>
+  <div class="w-dtable-wrap">
+    <table class="w-dtable">
+      <thead><tr><th style="width:260px">Tool</th><th>What it does</th><th style="width:130px">Needs approval</th></tr></thead>
+      <tbody>
+        <tr><td><code>email_overview</code></td><td>Your domains, whether each is connected, where its DNS is hosted, every mailbox, group and shared inbox, and how many mailboxes your plan includes.</td><td>No</td></tr>
+        <tr><td><code>email_order</code></td><td>Start business email for a domain you own or a new one, with its first mailboxes. Returns the price and a review link.</td><td>Yes, you confirm and pay on encir.co</td></tr>
+        <tr><td><code>email_dns</code></td><td>The DNS records to add and which are found. If your DNS is on Cloudflare, a link that adds them for you after you sign in to Cloudflare.</td><td>You open the link</td></tr>
+        <tr><td><code>email_check</code></td><td>Check the records now. Mail switches on by itself once they’re found.</td><td>No</td></tr>
+        <tr><td><code>email_add_mailbox</code></td><td>Add a mailbox and email its owner a link to open it.</td><td>No</td></tr>
+        <tr><td><code>email_update_mailbox</code></td><td>Name, job title, role, extra addresses, forwarding, out of office reply, suspend, and group members.</td><td>No</td></tr>
+        <tr><td><code>email_add_group</code></td><td>An address like sales@ that reaches several people, as a shared inbox or a plain group. Free.</td><td>No</td></tr>
+        <tr><td><code>email_send_invites</code></td><td>Email login links to the people who haven’t opened their mailbox yet.</td><td>No</td></tr>
+        <tr><td><code>email_move</code></td><td>Follow a switch from Google Workspace, Zoho or Microsoft 365 until all mail arrives in Encirco.</td><td>No</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Try: “Set up business email for chideraventures.ng with mailboxes for me and emeka, and a shared hello@ inbox.”</p>
+
   <h2 id="safety">Safety &amp; approvals</h2>
   <p><b>Who files.</b> Registrations are filed with the Corporate Affairs Commission (CAC), Nigeria, by The Firm &amp; Exists Partners, CAC-accredited agent no. 4858701, serving Nigeria. Encirco prepares each filing and the accredited agent submits it.</p>
-  <p class="w-callout">An agent can check, draft and prepare, but it can’t file on its own. <code>submit_incorporation</code> first returns a summary with the price and your wallet balance, and stops if the balance is too low. The agent has to show it to you and call again with <code>confirm: true</code> only after you say yes.</p>
+  <p class="w-callout">An agent can check, draft and prepare, but it can’t file or pay on its own. A business email order only becomes real when you confirm it, and pay if there’s anything to pay, on encir.co. <code>submit_incorporation</code> first returns a summary with the price and your wallet balance, and stops if the balance is too low. The agent has to show it to you and call again with <code>confirm: true</code> only after you say yes.</p>
   <ul class="w-checks">
     <li>[[i:check]]<span>Read-only keys can only use the look-up tools.</span></li>
     <li>[[i:check]]<span>Everything an agent does goes through the Encirco API, so the same checks, limits (120 requests a minute per key), logs and webhooks apply.</span></li>
@@ -121,6 +141,7 @@
   <a href="#cursor">Cursor</a>
   <a href="#try">Try it</a>
   <a href="#tools">Tools</a>
+  <a href="#email">Business email tools</a>
   <a href="#safety">Safety &amp; approvals</a>
 </div></nav>
 </div>
