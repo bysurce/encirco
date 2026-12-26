@@ -1163,3 +1163,35 @@ body:has(.w-nav[data-menu]) .w-ai{display:none}
 .w-ai{left:auto;right:0;align-items:flex-end;padding:0 20px}
 body:has([data-nav][aria-expanded="true"]) .w-ai,body:has(.w-burger[aria-expanded="true"]) .w-ai{opacity:0;pointer-events:none}
 body:has(.w-ai){padding-bottom:84px}
+/* Guide: start a business in Nigeria */
+.g1-head .w1-btns{margin-top:24px}
+.g1-crumb{font-size:14px;color:#6b6b6b;margin-bottom:16px}.g1-crumb a{color:inherit}
+.g1{display:flex;flex-direction:column;gap:48px;padding:48px 48px 64px;max-width:none}
+.g1>section,.g1>nav{max-width:760px}
+.g1 h2{margin:0 0 12px;font-size:28px;line-height:36px;font-weight:500;letter-spacing:-.01em;color:#111}
+.g1 p,.g1 li{font-size:16px;line-height:27px;color:#3d3d3d}
+.g1 p{margin:0 0 12px}
+.g1 ul,.g1 ol{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.g1 a{color:#111;text-decoration:underline;text-underline-offset:2px}
+.g1 b{color:#111;font-weight:500}
+.g1-sum{background:#f5f7fb;border-radius:12px;padding:24px 28px}
+.g1-sum h2{font-size:20px;line-height:28px}
+.g1-toc{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}
+.g1-toc p{width:100%;margin:0;font-size:13px;color:#6b6b6b}
+.g1-toc a{font-size:14px;color:#3d3d3d}
+.g1-tw{overflow-x:auto;margin:16px 0}
+.g1-t{width:100%;border-collapse:collapse;font-size:15px;line-height:22px;min-width:560px}
+.g1-t th,.g1-t td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid #ececec;color:#3d3d3d}
+.g1-t thead th{font-weight:500;color:#111;background:#fafafa}
+.g1-t tbody th{font-weight:500;color:#111;width:24%}
+.g1-check ul{list-style:none;padding:0}
+.g1-check li{position:relative;padding-left:30px}
+.g1-check li::before{content:"";position:absolute;left:0;top:4px;width:18px;height:18px;border-radius:5px;box-shadow:inset 0 0 0 1.5px #b5b5b5}
+.g1-cta{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;padding:64px 24px}
+.g1-cta p{margin:0;color:#616161}
+@media (max-width:640px){.g1{padding:32px 20px 48px;gap:36px}.g1 h2{font-size:24px;line-height:32px}}
+.g1-feat{padding:0 48px 8px}.g1-feat a{display:flex;flex-direction:column;gap:8px;padding:28px;border-radius:12px;background:#f5f7fb;color:#3d3d3d;text-decoration:none;max-width:760px}
+.g1-feat b{font-size:24px;line-height:32px;font-weight:500;color:#111}.g1-feat .w-pill{align-self:flex-start}
+@media (max-width:640px){.g1-feat{padding:0 20px 8px}}
+.g1 ol{list-style:decimal}.g1 ul{list-style:disc}.g1 li{padding-left:4px}.g1 li::marker{color:#6b6b6b}
+.g1-check ul{list-style:none}

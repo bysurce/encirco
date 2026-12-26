@@ -183,11 +183,22 @@ const faqLd = (page) => {
   const qs = (data.faqs || []).filter((f) => f.page === page);
   return qs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }] : [];
 };
-function pageLd(url) {
+// FAQ structured data from a page's own questions (the .w-faq-r details), so Google can show them in results.
+const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const htmlFaqLd = (html) => {
+  const box = html.match(/<div class="w-faq-r">([\s\S]*?)<\/div>\s*<\/section>/); if (!box) return [];
+  const qs = [...box[1].matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p><\/details>/g)].map((m) => ({ q: strip(m[1]), a: strip(m[2]) })).filter((x) => x.q && x.a);
+  return qs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }] : [];
+};
+const GUIDE = '/start-a-business-in-nigeria/';
+const guideLd = () => [{ '@context': 'https://schema.org', '@type': 'Article', headline: 'How to start a business in Nigeria', description: 'Every step to register and run a business in Nigeria in 2026: business name or company, CAC registration, tax ID, SCUML, bank account and costs.', mainEntityOfPage: SITE + GUIDE, datePublished: '2026-12-26', dateModified: '2026-12-26', inLanguage: 'en-NG', author: { '@id': SITE + '/#org' }, publisher: ORG, image: SITE + OG_DEFAULT.split('?')[0], about: ['Company registration in Nigeria', 'Business name registration', 'CAC registration'] },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: 'Guides', item: SITE + '/guides/' }, { '@type': 'ListItem', position: 3, name: 'Start a business in Nigeria', item: SITE + GUIDE }] }];
+function pageLd(url, html = '') {
+  if (url === GUIDE) return [...guideLd(), ...htmlFaqLd(html)];
   // Site name in Google results: a standalone WebSite block on the home page (Google's site-name guidance).
   if (url === '/') return [{ '@context': 'https://schema.org', '@type': 'WebSite', '@id': SITE + '/#site', name: 'Encirco', alternateName: ['Encirco Africa', 'Encirco Nigeria', 'Encirco app'], url: SITE + '/', publisher: { '@id': SITE + '/#org' }, inLanguage: 'en-NG' }, { '@context': 'https://schema.org', '@graph': [ORG] }, ...faqLd('home')];
   if (url === '/pricing/') return faqLd('pricing');
-  return [];
+  return htmlFaqLd(html);
 }
 
 // 1. Pages
@@ -200,7 +211,7 @@ for (const file of walk(join(SRC, 'pages'))) {
   if (!m) throw new Error(`${file}: missing <!--@head--> marker`);
   const path = '/' + relative(join(SRC, 'pages'), dirname(file)).replace(/\\/g, '/');
   const url = path === '/' ? '/' : path + '/';
-  emit(url, html.replace(m[0], ''), { title: m[1], desc: m[2], body: m[3], image: m[4] || undefined, noindex: m[0].includes('noindex'), jsonld: pageLd(url), lastmod: url === '/blog/' ? newest(data.posts) : undefined });
+  emit(url, html.replace(m[0], ''), { title: m[1], desc: m[2], body: m[3], image: m[4] || undefined, noindex: m[0].includes('noindex'), jsonld: pageLd(url, html), lastmod: url === '/blog/' ? newest(data.posts) : undefined });
   if (url === '/blog/') blogSrc = { html: html.replace(m[0], ''), body: m[3] };
 }
 
