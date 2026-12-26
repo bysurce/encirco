@@ -450,7 +450,7 @@ function bindFlow(B, f, step, S) {
       else if (fd.has('for')) delete d.customer;
     }
     if (step === 'name') d.names = [String(fd.get('n1') || '').trim(), String(fd.get('n2') || '').trim()].filter(Boolean);
-    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; if (fd.has('ba')) d.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: String(fd.get('ba_bank') || ''), bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') }; }
+    if (step === 'details') { d.activity = String(fd.get('activity') || '').trim(); d.description = String(fd.get('description') || '').trim(); d.address = { ...(d.address || {}), mode: 'own', street: String(fd.get('street') || '').trim(), state: fd.has('state') ? toState(fd.get('state')) || String(fd.get('state') || '').trim() : d.address?.state || C.curBiz()?.state || null }; d.email = String(fd.get('email') || '').trim(); d.phone = String(fd.get('phone') || '').trim(); if (fd.has('share_capital')) d.share_capital = Number(String(fd.get('share_capital')).replace(/[^\d]/g, '')) || 0; if (fd.has('ba')) d.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: OPEN_BANKS.includes(String(fd.get('ba_bank'))) ? String(fd.get('ba_bank')) : OPEN_BANKS[0], bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') }; }
     if (step === 'people' && fm.querySelector('[name=sec_on]')) {
       if (!fd.get('sec_on')) d.secretary = null;
       else { const k = String(fd.get('sec_kind') || 'other'); const g = (n) => String(fd.get(n) || '').trim(); d.secretary = k.startsWith('dir:') ? { kind: 'director', person_id: k.slice(4) } : { kind: 'other', name: g('s_name'), phone: g('s_phone'), email: g('s_email'), address: g('s_address') }; }
@@ -545,7 +545,7 @@ function bindFlow(B, f, step, S) {
     C.docsCache = [...(C.docsCache || []).filter((x) => x.kind !== 'proof_address'), doc]; C.docsFor = f.id;
     // Keep what was typed on this step before redrawing.
     const fd = new FormData(fm);
-    if (fd.has('ba')) f.data.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: String(fd.get('ba_bank') || ''), bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') };
+    if (fd.has('ba')) f.data.bank_account = fd.get('ba') === 'no' ? { want: false } : { want: true, bank: OPEN_BANKS.includes(String(fd.get('ba_bank'))) ? String(fd.get('ba_bank')) : OPEN_BANKS[0], bvn: String(fd.get('ba_bvn') || '').replace(/\D/g, '') };
     C.render();
   }));
   // uploads
@@ -603,6 +603,8 @@ function bindFlow(B, f, step, S) {
 // record's Submission tab (read-only, with the uploaded files) both use it, so they always match.
 // Partner banks for the business account we open once the registration is approved (same list as Bank accounts).
 const REG_BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'], ['moniepoint', 'Moniepoint', 'Opens in 1 day. Free POS available.', 'bank-moniepoint'], ['sterling', 'Sterling', 'Opens in about 2 days. Free.', 'bank-sterling'], ['uba', 'UBA', 'Opens in about 3 days. Free.', 'bank-uba'], ['premiumtrust', 'PremiumTrust', 'Opens in 1 to 2 days. Free.', 'bank-premiumtrust']];
+// Banks customers can choose right now. The full list stays above so older filings still show their bank's name.
+export const OPEN_BANKS = ['premiumtrust'];
 const bankName = (k) => REG_BANKS.find((b) => b[0] === k)?.[1] || k || '';
 // Uploads the proof of address to the vault and replaces any earlier one for this registration.
 async function uploadPoa(f, file) {
@@ -627,10 +629,11 @@ function baPoaRow(doc) {
 function bankBlock(ba = {}, docs = []) {
   const want = ba.want !== false;
   // A banker filing for their customer: their own bank is picked to start with.
-  if (!ba.bank) { const own = (marketer()?.banks || []).find((k) => REG_BANKS.some((b) => b[0] === k)); if (own) ba = { ...ba, bank: own }; }
+  if (!ba.bank) { const own = (marketer()?.banks || []).find((k) => OPEN_BANKS.includes(k)); if (own) ba = { ...ba, bank: own }; }
+  if (!OPEN_BANKS.includes(ba.bank)) ba = { ...ba, bank: OPEN_BANKS[0] };
   return `<div class="cd2" data-bablock><p class="q">Business bank account</p><p class="lead">Open a business account as soon as you’re registered. We send your certificate and details to the bank, so there’s no branch visit for most banks. Free.</p>
     <div class="k-tiles"><label class="k-tile"><input type="radio" name="ba" value="yes"${want ? ' checked' : ''}>${ic('Bank', 18)}Yes, open one</label><label class="k-tile"><input type="radio" name="ba" value="no"${want ? '' : ' checked'}>${ic('Close', 18)}Not now</label></div>
-    <div class="k-stack" data-bawrap${want ? '' : ' hidden'}>${REG_BANKS.map(([k, t, sub, img]) => `<label class="k-ocard"><input type="radio" name="ba_bank" value="${k}"${(ba.bank || '') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
+    <div class="k-stack" data-bawrap${want ? '' : ' hidden'}>${REG_BANKS.filter((b) => OPEN_BANKS.includes(b[0])).map(([k, t, sub, img]) => `<label class="k-ocard"><input type="radio" name="ba_bank" value="${k}"${(ba.bank || '') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${sub}</small></span></label>`).join('')}
       ${field('Your BVN (optional)', 'ba_bvn', ba.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" pattern="\\d{11}" autocomplete="off"', hint: 'The 11-digit Bank Verification Number of the person who will sign on the account. Only Queen and the bank see it.' })}
       ${baPoaRow(baPoa(docs))}
       ${note('Info', 'You can pay and start your registration without these. If anything is missing, we’ll email you for it, and the bank gets in touch once your registration is approved.')}</div></div>`;

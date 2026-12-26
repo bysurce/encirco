@@ -25,7 +25,7 @@ const NEEDS = [
   ['email', 'Mail', 'Get a business email', 'Email on your own domain, read right here'],
   ['trademark', 'Trademark', 'Register a trademark', 'Protect your business name and logo'],
   ['scuml', 'Shield', 'Get a SCUML certificate', 'Needed by your bank for some businesses'],
-  ['bank', 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank, Sterling, UBA or PremiumTrust'],
+  ['bank', 'Bank', 'Open a business bank account', 'Free, with PremiumTrust'],
 ];
 
 let session = null;

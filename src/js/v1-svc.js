@@ -219,6 +219,9 @@ const TM = {
 
 // ---------- Bank accounts ----------
 const BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'], ['moniepoint', 'Moniepoint', 'Opens in 1 day. Free POS available.', 'bank-moniepoint'], ['sterling', 'Sterling', 'Opens in about 2 days. Free.', 'bank-sterling'], ['uba', 'UBA', 'Opens in about 3 days. Free.', 'bank-uba'], ['premiumtrust', 'PremiumTrust', 'Opens in 1 to 2 days. Free.', 'bank-premiumtrust']];
+// Banks customers can choose right now (the full list above keeps older filings' names).
+const OPEN_BK = ['premiumtrust'];
+const openBank = (k) => (OPEN_BK.includes(k) ? k : OPEN_BK[0]);
 const bankOf = (k) => BANKS.find((b) => b[0] === k) || [k, k || 'Bank', '', 'bank-gtbank'];
 const pn = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
 function signers(d, f) {
@@ -238,7 +241,7 @@ const BANK = {
   sub: (f) => `Current account / ${bizName(f)}`,
   steps: [['bank', 'Bank'], ['signers', 'Signatories'], ['docs', 'Documents'], ['review', 'Review and submit']],
   view: {
-    bank: (d) => ({ title: 'Open a business bank account', body: `<div class="cd2"><p class="q">Choose a bank</p><div class="k-stack">${BANKS.map(([k, t, s, img]) => `<label class="k-ocard"><input type="radio" name="bank" value="${k}"${(d.bank || 'gtbank') === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>
+    bank: (d) => ({ title: 'Open a business bank account', body: `<div class="cd2"><p class="q">Choose a bank</p><div class="k-stack">${BANKS.filter((b) => OPEN_BK.includes(b[0])).map(([k, t, s, img]) => `<label class="k-ocard"><input type="radio" name="bank" value="${k}"${openBank(d.bank) === k ? ' checked' : ''}><img src="/assets/img/${img}.png" alt="" width="36" height="36" style="border-radius:8px;flex:none"><span class="t"><b>${t}</b><small>${s}</small></span></label>`).join('')}</div>
       ${select('Which business?', 'biz', C.D.biz.map((b) => [b.id, `${b.name}${C.bizReady && !C.bizReady(b) ? ' (being verified)' : ''}`]), d.business_id || C.curBiz()?.id)}
       ${select('Account type', 'acct', ['Business current account', 'Business savings account', 'Domiciliary account (USD)'], d.account_type || 'Business current account')}</div>` }),
     signers: (d, f) => { const ss = signers(d, f); return { title: 'Who will sign on the account?', body: `<div class="cd2">${ss.map((p, i) => `<div class="pr1"><span class="av1 s36">${esc(C.initials(p.name))}</span><span class="c"><b>${esc(p.name)}</b><small>${esc(p.role || 'Director')}</small></span>${p.bvn ? '<span class="k-pill green">BVN added</span>' : '<span class="k-pill grey">BVN needed</span>'}</div>${field(`BVN for ${esc(p.name)}`, `bvn_${i}`, p.bvn || '', { attrs: 'inputmode="numeric" maxlength="11" autocomplete="off"' })}`).join('')}
@@ -258,7 +261,7 @@ const BANK = {
     },
   },
   collect: (step, fd, d) => {
-    if (step === 'bank') { d.bank = fd.get('bank') || 'gtbank'; d.business_id = fd.get('biz') || d.business_id; d.account_type = fd.get('acct'); }
+    if (step === 'bank') { d.bank = openBank(fd.get('bank')); d.business_id = fd.get('biz') || d.business_id; d.account_type = fd.get('acct'); }
     if (step === 'signers') { const ss = signers(d); d.signatories = ss.map((p, i) => ({ ...p, bvn: String(fd.get(`bvn_${i}`) || p.bvn || '').replace(/\D/g, '') || null })); d.rule = fd.get('rule') || 'either'; }
     return d;
   },

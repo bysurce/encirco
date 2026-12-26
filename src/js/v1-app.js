@@ -281,7 +281,7 @@ function checklist() {
     email: () => ({ icon: 'Mail', title: 'Set up your business email', sub: 'Email on your own domain, read right here', done: false, href: `${BASE}business-email/` }),
     trademark: () => { const f = has(['trademark']); return { icon: 'Trademark', title: f ? 'Register your trademark' : 'Register a trademark', sub: f ? (f.status === 'approved' ? 'Registered' : 'Filed, waiting on the registry') : 'Protect your business name and logo', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}trademarks/new/` }; },
     scuml: () => { const f = has(['scuml']); return { icon: 'Shield', title: 'Get your SCUML certificate', sub: f ? status(f)[2] : 'Needed by your bank for some businesses', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}scuml/new/` }; },
-    bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with Moniepoint, GTBank and 3 more', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },
+    bank: () => { const f = has(['bank-account']); return { icon: 'Bank', title: 'Open a business bank account', sub: f ? status(f)[2] : 'Free, with PremiumTrust', done: f?.status === 'approved', prog: Boolean(f) && f.status !== 'approved', href: f ? fHref(f) : `${BASE}bank-accounts/new/` }; },
   };
   return order.map((k) => items[k]?.()).filter(Boolean);
 }
@@ -331,7 +331,7 @@ function startNew() {
       ${card(`${BASE}add-business/`, 'Badge check', 'Add a registered business', 'Already registered with the CAC? Bring it in with its documents.', 'Free')}
       ${card(`${BASE}scuml/new/`, 'Shield', 'Get a SCUML certificate', 'Required by banks for some businesses.', P('scuml') ? `From ${naira(P('scuml'))}` : '')}
       ${card(`${BASE}trademarks/new/`, 'Trademark', 'Register a trademark', 'Protect your name or logo.', P('trademark') ? `From ${naira(P('trademark'))}` : '')}
-      ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with Moniepoint, GTBank and 3 more.', 'Free')}
+      ${card(`${BASE}bank-accounts/new/`, 'Bank', 'Open a business bank account', 'Free, with PremiumTrust.', 'Free')}
       ${card(`${BASE}business-email/`, 'Mail', 'Business email', 'Email at your own domain, with an inbox in Encirco. We set it all up.', 'From ₦4,500 a mailbox')}
     </div>
     <div class="bn1"><span class="bdg">${ic('Ask', 20)}</span><div class="c"><b>Not sure what you need?</b><small>Tell Compass about your business and it will suggest the right filings.</small></div>${btn('secondary', 'Compass', `${BASE}compass/`)}</div>
