@@ -8,8 +8,8 @@
     </div>
     <div class="dk-acts">
       <span class="dk-views" data-views hidden></span>
-      <a class="dk-b dk-hide-s" href="/deck/f/Encirco-Deck-2027.pdf" download>Download PDF</a>
-      <a class="dk-b pri" href="https://chidera.encir.co">Schedule a meet</a>
+      <a class="dk-b" href="/deck/f/Encirco-Deck-2027.pdf" download><span class="dk-long">Download&nbsp;</span>PDF</a>
+      <a class="dk-b pri" href="https://chidera.encir.co"><span class="dk-long">Schedule a&nbsp;</span><span class="dk-short">Book a&nbsp;</span>meet</a>
     </div>
   </header>
 
@@ -37,12 +37,6 @@
 
     <section class="dk-tiles" aria-label="All slides"><div class="dk-grid"></div></section>
 
-    <section class="dk-end" aria-label="Get in touch">
-      <div class="dk-acts">
-        <a class="dk-b pri" href="https://chidera.encir.co">Schedule a meet</a>
-        <a class="dk-b" href="/deck/f/Encirco-Deck-2027.pdf" download>Download PDF</a>
-      </div>
-    </section>
   </main>
 </div>
 <style>
@@ -60,7 +54,7 @@ html,body,body.w{background:#111!important;margin:0}
 .dk [data-go]:focus-visible,.dk-b:focus-visible,.dk-nav:focus-visible,.dk-tile:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
 .dk-choose,.dk-slides,.dk-tiles{display:none}
 .dk[data-mode="choose"] .dk-choose{display:flex}.dk[data-mode="slides"] .dk-slides{display:flex}.dk[data-mode="tiles"] .dk-tiles{display:block}
-.dk[data-mode="choose"] .dk-seg{visibility:hidden}.dk[data-mode="choose"] .dk-end{display:none}
+.dk[data-mode="choose"] .dk-seg{visibility:hidden}
 .dk-choose{flex-direction:column;align-items:center;gap:16px;padding:24px 16px 48px;text-align:center}
 .dk .dk-cover{width:100%;max-width:min(880px,calc((100vh - 330px) * 16 / 9));min-width:min(100%,360px);height:auto;border-radius:10px;background:#1c1c1c}
 .dk-choose h2{margin:8px 0 0;font-size:24px;line-height:32px;font-weight:500}
@@ -80,8 +74,8 @@ html,body,body.w{background:#111!important;margin:0}
 .dk-tile{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px}
 .dk-tile img{width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;background:#1c1c1c;transition:transform .15s}
 .dk-tile:hover img{transform:translateY(-2px)}.dk-tile span{font-size:13px;color:#8f8f8f}
-.dk-end{display:flex;justify-content:center;padding:28px 16px 48px}
-@media (max-width:720px){.dk[data-mode="choose"] .dk-seg{display:none}.dk-bar{grid-template-columns:auto 1fr;padding:10px 12px}.dk-seg{grid-column:1/-1;grid-row:2;justify-self:center}.dk-hide-s,.dk-views{display:none!important}
+.dk-short{display:none}.dk-tiles,.dk-slides{padding-bottom:40px}
+@media (max-width:720px){.dk[data-mode="choose"] .dk-seg{display:none}.dk-bar{grid-template-columns:auto 1fr;padding:10px 12px}.dk-seg{grid-column:1/-1;grid-row:2;justify-self:center}.dk-views,.dk-long{display:none!important}.dk-short{display:inline!important}.dk-b{height:34px;padding:0 12px}
  .dk-opts{grid-template-columns:1fr;width:100%;max-width:400px}.dk-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dk-nav{display:none}.dk-stage{max-width:100%}.dk-cur{border-radius:6px}}
 @media (prefers-reduced-motion:reduce){.dk-tile img{transition:none}}
 </style>
