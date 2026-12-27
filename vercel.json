@@ -68,9 +68,22 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/deck/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/deck/f/:file",
+      "destination": "https://fgppaqohseolxvskmymf.supabase.co/functions/v1/enc-deck/:file"
+    },
     {
       "source": "/((?!js/|css/|assets/|fonts/|favicon|icon-|apple-touch|site\\.webmanifest|robots\\.txt|b/).*)",
       "has": [
