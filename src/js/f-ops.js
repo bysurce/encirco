@@ -129,7 +129,7 @@ const isAdmin = () => O.me?.role === 'admin';
 const ROLES = { admin: 'Admin', support: 'Support admin', content: 'Content admin', agent: 'Filing agent', finance: 'Finance admin' };
 const ROLE_PAGES = {
   support: ['', 'command', 'customers', 'signups', 'customer', 'insights', 'inbox', 'emails', 'newsletter'],
-  content: ['', 'cms', 'newsletter'],
+  content: ['', 'cms', 'newsletter', 'deck'],
   agent: ['', 'command', 'queue', 'workbench', 'case', 'names', 'queries', 'kyc', 'kyb', 'customers', 'customer', 'handoffs', 'partners'],
   finance: ['', 'command', 'payments', 'pricing', 'plans', 'discounts', 'customers', 'customer'],
 };
@@ -146,7 +146,7 @@ const NAV = [
   ['Customers', [['customers', 'Customers', 'users'], ['signups', 'Sign-ups', 'plus'], ['insights', 'CX insights', 'bulb'], ['inbox', 'Inbox', 'message', () => W.opInbox]]],
   ['Communications', [['emails', 'Emails', 'message'], ['newsletter', 'Newsletter', 'spark'], ['automations', 'Automations', 'refresh']]],
   ['Partners', [['handoffs', 'Partner handoffs', 'arrowne'], ['partners', 'Partners & API', 'link']]],
-  ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['discounts', 'Discount codes', 'card'], ['audit', 'Audit log', 'clock']]],
+  ['Platform', [['cms', 'Website & CMS', 'globe'], ['payments', 'Payments', 'card', (o) => o.f.filter((f) => f.payment_status === 'awaiting').length], ['pricing', 'Services & pricing', 'gear'], ['team', 'Team & roles', 'users'], ['plans', 'Plans', 'card'], ['discounts', 'Discount codes', 'card'], ['deck', 'Pitch deck', 'link'], ['audit', 'Audit log', 'clock']]],
 ];
 function nav(cur) {
   const el = $('[data-dside]'); if (!el) return;

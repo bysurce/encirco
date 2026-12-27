@@ -8,7 +8,7 @@
     </div>
     <div class="dk-acts">
       <span class="dk-views" data-views hidden></span>
-      <a class="dk-b" href="/deck/f/Encirco-Deck-2027.pdf" download><span class="dk-long">Download&nbsp;</span>PDF</a>
+      <a class="dk-b" href="/deck/f/deck.pdf" download><span class="dk-long">Download&nbsp;</span>PDF</a>
       <a class="dk-b pri" href="https://chidera.encir.co"><span class="dk-long">Schedule a&nbsp;</span><span class="dk-short">Book a&nbsp;</span>meet</a>
     </div>
   </header>
@@ -17,7 +17,7 @@
     <h1 class="sr-only">Encirco pitch deck, 2027</h1>
 
     <section class="dk-choose" aria-labelledby="dk-q">
-      <img class="dk-cover" src="/deck/f/01.webp" width="1920" height="1080" alt="Slide 1 of 14" fetchpriority="high">
+      <img class="dk-cover" src="/deck/f/01.webp" width="1920" height="1080" alt="Slide 1" fetchpriority="high">
       <h2 id="dk-q">How would you like to view the deck?</h2>
       <div class="dk-opts">
         <button type="button" class="dk-opt" data-go="slides"><b>Click through</b><span>One slide at a time, full size</span></button>
@@ -81,9 +81,11 @@ html,body,body.w{background:#111!important;margin:0}
 </style>
 <script>
 (() => {
-  const N = 14, src = (i) => `/deck/f/${String(i).padStart(2, '0')}.webp`;
+  // The current deck (uploaded from Ops → Pitch deck): how many slides, and a version so browsers fetch new slides.
   const root = document.querySelector('.dk'), cur = root.querySelector('.dk-cur'), count = root.querySelector('.dk-count');
-  let at = 1;
+  let N = 14, ver = '', at = 1;
+  const src = (i) => `/deck/f/${String(i).padStart(2, '0')}.webp${ver ? `?v=${ver}` : ''}`;
+  const start = () => {
   // Tiles
   root.querySelector('.dk-grid').innerHTML = Array.from({ length: N }, (_, k) => `<button type="button" class="dk-tile" data-open="${k + 1}"><img src="${src(k + 1)}" width="1920" height="1080" alt="Slide ${k + 1} of ${N}" loading="lazy"><span>${k + 1}</span></button>`).join('');
   // Click through
@@ -118,6 +120,11 @@ html,body,body.w{background:#111!important;margin:0}
   // Open where the link points: #tiles, or #3 for a slide
   const h = location.hash.slice(1);
   if (h === 'tiles') mode('tiles'); else if (/^\d+$/.test(h)) mode('slides', Number(h));
+  };
+  fetch('/deck/f/manifest.json').then((r) => r.json()).then((m) => { N = Number(m.pages) || N; ver = encodeURIComponent(m.updated_at || ''); }).catch(() => {}).finally(() => {
+    root.querySelector('.dk-cover').src = src(1);
+    start();
+  });
   // Public view count: each browser counts once.
   const say = (n) => { if (!n) return; root.querySelectorAll('[data-views]').forEach((el) => { el.textContent = el.classList.contains('dk-views-l') ? `Viewed by ${n.toLocaleString('en-NG')} ${n === 1 ? 'person' : 'people'}` : `${n.toLocaleString('en-NG')} ${n === 1 ? 'view' : 'views'}`; el.hidden = false; }); };
   let seen = false; try { seen = localStorage.getItem('enc-deck-seen') === '1'; } catch {}
