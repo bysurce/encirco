@@ -1,10 +1,10 @@
 // Stores blog cover photos in the public enc-blog bucket (covers/<name>.jpg).
 // Auth: the database's x-enc-secret, or a short-lived single-purpose task token (enc_task_tokens, purpose blog-images).
-// Body: { token?, items: [{ name, url }] } (Freepik / Magnific hosts only) or { token?, items: [{ name, data }] } (base64 JPEG, max 3 MB).
+// Body: { token?, items: [{ name, url }] } (Freepik / Magnific / Pexels hosts only) or { token?, items: [{ name, data }] } (base64 JPEG, max 3 MB).
 import { createClient } from "npm:@supabase/supabase-js@2.50.0";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-const okHost = (h: string) => h === "img.magnific.com" || h === "img.freepik.com" || /^downloadscdn\d*\.(magnific|freepik)\.com$/.test(h);
+const okHost = (h: string) => h === "images.pexels.com" || h === "img.magnific.com" || h === "img.freepik.com" || /^downloadscdn\d*\.(magnific|freepik)\.com$/.test(h);
 const CORS = { "Access-Control-Allow-Origin": "https://www.magnific.com", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json", ...CORS } });
 

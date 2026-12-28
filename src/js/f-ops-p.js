@@ -293,7 +293,7 @@ function postFields(r, nw, { f, inp, ta, sel }) {
     <div class="opp-f w2"><span>Cover image</span><div style="display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:12px;align-items:start" class="opp-cov"><div data-pcover>${cover}</div><div style="display:flex;flex-direction:column;gap:8px">
       <label class="b b-line b-sm" style="cursor:pointer;align-self:flex-start">Upload image<input type="file" accept="image/jpeg,image/png,image/webp" data-pupload hidden></label>
       <div class="op-in"><input name="cover_url" value="${esc(r.cover_url || '')}" placeholder="Or paste an image link" maxlength="500"></div>
-      <div class="op-in"><input name="cover_credit" value="${esc(r.cover_credit || '')}" placeholder="Photo credit, e.g. DC Studio (shown as “Photo by … on Freepik”)" maxlength="80"></div>
+      <div class="op-in"><input name="cover_credit" value="${esc(r.cover_credit || '')}" placeholder="Photo credit, e.g. DC Studio (shown as “Photo by … on Freepik”; start with pexels: for Pexels)" maxlength="80"></div>
       <small style="color:var(--m);font-size:12px">Landscape works best, at least 1600 px wide. Large images are resized before upload.</small></div></div></div>
     <div class="opp-f w2"><span>Article</span>
       <div class="pe-bar" role="toolbar" aria-label="Formatting">${TB.map(([k, t]) => `<button type="button" class="pe-b" data-pfmt="${k}">${t}</button>`).join('')}<span style="flex:1"></span><button type="button" class="pe-b" data-pfmt="html">Edit HTML</button></div>

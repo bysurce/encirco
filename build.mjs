@@ -218,6 +218,12 @@ for (const file of walk(join(SRC, 'pages'))) {
 // The 404 page is served by Vercel for any unknown address.
 if (existsSync(join(OUT, '404', 'index.html'))) cpSync(join(OUT, '404', 'index.html'), join(OUT, '404.html'));
 
+// FAQ structured data from a post's own questions (a .w-pfaq block of details in its body).
+function postFaq(html = '') {
+  const box = html.match(/<div class="w-pfaq">([\s\S]*?)<\/div>/); if (!box) return [];
+  const qs = [...box[1].matchAll(/<details[^>]*><summary>([\s\S]*?)<\/summary>\s*<p>([\s\S]*?)<\/p><\/details>/g)].map((m) => ({ q: strip(m[1]), a: strip(m[2]) })).filter((x) => x.q && x.a);
+  return qs.length ? [{ '@type': 'FAQPage', mainEntity: qs.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }] : [];
+}
 // 2. One page per published post
 const tpl = readFileSync(join(SRC, 'templates/post.html'), 'utf8');
 for (const p of data.fullPosts.filter(Boolean)) {
@@ -246,6 +252,7 @@ for (const p of data.fullPosts.filter(Boolean)) {
         { '@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/' },
         { '@type': 'ListItem', position: 3, name: sect, item: SITE + `/blog/${p.category}/` },
         { '@type': 'ListItem', position: 4, name: p.title, item: SITE + url }] },
+      ...postFaq(p.body_html),
     ] }],
   });
 }
