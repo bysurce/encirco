@@ -1025,7 +1025,7 @@ async function payoutBox(v) {
   box.innerHTML = `<div class="hd"><h2>Payout account</h2></div>
     <p class="note">${po ? `Commission is paid to ${esc(po.account_name)}, ${esc(po.bank)} ••••${esc(po.account_number.slice(-4))}.` : 'Add the bank account we should pay your commission into.'}</p>
     ${can ? `<form class="pp-fields" data-payout novalidate style="margin-top:8px">
-      <label><span>Bank</span><input class="pp-in" name="bank" required minlength="2" maxlength="80" value="${esc(po?.bank || '')}" placeholder="e.g. Access Bank"></label>
+      <label><span>Bank</span><input class="pp-in" name="bank" required minlength="2" maxlength="80" value="${esc(po?.bank || '')}" placeholder="e.g. PremiumTrust Bank"></label>
       <label><span>Account number</span><input class="pp-in" name="number" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" autocomplete="off" value="${esc(po?.account_number || '')}" placeholder="10 digits"></label>
       <label><span>Account name</span><input class="pp-in" name="acct" required minlength="2" maxlength="120" autocomplete="off" value="${esc(po?.account_name || S.m?.name || '')}"></label>
       <p class="pp-msg"></p><div class="pp-row"><button class="pp-sbtn acc" type="submit">${po ? 'Update account' : 'Save account'}</button></div></form>` : ''}`;
@@ -1256,7 +1256,7 @@ async function devWallet() {
           <form class="pp-fields" data-adjust novalidate>
             <p class="note" style="margin:0">Encirco finance only. Record a bank transfer received, or correct the balance. Use a minus sign to remove funds.</p>
             <label><span>Amount (₦)</span><input class="pp-in" name="amount" inputmode="numeric" placeholder="e.g. 250000 or -70000"></label>
-            <label><span>Note</span><input class="pp-in" name="note" maxlength="300" placeholder="e.g. GTBank transfer, ref 0123456789"></label>
+            <label><span>Note</span><input class="pp-in" name="note" maxlength="300" placeholder="e.g. Bank transfer, ref 0123456789"></label>
             <p class="pp-msg"></p>
             <button class="pp-sbtn acc" type="submit">Save</button>
           </form></section>` : ''}

@@ -717,6 +717,7 @@ body.w{background:#fff}
 .sv-note{background:#f5f8ff;border-radius:16px;padding:28px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .sv-note h3{margin:0;font-size:18px;font-weight:500}.sv-note p{margin:0;font-size:15px;line-height:23px;color:#6b6b6b}
 .sv-banks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sv-banks.one{grid-template-columns:minmax(0,440px);justify-content:center}
 .sv-card.bk{gap:18px}.sv-card.bk .t{display:flex;gap:12px;align-items:center}.sv-card.bk img{width:48px;height:48px;border-radius:12px;object-fit:cover}
 .sv-card.bk h3{margin:0;font-size:18px}.sv-card.bk small{font-size:13px;color:#6b6b6b}
 .sv-card.bk ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;flex:1}

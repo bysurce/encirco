@@ -343,7 +343,7 @@ function openShare(opts) {
   const ov = document.createElement('div'); ov.className = 'vx-ov'; ov.dataset.vxov = '';
   ov.innerHTML = `<form class="vx-dlg" role="dialog" aria-modal="true" aria-labelledby="vx-sh" data-vxshare novalidate>
     <div class="h"><div class="t"><h2 id="vx-sh">Share ${opts.doc ? esc(pool[0]?.name || 'document') : opts.folder ? esc(opts.folder) : 'a document pack'}</h2><p>${b ? `${esc(shortCo(b.name))} · ` : ''}links that open without signing in</p></div><button type="button" data-vx="close" aria-label="Close">${di('close', 18)}</button></div>
-    ${kit.field('Who is it for?', kit.inp('recipient', '', 'maxlength="120" placeholder="e.g. Zenith Bank, Lekki branch" required'))}
+    ${kit.field('Who is it for?', kit.inp('recipient', '', 'maxlength="120" placeholder="e.g. PremiumTrust Bank, Lekki branch" required'))}
     <div class="vx-pack"><small>${opts.doc || opts.folder ? 'Documents' : 'Documents banks usually ask for'}</small>${pool.length ? pool.slice(0, 30).map((d) => `<label><input type="checkbox" name="doc" value="${d.id}"${pre.has(d.id) ? ' checked' : ''}><span>${esc(d.name)}</span><small>${esc(folderOf(d))}</small></label>`).join('') : '<label class="miss"><span>No files to share yet.</span></label>'}
       ${missing.map(([, t]) => `<label class="miss">${di('info', 16)}<span>${t}</span><small>Not in your Vault yet</small></label>`).join('')}</div>
     <div class="vx-row"><span>Links expire</span><select name="ttl"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option></select></div>

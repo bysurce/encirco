@@ -650,9 +650,9 @@ VIEWS.bank = (st) => {
   const b = st.d.bank || {};
   const sub = W.bankSub || (b.bank && b.bank !== 'skip' ? (b.consent ? 'kyc' : b.mandate ? 'kyc' : 'setup') : 'pick');
   if (sub === 'pick' || !b.bank || b.bank === 'skip') {
-    const sel_ = b.bank || 'moniepoint';
+    const sel_ = b.bank || 'premiumtrust';
     return { g16: true, html: `<div class="wz-head w s14"><h1>Open a business bank account</h1><p>Optional. Pick a bank now and we’ll send your documents the moment ${esc(coName(st))} is registered. Most accounts are ready within 2 working days of the certificate.</p></div>
-    <div class="opt-list" style="gap:8px" role="radiogroup" aria-label="Bank">${BANKS.map(([k, n, s, tags, pop]) => `<label class="bank"><img src="/assets/img/bank-${k}.png" alt="" width="40" height="40"><span class="t"><span class="h">${esc(n)}${pop ? `<span class="pl b">${di('spark', 14)}Popular</span>` : ''}</span><small>${esc(s)}</small><span class="tags">${tags.map((t) => `<span>${esc(t)}</span>`).join('')}</span></span><input class="dk-radio" type="radio" name="bank" value="${k}"${sel_ === k ? ' checked' : ''}></label>`).join('')}
+    <div class="opt-list" style="gap:8px" role="radiogroup" aria-label="Bank">${BANKS.filter(([k]) => k === 'premiumtrust').map(([k, n, s, tags, pop]) => `<label class="bank"><img src="/assets/img/bank-${k}.png" alt="" width="40" height="40"><span class="t"><span class="h">${esc(n)}${pop ? `<span class="pl b">${di('spark', 14)}Popular</span>` : ''}</span><small>${esc(s)}</small><span class="tags">${tags.map((t) => `<span>${esc(t)}</span>`).join('')}</span></span><input class="dk-radio" type="radio" name="bank" value="${k}"${sel_ === k ? ' checked' : ''}></label>`).join('')}
     <label class="bank skip"><span>I already have a bank, or I’ll do this later</span><input class="dk-radio" type="radio" name="bank" value="skip"${b.bank === 'skip' ? ' checked' : ''}></label></div>
     <div class="wz-foot"><a class="b b-ghost" href="${stepHref(st, prevStep(st))}" data-link>Back</a><span class="sp"></span><span class="msg" data-wmsg role="alert"></span><button class="b b-blue" type="submit" data-bankbtn>${sel_ === 'skip' ? 'Skip for now' : `Continue with ${esc(BANKS.find(([k]) => k === sel_)?.[1] || '')}`}</button></div>` };
   }

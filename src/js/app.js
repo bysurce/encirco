@@ -395,7 +395,7 @@ function banks() {
   const asked = D.profile.onboarding?.bank_requests || [];
   return `${backHead('Business bank accounts', '', BASE + 'more/')}
   <section class="ap-banks"><h1>Pick one or more banks</h1><p>${plan().slug === 'starter' ? 'Starter includes one business account. Growth lets you open several at once.' : 'Growth lets you open several accounts at once.'} We send the same KYC to each bank, free.</p>
-  <form data-banks><div class="ap-banklist">${BANKS.map(([k, n, t]) => `<label class="ap-bank"><img src="/assets/img/bank-${k}.png" alt="" width="44" height="44"><span><b>${n}</b><small>${asked.includes(k) ? 'Requested' : t}</small></span><input type="checkbox" name="bank" value="${k}"${asked.includes(k) ? ' checked' : ''}><i class="ap-check" aria-hidden="true"></i></label>`).join('')}</div>
+  <form data-banks><div class="ap-banklist">${BANKS.filter(([k]) => k === 'premiumtrust').map(([k, n, t]) => `<label class="ap-bank"><img src="/assets/img/bank-${k}.png" alt="" width="44" height="44"><span><b>${n}</b><small>${asked.includes(k) ? 'Requested' : t}</small></span><input type="checkbox" name="bank" value="${k}"${asked.includes(k) ? ' checked' : ''}><i class="ap-check" aria-hidden="true"></i></label>`).join('')}</div>
   <div class="ap-foot"><p class="ap-note" data-bank-note></p><button class="ap-btn ap-btn-acc" type="submit" data-bank-btn>Choose a bank</button></div></form></section>`;
 }
 after.banks = () => bankCount();

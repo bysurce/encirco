@@ -704,7 +704,7 @@ function settings() {
     html: `<div class="iv-pg narrow"><div class="iv-hd"><div><h1>Bank and tax details</h1><p>Printed on every invoice and shown on the pay page. Your business name, RC number and address come from your Encirco records.</p></div></div>
       <form class="iv-card" data-setf novalidate>
         <h3>How customers pay you</h3>
-        <div class="iv-2">${field('Bank', input('bank', s.bank || '', 'maxlength="80" placeholder="e.g. Moniepoint MFB"'))}${field('Account number', input('account_no', s.account_no || '', 'inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off"'))}</div>
+        <div class="iv-2">${field('Bank', input('bank', s.bank || '', 'maxlength="80" placeholder="e.g. PremiumTrust Bank"'))}${field('Account number', input('account_no', s.account_no || '', 'inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off"'))}</div>
         ${field('Account name', input('account_name', s.account_name || '', 'maxlength="160"'))}
         <h3>Tax</h3>
         <div class="iv-2">${field('TIN', input('tin', s.tin || C.curBiz()?.tin || '', 'maxlength="20" placeholder="12345678-0001" autocomplete="off"'))}${field('VAT registration number (optional)', input('vat_no', s.vat_no || '', 'maxlength="30" autocomplete="off"'))}</div>

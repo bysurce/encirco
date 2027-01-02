@@ -188,7 +188,7 @@ function connections() {
   const D = C().D;
   shell('connections', `<div class="st">${head('Connections', 'Accounts linked to Encirco.')}
     <div class="st-card">${row('Email', esc(D.user.email), `<span class="pl g">${di('checkc', 14)}Connected</span>`)}
-      ${row('Business bank accounts', 'Moniepoint, GTBank, Sterling, UBA, PremiumTrust', `<a class="b b-ghost b-sm" href="${B()}banks/" data-link>Open</a>`)}
+      ${row('Business bank accounts', 'PremiumTrust Bank', `<a class="b b-ghost b-sm" href="${B()}banks/" data-link>Open</a>`)}
       ${row('Accounting software', 'Sage, QuickBooks and Xero', soon)}</div></div>`);
 }
 

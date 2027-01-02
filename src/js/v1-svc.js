@@ -222,7 +222,7 @@ const BANKS = [['gtbank', 'GTBank', 'Opens in 2 to 3 days. Free.', 'bank-gtbank'
 // Banks customers can choose right now (the full list above keeps older filings' names).
 const OPEN_BK = ['premiumtrust'];
 const openBank = (k) => (OPEN_BK.includes(k) ? k : OPEN_BK[0]);
-const bankOf = (k) => BANKS.find((b) => b[0] === k) || [k, k || 'Bank', '', 'bank-gtbank'];
+const bankOf = (k) => BANKS.find((b) => b[0] === k) || [k, k || 'Bank', '', 'bank-premiumtrust'];
 const pn = (p) => [p.first, p.last].filter(Boolean).join(' ') || p.name || '';
 function signers(d, f) {
   if (d.signatories?.length) return d.signatories;
@@ -267,7 +267,7 @@ const BANK = {
   },
   check: (step, d) => (step === 'signers' && d.signatories.some((p) => p.bvn && p.bvn.length !== 11) ? 'A BVN has 11 digits.' : ''),
   review: (d, f) => [['Bank', bankOf(d.bank)[1]], ['Business', bizName({ business_id: d.business_id || f?.business_id })], ['Account type', d.account_type || 'Business current account'], ['Signatories', `${(d.signatories || []).map((p) => p.name.split(' ')[0]).join(', ')}${(d.signatories || []).length > 1 ? ` (${d.rule === 'both' ? 'both sign' : 'either signs'})` : ''}`]],
-  reviewNote: ['Clock', 'Moniepoint usually opens accounts in 1 to 2 working days. Other banks can take up to 10.'],
+  reviewNote: ['Clock', 'PremiumTrust Bank usually opens accounts in 1 to 2 working days.'],
   payLabel: () => 'Submit', submitLabel: (d) => `Submit to ${bankOf(d.bank)[1]}`, free: true,
   timeline: (f) => {
     const sent = f.status !== 'draft', q = f.status === 'query', ok = f.status === 'approved', inr = f.status === 'in_review';

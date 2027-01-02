@@ -197,7 +197,7 @@ function settingsView() {
         <div class="dk-row2">${field('TIN', inp('tin', s.tin, 'maxlength="20" placeholder="12345678-0001" autocomplete="off"'))}${field('VAT registration number', inp('vat_no', s.vat_no, 'maxlength="30" autocomplete="off"'))}</div>
         <label class="dk-check"><input type="checkbox" name="vat_registered"${s.vat_registered ? ' checked' : ''}>We’re registered for VAT, add 7.5% VAT and title invoices “Tax invoice”</label>
         <div class="dk-row2">${field('Accounts email', inp('email', s.email || D.user?.email, 'type="email" maxlength="160"'))}${field('Phone', inp('phone', s.phone || D.profile.phone, 'type="tel" maxlength="30"'))}</div>
-        <div class="dk-row2">${field('Bank', inp('bank', s.bank, 'maxlength="80" placeholder="e.g. Wema Bank"'))}${field('Account number', `<div class="dk-in mono"><input name="account_no" value="${esc(s.account_no || '')}" inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off"></div>`)}</div>
+        <div class="dk-row2">${field('Bank', inp('bank', s.bank, 'maxlength="80" placeholder="e.g. PremiumTrust Bank"'))}${field('Account number', `<div class="dk-in mono"><input name="account_no" value="${esc(s.account_no || '')}" inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off"></div>`)}</div>
         ${field('Account name', inp('account_name', s.account_name, 'maxlength="160"'))}
         ${field('Default terms', `<div class="dk-in"><textarea name="terms" rows="2" maxlength="600" placeholder="e.g. Payment due within 14 days.">${esc(s.terms || '')}</textarea></div>`)}
       </div>
